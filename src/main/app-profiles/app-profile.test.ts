@@ -12,9 +12,9 @@ import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { isAppProfileRuntime, resolveAppProfile } from './app-profile'
-import { isProfileManagerBundle } from '../../shared/app-profiles/app-profile-paths'
 import {
   ensureAppProfileMarker,
+  isProfileManagerBundle,
   readAppProfileMarker
 } from '../../shared/app-profiles/app-profile-paths'
 import { applyAppProfileHomes } from '../../shared/app-profiles/app-profile-homes'

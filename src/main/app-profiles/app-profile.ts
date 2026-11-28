@@ -115,12 +115,18 @@ export function resolveAppProfile(input: AppProfileInput): AppProfile | null {
   return null
 }
 
+let ownInfoPlist: string | null | undefined
+
+/** This bundle's Info.plist, read once: the profile start reads it first, before ready. */
 function readOwnInfoPlist(): string | null {
-  try {
-    return readFileSync(join(dirname(process.execPath), '..', 'Info.plist'), 'utf8')
-  } catch {
-    return null
+  if (ownInfoPlist === undefined) {
+    try {
+      ownInfoPlist = readFileSync(join(dirname(process.execPath), '..', 'Info.plist'), 'utf8')
+    } catch {
+      ownInfoPlist = null
+    }
   }
+  return ownInfoPlist
 }
 
 let resolved: AppProfile | null | undefined
