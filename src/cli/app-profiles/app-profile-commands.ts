@@ -1,6 +1,5 @@
 // `orca profiles create|rename|set-port|remove|list|manager`: local commands, no runtime needed.
 // See docs/fork/profiles-design.md, section 6.
-import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import {
   appProfilesRoot,
@@ -12,7 +11,7 @@ import { getMacAppBundlePath } from '../runtime/serve/updates/mac-app-update-bun
 import { getPackagedElectronExecutable } from '../runtime/app-launch/packaged-cli-interpreter'
 import { getPlatformUserDataPath } from '../runtime/profile/metadata'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { createAppProfile, defaultAppOf } from './app-profile-create'
+import { createAppProfile, defaultAppOf, runTool } from './app-profile-create'
 import { renameAppProfile, setAppProfilePort } from './app-profile-edit'
 import { removeAppProfile } from './app-profile-remove'
 import { setDefaultAppPort } from './app-profile-default-port'
@@ -182,7 +181,7 @@ export async function runProfilesCommand(argv: string[]): Promise<void> {
       const defaultApp =
         readAppProfileRegistry(appProfilesRoot())?.defaultAppPath ?? runningDefaultApp()
       const args = profileManagerOpenArgs(defaultApp)
-      execFileSync('/usr/bin/open', args)
+      runTool('/usr/bin/open', args)
       print({ opened: args[1] }, json, `Opened the Profile Manager: ${args[1]}`)
       return
     }
