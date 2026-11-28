@@ -1,6 +1,5 @@
 // `orca profiles create|rename|set-icon|icon-preview|set-port|remove|list|manager`: local commands.
 // See docs/fork/profiles-design.md, section 6.
-import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import {
   appProfilesRoot,
@@ -12,7 +11,7 @@ import { getMacAppBundlePath } from '../runtime/serve/updates/mac-app-update-bun
 import { getPackagedElectronExecutable } from '../runtime/app-launch/packaged-cli-interpreter'
 import { getPlatformUserDataPath } from '../runtime/profile/metadata'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { createAppProfile, defaultAppOf } from './app-profile-create'
+import { createAppProfile, defaultAppOf, runTool } from './app-profile-create'
 import { appProfileIconSourceFromFlags, makeAppProfileIcon } from './app-profile-icon'
 import { largestIcnsPng } from './app-profile-icns'
 import { setAppProfileIcon, setDefaultAppIcon } from './app-profile-set-icon'
@@ -241,7 +240,7 @@ export async function runProfilesCommand(argv: string[]): Promise<void> {
       const defaultApp =
         readAppProfileRegistry(appProfilesRoot())?.defaultAppPath ?? runningDefaultApp()
       const args = profileManagerOpenArgs(defaultApp)
-      execFileSync('/usr/bin/open', args)
+      runTool('/usr/bin/open', args)
       print({ opened: args[1] }, json, `Opened the Profile Manager: ${args[1]}`)
       return
     }

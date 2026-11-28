@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import type * as ChildProcess from 'node:child_process'
+import type * as ProcessHost from '@orca/process-host'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => ({
@@ -44,9 +44,12 @@ vi.mock('electron', () => {
     nativeTheme: { shouldUseDarkColors: false }
   }
 })
-vi.mock('node:child_process', async (original) => ({
-  ...(await original<typeof ChildProcess>()),
-  execFile: (file: string, args: string[]) => h.opened.push([file, ...args])
+vi.mock('@orca/process-host', async (original) => ({
+  ...(await original<typeof ProcessHost>()),
+  runProcess: async ({ program, args = [] }: { program: string; args?: readonly string[] }) => {
+    h.opened.push([program, ...args])
+    return { code: 0, signal: null, stdout: '', stderr: '', timedOut: false }
+  }
 }))
 vi.mock('../i18n/main-i18n', () => ({ translateMain: (_key: string, text: string) => text }))
 vi.mock('../window/security/privileged-window-navigation', () => ({

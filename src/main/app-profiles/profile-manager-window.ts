@@ -1,6 +1,6 @@
 // The Profile Manager: the nested Profile Manager app, and the window that each Orca app can show.
 // See docs/fork/profiles-design.md, section 4.
-import { execFile } from 'node:child_process'
+import { runProcess } from '@orca/process-host'
 import { access } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, BrowserWindow, nativeTheme, type WebContents } from 'electron'
@@ -82,11 +82,14 @@ function loadPage(window: BrowserWindow, hash: string): void {
 /** Brings the app to the front, or starts it. `args` start a new instance with them. */
 export function openApp(appPath: string, args: string[] = []): void {
   const open = args.length > 0 ? ['-n', '-a', appPath, '--args', ...args] : ['-a', appPath]
-  execFile('/usr/bin/open', open, (error) => {
-    if (error) {
-      console.warn('[profiles] open failed:', error.message)
-    }
-  })
+  void runProcess({ program: '/usr/bin/open', args: open }).then(
+    ({ code, stderr }) => {
+      if (code !== 0) {
+        console.warn('[profiles] open failed:', stderr.trim() || `exit ${code}`)
+      }
+    },
+    (error: unknown) => console.warn('[profiles] open failed:', error)
+  )
 }
 
 /**
