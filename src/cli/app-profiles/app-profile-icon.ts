@@ -1,7 +1,7 @@
 // Profile icons: the default app's icon with a badge, or an uploaded icon, written as .icns.
 // See docs/fork/profiles-design.md, section 8. The CLI runs it; electron-vite does not keep
 // src/main modules for the CLI.
-import { execFileSync } from 'node:child_process'
+import { runProcessSync } from '@orca/process-host'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { extname, join, resolve } from 'node:path'
 import { ICON_STYLES, renderBadgedIcon, type IconStyle } from '../../shared/icon-badger/badger'
@@ -29,12 +29,20 @@ export type AppProfileIconSource =
 
 type RunTool = (program: string, args: string[]) => string
 
-const runTool: RunTool = (program, args) =>
-  execFileSync(program, args, {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    maxBuffer: 64 * 1024 * 1024
+const runTool: RunTool = (program, args) => {
+  const result = runProcessSync({
+    program,
+    args,
+    timeoutMs: null,
+    maxOutputBytes: 64 * 1024 * 1024
   })
+  if (result.code !== 0) {
+    throw new Error(
+      `${program} failed: ${result.stderr.trim() || `exit ${result.code ?? result.signal}`}`
+    )
+  }
+  return result.stdout
+}
 
 const BADGE_CHARACTERS = [...'23456789ABCDEFGHIJKLMNOPQRSTUVWXYZ']
 
