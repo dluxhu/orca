@@ -30,12 +30,7 @@ export type AppProfileIconSource =
 type RunTool = (program: string, args: string[]) => string
 
 const runTool: RunTool = (program, args) => {
-  const result = runProcessSync({
-    program,
-    args,
-    timeoutMs: null,
-    maxOutputBytes: 64 * 1024 * 1024
-  })
+  const result = runProcessSync({ program, args, timeoutMs: null, maxOutputBytes: 64 << 20 })
   if (result.code !== 0) {
     throw new Error(
       `${program} failed: ${result.stderr.trim() || `exit ${result.code ?? result.signal}`}`
