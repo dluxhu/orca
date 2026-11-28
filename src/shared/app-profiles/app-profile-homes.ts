@@ -37,14 +37,14 @@ export const APP_PROFILE_HOME_ENV_KEYS: readonly string[] = [
   ...Object.keys(APP_PROFILE_AGENT_HOME_VARIABLES)
 ]
 
-const io = { existsSync, readFileSync, homedir }
-
 /**
  * Points `~/.orca` and the agent folders at the profile, or with null removes the values that a
  * profile set. A profile replaces a value that the user set; the default app keeps it. Children
  * (terminals, serve, orcad, agents) inherit the result. Shell startup files that export these variables override them in a terminal.
  */
 export function applyAppProfileHomes(userDataPath: string | null, env: NodeJS.ProcessEnv): void {
+  // Built per call: a test that mocks node:os or node:fs can import this module.
+  const io = { existsSync, readFileSync, homedir }
   applyAppProfileHomesCore(env, userDataPath, APP_PROFILE_AGENT_HOME_VARIABLES, io)
 }
 

@@ -901,7 +901,7 @@
 4 src/main/orcad/host-lifecycle/managed-stop/orcad-managed-stop-request.ts
 3 src/main/orcad/host-lifecycle/managed-stop/orcad-stop-request-listener.ts
 5 src/main/orcad/host-lifecycle/orcad-lifecycle.ts
-1 src/main/orcad/host-runtime/orcad-app-profile-env.ts # app profiles (fork): one marker read at orcad entry, before any path is read
+2 src/main/orcad/host-runtime/orcad-app-profile-env.ts # app profiles (fork): one marker read and the profile homes at orcad entry, before any path is read
 3 src/main/orcad/host-runtime/orcad-entry.ts
 5 src/main/orcad/host-runtime/orcad-host-adapters.ts
 2 src/main/orcad/host-runtime/orcad-runtime-rpc.ts
