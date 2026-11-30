@@ -66,7 +66,6 @@ import {
 } from './profile-startup/single-instance-lock'
 import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../shared/app-lifecycle/launch/single-instance-exit-code'
 import { configureAppProfileStartup } from '../app-profiles/app-profile-startup'
-import { takeProfileFromServer } from '../app-profiles/app-profile-serve-exclusion'
 import { refreshOutdatedProfileApp } from '../app-profiles/app-profile-refresh'
 import { setAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { ElectronAppEnvironment } from '../host/electron-app-environment'
@@ -236,11 +235,6 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   startMainThreadChurnProbe({ extraStats: () => ({ diffCache: settledDiffCache.stats() }) })
   // Before the server check: a running server keeps its mapped runtime while the bundle changes.
   if (appProfile && refreshOutdatedProfileApp(appProfile.userDataPath, state.isServeMode)) {
-    return false
-  }
-  // Before the instance locks: an Electron serve holds the same locks.
-  if (appProfile && !state.isServeMode && !takeProfileFromServer(getCanonicalUserDataPath())) {
-    app.exit(SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE)
     return false
   }
   // Lock after userData override so dev/packaged namespaces differ; concurrent dev copies also need separate profiles to avoid store corruption (#1326, #1312).
