@@ -12,7 +12,7 @@ import {
 } from '../../shared/app-profiles/app-profile-rules'
 import { isTrustedUIRenderer } from '../ipc/ui'
 import { isProfileManagerRenderer } from './profile-manager-window'
-import { refreshMacMenuBarImage } from '../tray/system-tray'
+import { refreshMacMenuBarImage } from './app-profile-menu-bar-refresh'
 import { applyAppIcon } from '../window/desktop-integration/app-icon'
 import { getCustomAppIconPath } from '../window/desktop-integration/custom-app-icon'
 import { forgetOwnDockIcon } from './app-profile-dock-icon'
