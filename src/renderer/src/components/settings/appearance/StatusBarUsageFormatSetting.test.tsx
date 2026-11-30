@@ -46,6 +46,10 @@ it('keeps a cleared field empty while typing, and Reset brings the default back'
   expect(onChange).toHaveBeenLastCalledWith({ template: '' })
   rerender(<StatusBarUsageFormatSetting format={{ template: '' }} onChange={onChange} />)
   expect(field().value).toBe('')
+  // Reset stays offered while the field differs from the default, also after clearing.
+  fireEvent.click(screen.getByRole('button', { name: 'Reset' }))
+  expect(field().value).toBe(DEFAULT_USAGE_TEMPLATE)
+  expect(screen.queryByRole('button', { name: 'Reset' })).toBeNull()
 
   fireEvent.change(field(), { target: { value: '{7d}' } })
   rerender(<StatusBarUsageFormatSetting format={{ template: '{7d}' }} onChange={onChange} />)
