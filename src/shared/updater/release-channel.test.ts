@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  MAIN_RELEASE_REPO,
+  APP_RELEASE_REPO,
   getReleaseRepoForChannel,
   getVersionChannel,
   hasDedicatedReleaseRepo,
@@ -12,9 +12,10 @@ import {
 describe('retired daily release channel', () => {
   const legacyDailyVersion = '1.4.178-daily.202611281200'
 
-  it('rejects a persisted daily override', () => {
-    expect(isReleaseChannel('daily')).toBe(false)
-    expect(isReleaseChannel('rc')).toBe(true)
+  // Fork patch: `daily` is the fork's Nightly channel, and the fork lists only Stable and Nightly.
+  it('keeps a persisted daily override, the fork Nightly', () => {
+    expect(isReleaseChannel('daily')).toBe(true)
+    expect(isReleaseChannel('rc')).toBe(false)
   })
 
   it('routes an installed daily build to the main repo as a prerelease', () => {
@@ -22,7 +23,8 @@ describe('retired daily release channel', () => {
     expect(channel).toBe('rc')
     expect(channel && hasDedicatedReleaseRepo(channel)).toBe(false)
     expect(parseDevBuildStamp(legacyDailyVersion)).toBeNull()
-    expect(getReleaseRepoForChannel(channel ?? 'stable')).toBe(MAIN_RELEASE_REPO)
+    // Fork: every app channel reads the fork's releases.
+    expect(getReleaseRepoForChannel(channel ?? 'stable')).toBe(APP_RELEASE_REPO)
   })
 
   it('still classifies the remaining dev channels', () => {
