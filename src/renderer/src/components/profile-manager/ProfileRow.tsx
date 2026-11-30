@@ -108,7 +108,7 @@ export function ProfileRow(props: {
         <Button size="sm" variant="outline" onClick={props.onOpen}>
           {t('profileManager.open', 'Open')}
         </Button>
-        {/* Only while the app does not run: the app and its service exclude each other. */}
+        {/* Not while the profile is open: its window may run inside that service. */}
         {row.state === 'stopped' ? (
           <Button
             size="sm"
