@@ -1,6 +1,5 @@
 // The icon of a profile made before profile icons: docs/fork/profiles-design.md, section 8.
-import { destroySystemTray } from '../tray/system-tray'
-import { mainProcessState as state } from '../startup/main-process-state'
+import { refreshMacMenuBarImage } from './app-profile-menu-bar-refresh'
 import { applyAppIcon } from '../window/desktop-integration/app-icon'
 import { getAppProfile } from './app-profile'
 import { forgetOwnDockIcon, ownDockIcon } from './app-profile-dock-icon'
@@ -23,11 +22,6 @@ export function makeMissingProfileIcon(appIcon: () => unknown): void {
     }
     forgetOwnDockIcon()
     applyAppIcon(appIcon())
-    // The menu bar reads the profile's template when it is made, so a shown one is made again.
-    if (process.platform === 'darwin' && state.store?.getSettings().showMenuBarIcon !== false) {
-      void destroySystemTray()
-        .then(() => import('../startup/main-window/main-window-actions'))
-        .then(({ syncMacMenuBarIcon }) => syncMacMenuBarIcon(true))
-    }
+    refreshMacMenuBarImage()
   })
 }

@@ -18,6 +18,7 @@ vi.mock('../startup/main-process-state', () => ({
   mainProcessState: { store: { getSettings: () => ({ showMenuBarIcon: h.showMenuBarIcon }) } }
 }))
 vi.mock('../startup/main-window/main-window-actions', () => ({ syncMacMenuBarIcon: h.sync }))
+// The real refresh, so the test covers it.
 vi.mock('./app-profile', () => ({ getAppProfile: () => h.profile }))
 vi.mock('./app-profile-dock-icon', () => ({
   ownDockIcon: () => h.own,
