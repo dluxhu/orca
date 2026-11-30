@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { StructuredAgentSessionAdapterRouter } from './structured-agent-session-adapter-router'
+import { StructuredAgentSessionAdapterRouterWithRemoteControl } from './structured-agent-session-adapter-router-remote-control'
 import type { StructuredAgentRegistry } from './structured-agent-registry'
 
 describe('adapter router Remote Control at open', () => {
@@ -10,7 +10,7 @@ describe('adapter router Remote Control at open', () => {
       registration: (agent: string) =>
         agent === 'claude' ? { adapter: { turnOnRemoteControlAtOpen: turnOn } } : null
     } as unknown as StructuredAgentRegistry
-    const router = new StructuredAgentSessionAdapterRouter(agents, async () => {})
+    const router = new StructuredAgentSessionAdapterRouterWithRemoteControl(agents, async () => {})
 
     expect(router.turnOnRemoteControlAtOpen({ sessionId: 'claude_1', agent: 'claude' })).toBe(true)
     expect(turnOn).toHaveBeenCalledWith({ sessionId: 'claude_1', agent: 'claude' })

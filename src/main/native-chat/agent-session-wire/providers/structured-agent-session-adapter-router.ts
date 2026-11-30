@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: the router forwards every adapter control to its live owner, one member each; the Remote Control members belong next to the others. */
 import type { StructuredAgentSessionAtRestCommands } from '../options/structured-agent-session-at-rest-commands'
 import type { AgentChatPermissionChoice } from '../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import type { AgentSessionJournalIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
@@ -23,7 +22,7 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
   private closePromise: Promise<void> | null = null
 
   constructor(
-    private readonly agents: StructuredAgentRegistry,
+    protected readonly agents: StructuredAgentRegistry,
     private readonly closeAdapters: () => Promise<void>
   ) {}
 
@@ -150,13 +149,6 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
     this.liveOwnerOrNull(sessionId)?.holdsDispatch?.(sessionId) ?? false
 
   confirmIdle = (id: string) => this.liveOwnerOrNull(id)?.confirmIdle?.(id)
-
-  /** Routed by agent: the chat has no live owner before it opens. */
-  turnOnRemoteControlAtOpen: NonNullable<Adapter['turnOnRemoteControlAtOpen']> = (input) =>
-    this.agents.registration(input.agent)?.adapter.turnOnRemoteControlAtOpen?.(input) ?? false
-
-  remoteControl: NonNullable<Adapter['remoteControl']> = (input) =>
-    this.liveOwnerOrNull(input.sessionId)?.remoteControl?.(input) ?? Promise.resolve(null)
 
   relayOpenWork = (id: string, rootTurnRunning: boolean) =>
     this.liveOwnerOrNull(id)?.relayOpenWork?.(id, rootTurnRunning) ?? null
@@ -362,7 +354,7 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
     return agent ? this.agents.registration(agent) : null
   }
 
-  private liveOwnerOrNull(sessionId: string): Adapter | null {
+  protected liveOwnerOrNull(sessionId: string): Adapter | null {
     const route = this.routes.get(sessionId)
     return route?.state === 'live' ? route.registration.adapter : null
   }

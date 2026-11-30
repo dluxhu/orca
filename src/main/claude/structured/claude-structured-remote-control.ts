@@ -6,6 +6,15 @@ import type {
   ClaudeStructuredSessionAdapterDeps
 } from './claude-structured-session-state'
 
+/** The user's setting: turn on Remote Control when a new chat starts. */
+export type ClaudeRemoteControlDeps = { remoteControlForNewChats?: () => boolean }
+/** The Claude adapter's deps, with the Remote Control setting. */
+export type ClaudeAdapterDeps = ClaudeStructuredSessionAdapterDeps & ClaudeRemoteControlDeps
+/** Set only while the CLI confirms Remote Control is on for the session's process. */
+const remoteControlOn = new WeakMap<ClaudeSession, { sessionUrl: string | null }>()
+/** Replay uuids already settled or shown; see `rememberClaudeReplayUuid`. */
+const seenReplayUuids = new WeakMap<ClaudeSession, Set<string>>()
+
 /** The user's own `remoteControlAtStartup`; an org or rollout default alone asks for a notice Orca does not show. */
 export function claudeRemoteControlAutoEnable(initialization: unknown): boolean {
   const reply = claudeRecord(initialization)
@@ -24,7 +33,7 @@ export function observeClaudeBridgeState(
     message.subtype === 'bridge_state' &&
     (message.state === 'failed' || message.state === 'policy_disabled')
   ) {
-    delete session.remoteControl
+    remoteControlOn.delete(session)
   }
 }
 
@@ -33,7 +42,8 @@ const REMEMBERED_REPLAY_UUIDS = 256
 
 /** Replays a send settled or a prompt row showed, so a repeated echo adds no second prompt row. */
 export function rememberClaudeReplayUuid(session: ClaudeSession, uuid: string): void {
-  const seen = (session.seenReplayUuids ??= new Set())
+  const seen = seenReplayUuids.get(session) ?? new Set<string>()
+  seenReplayUuids.set(session, seen)
   seen.add(uuid)
   const [oldest] = seen
   if (seen.size > REMEMBERED_REPLAY_UUIDS && oldest !== undefined) {
@@ -48,12 +58,12 @@ export function isClaudeRemotePrompt(
 ): boolean {
   const origin = claudeRecord(message.origin)?.kind
   return (
-    session.remoteControl !== undefined &&
+    remoteControlOn.has(session) &&
     message.isReplay === true &&
     origin !== 'peer' &&
     origin !== 'channel' &&
     typeof message.uuid === 'string' &&
-    session.seenReplayUuids?.has(message.uuid) !== true
+    seenReplayUuids.get(session)?.has(message.uuid) !== true
   )
 }
 
@@ -74,8 +84,9 @@ export class ClaudeRemoteControl {
     // A getter, so the adapter can make this before its own deps are set.
     private readonly deps: () => Pick<
       ClaudeStructuredSessionAdapterDeps,
-      'requestTimeoutMs' | 'logger' | 'remoteControlForNewChats'
-    >
+      'requestTimeoutMs' | 'logger'
+    > &
+      ClaudeRemoteControlDeps
   ) {}
 
   /** The adapter's `remoteControl`: reads the state, or turns Remote Control on or off. */
@@ -89,8 +100,10 @@ export class ClaudeRemoteControl {
     this.turnOnAtOpen(input.sessionId, input.forget)
 
   /** A chat on Remote Control must stay reachable from claude.ai, so the idle stop leaves it running. */
-  readonly confirmIdle = (sessionId: string) =>
-    this.sessions.get(sessionId)?.remoteControl ? Promise.resolve('busy' as const) : undefined
+  readonly confirmIdle = (sessionId: string) => {
+    const session = this.sessions.get(sessionId)
+    return session && remoteControlOn.has(session) ? Promise.resolve('busy' as const) : undefined
+  }
 
   /** The open hook of one chat: it turns Remote Control on when the chat or the setting asks. */
   readonly afterOpen =
@@ -104,8 +117,8 @@ export class ClaudeRemoteControl {
       return null
     }
     return {
-      enabled: session.remoteControl !== undefined,
-      sessionUrl: session.remoteControl?.sessionUrl ?? null
+      enabled: remoteControlOn.has(session),
+      sessionUrl: remoteControlOn.get(session)?.sessionUrl ?? null
     }
   }
 
@@ -191,17 +204,17 @@ export class ClaudeRemoteControl {
       if (!current()) {
         return
       }
-      delete session.remoteControl
+      remoteControlOn.delete(session)
       throw error
     }
     if (!current()) {
       return
     }
     if (!enabled) {
-      delete session.remoteControl
+      remoteControlOn.delete(session)
       return
     }
-    session.remoteControl = { sessionUrl: claudeText(reply?.session_url) }
+    remoteControlOn.set(session, { sessionUrl: claudeText(reply?.session_url) })
     const bridge = claudeText(reply?.bridge_session_id)
     if (bridge) {
       this.bridges.set(sessionId, bridge)

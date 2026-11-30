@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: the session and deps types are one shape every Claude module reads; the Remote Control fields sit with them, and a split type adds an import line, which this file at the limit cannot take. */
 import type { StructuredAgentSessionChildWorkProducer } from '../../native-chat/agent-session-wire/observations/structured-agent-session-subagent-rows'
 import type { ClaudeStartupOutcome } from './startup/claude-structured-startup-outcome'
 import type {
@@ -89,8 +88,6 @@ export type ClaudeStructuredSessionAdapterDeps = {
     fence: number
   }) => Promise<void>
   logger?: StructuredAgentSessionLogger
-  /** The user's setting: turn on Remote Control when a new chat starts. */
-  remoteControlForNewChats?: () => boolean
   /** Advance the durable resume point in place at a turn end; bookkeeping, never a turn failure. */
   persistResumePoint?: (input: {
     sessionId: string
@@ -226,10 +223,6 @@ export type ClaudeSession = {
   /** Set once `ended` has been emitted, so a persistence retry cannot repeat it. */
   closeEnded?: boolean
   translator: ClaudeJournalTranslator | null
-  /** Set only while the CLI confirms Remote Control is on for this process. */
-  remoteControl?: { sessionUrl: string | null }
-  /** Replay uuids already settled or shown; see `rememberClaudeReplayUuid`. */
-  seenReplayUuids?: Set<string>
   events: StructuredAgentSessionEventSink | undefined
   delivery: ClaudeJournalBoundDelivery
   unbindReadingControl?: () => void

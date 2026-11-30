@@ -46,7 +46,7 @@ import { claudePromptCancelRoute } from './journal/claude-structured-prompt-repl
 import { claudeForkForRewind } from '../transcripts/claude-rewind-fork'
 import { copyClaudeConversation } from '../transcripts/claude-conversation-copy'
 import { ClaudeConversationNaming } from '../conversation-naming/claude-conversation-naming'
-import { ClaudeRemoteControl } from './claude-structured-remote-control'
+import { ClaudeRemoteControl, type ClaudeAdapterDeps } from './claude-structured-remote-control'
 import { syncClaudePromptSuggestionPause } from './claude-prompt-suggestion-pause'
 import * as keptPermission from '../relay/claude-kept-permission'
 
@@ -63,7 +63,7 @@ export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAda
   private readonly suggestionReaders = new Set<string>()
   private readonly childWork: ClaudeChildWorkPublisher
 
-  constructor(private readonly deps: ClaudeStructuredSessionAdapterDeps) {
+  constructor(private readonly deps: ClaudeAdapterDeps) {
     const { namingInputs: snapshot, requestTimeoutMs: timeoutMs } = deps
     this.childWork = new ClaudeChildWorkPublisher(deps, (id) => this.sessions.get(id))
     this.naming = snapshot && new ClaudeConversationNaming({ snapshot, timeoutMs })

@@ -2,6 +2,7 @@ import { claudeProviderHandle } from '../../../../shared/agent-session/lifecycle
 import type { ClaudeEnvDeps } from '../../../claude/structured/launch/claude-structured-child-env'
 import { ClaudeStructuredSessionAdapter } from '../../../claude/structured/claude-structured-session-adapter'
 import type { ClaudeStructuredSessionAdapterDeps } from '../../../claude/structured/claude-structured-session-state'
+import type { ClaudeRemoteControlDeps } from '../../../claude/structured/claude-structured-remote-control'
 import type { ClaudeStructuredSessionEvent } from '../../../claude/structured/lifecycle/claude-structured-session-event'
 import { claudeProviderHandleLink } from '../../../claude/structured/lifecycle/claude-structured-owner-identity'
 import type { StructuredAgentSessionLifecycleEvent } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
@@ -45,7 +46,7 @@ export type StructuredClaudeRuntimeAdapterDeps = {
   onUserRenamed?: ClaudeStructuredSessionAdapterDeps['onUserRenamed']
   onChildWorkEvidence?: ClaudeStructuredSessionAdapterDeps['onChildWorkEvidence']
   logger?: ClaudeStructuredSessionAdapterDeps['logger']
-  remoteControlForNewChats?: ClaudeStructuredSessionAdapterDeps['remoteControlForNewChats']
+  remoteControlForNewChats?: ClaudeRemoteControlDeps['remoteControlForNewChats']
 }
 
 /** The adapter events the host's lifecycle handler consumes, in the host's vocabulary. */
