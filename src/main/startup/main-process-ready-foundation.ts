@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: app profiles (fork) apply a new profile's copied settings right after the store loads, before anything reads them; upstream's file is one line under the limit. */
 import { app, session } from 'electron'
 import { configureMacMenuDeadKeyGuard } from '../menu/macos-menu-dead-key'
 import { applyBackgroundActivationPolicy } from '../window/activation/foreground-activation-policy'
@@ -20,7 +19,7 @@ import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data
 import { getAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { loadWslMoveFence } from '../persistence/moving-wsl-projects/quiescence/wsl-move-scope-guard'
 import { wslHostsGateOpen, wslHostsServing } from '../wsl/host-lifecycle/wsl-host-gate'
-import { createProfileStateStoreForStartup } from '../persistence/profile-state/startup/profile-state-startup-authority'
+import { createProfileStateStoreForStartup } from '../app-profiles/app-profile-state-startup'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import { initializeBrowserClientHostId } from '../browser/client-hosts/lifecycle/browser-client-host-id'
 import { scheduleSecretProtectionGapReport } from '../host/deferred-secret-protection-report'
@@ -31,7 +30,6 @@ import { configureWindowsHostGitEnvironmentReadiness } from '../git/command-runn
 import { setDefaultWslDistroOverride } from '../git/command-runner/host-routing/wsl-command-resolution'
 import * as LazyWslHookRelay from '../agent-hooks/wsl-relay/lazy-wsl-hook-relay'
 import { applyAppIcon } from '../window/desktop-integration/app-icon'
-import { makeMissingProfileIcon } from '../app-profiles/app-profile-missing-icon'
 import { setBrowserNetworkProxySettingsResolver } from '../browser/sessions/proxy/browser-session-proxy'
 import { installPreviewProtocolHandlers } from './preview-protocol-handlers'
 import { registerLazyDocPreviewGrantHandlers } from '../ipc/register-lazy-doc-preview-grant-handlers'
@@ -50,7 +48,6 @@ import { agentHookServer } from '../agent-hooks/server/agent-hook-server'
 import { isAgentStatusHooksEnabled } from '../../shared/agent-hook-listener/configuration/agent-status-hooks-setting'
 import { reportProfileStateWriteFailure } from './profile-startup/profile-state-write-failure'
 import { reportProfileStateSaveDelay } from './profile-startup/profile-state-save-delay'
-import { applyAppProfileSettingsSeed } from '../app-profiles/app-profile-startup'
 
 export async function initializeReadyFoundation(): Promise<void> {
   logStartupMilestone('app-ready')
@@ -186,7 +183,6 @@ export async function initializeReadyFoundation(): Promise<void> {
   }
   const store = profileState.store
   state.store = store
-  applyAppProfileSettingsSeed(getAppEnvironment().getPath('userData'), store)
   const nativeSettings = createStoreNativeSettingsProjection(store)
   state.nativeSettings = nativeSettings
   hangWatchdog?.setMenuBarIconSetting(nativeSettings.getSettings().showMenuBarIcon !== false)
@@ -294,8 +290,6 @@ export async function initializeReadyFoundation(): Promise<void> {
     }
   })
   applyAppIcon(nativeSettings.getSettings().appIcon)
-  // Fork patch: a profile made before profile icons gets its own icon.
-  makeMissingProfileIcon(() => nativeSettings.getSettings().appIcon)
   if (!app.isPackaged) {
     const { shouldSuppressDevEducation, suppressDevEducationForStore } =
       await import('./profile-startup/dev-education-suppression')
