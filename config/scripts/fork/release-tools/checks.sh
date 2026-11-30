@@ -83,7 +83,7 @@ if want oxfmt; then
   res oxfmt $? "$O/oxfmt.log"
 fi
 if want tc; then
-  for p in config/tsconfig.node.json config/tsconfig.tc.web.json config/tsconfig.tc.cli.json; do
+  for p in config/tsconfig.node.json config/tsconfig.tc.web.json config/tsconfig.cli.json; do
     l=$O/tc-$(basename "$p" .json).log
     t0=$(date +%s)
     node config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs --project="$p" >"$l" 2>&1
