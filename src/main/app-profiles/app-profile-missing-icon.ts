@@ -1,5 +1,5 @@
 // The icon of a profile made before profile icons: docs/fork/profiles-design.md, section 8.
-import { refreshMacMenuBarImage } from '../tray/system-tray'
+import { refreshMacMenuBarImage } from './app-profile-menu-bar-refresh'
 import { applyAppIcon } from '../window/desktop-integration/app-icon'
 import { getAppProfile } from './app-profile'
 import { forgetOwnDockIcon, ownDockIcon } from './app-profile-dock-icon'
