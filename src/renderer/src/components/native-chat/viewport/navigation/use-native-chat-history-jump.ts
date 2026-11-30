@@ -17,9 +17,10 @@ export type NativeChatHistoryJumpTarget =
 /** What the committed transcript can do for a target now; `failed` means a page could not load, so a retry may reach it. */
 export type HistoryJumpResult = 'landed' | 'missing' | 'failed' | 'aborted' | 'superseded'
 
+/** `wait`: the step changed the transcript (it expanded a turn); try again after the next commit. */
 export type NativeChatHistoryJumpStep = (
   target: NativeChatHistoryJumpTarget
-) => 'landed' | 'page' | 'stop'
+) => 'landed' | 'page' | 'wait' | 'stop'
 
 /** A rail pick lands once its message has a slot; an omitted one stops. */
 export function nativeChatRailJumpStep(
@@ -94,6 +95,7 @@ export function useNativeChatHistoryJump({
       signal: AbortSignal
     ): Promise<HistoryJumpResult> => {
       const budget = target.kind === 'item' ? target.budget : undefined
+      let superseded = false
       for (let pages = 0; ; pages += 1) {
         if (signal.aborted) {
           return 'aborted'
@@ -109,6 +111,10 @@ export function useNativeChatHistoryJump({
         ) {
           return 'missing'
         }
+        if (next === 'wait') {
+          await nextCommit(signal)
+          continue
+        }
         if (budget) {
           budget.pages -= 1
         }
@@ -120,6 +126,14 @@ export function useNativeChatHistoryJump({
           // Nothing was read; the retry gets the page back.
           budget.pages += 1
         }
+        // A trim or a new read moved the history: a jump with no budget (and so no caller retry)
+        // pages once more from the committed one. A second one in a row ends it.
+        if (result === 'superseded' && !budget && !superseded) {
+          superseded = true
+          await nextCommit(signal)
+          continue
+        }
+        superseded = false
         if (result === 'superseded' || result === 'failed') {
           return result
         }
