@@ -1361,7 +1361,7 @@
 1 src/main/startup/main-process-ipc-bootstrap.ts
 2 src/main/startup/main-process-observers.ts
 1 src/main/startup/main-process-preflight-failure.ts
-28 src/main/startup/main-process-preflight.ts # app profiles (fork): +3 one-shot profile start in the preflight
+27 src/main/startup/main-process-preflight.ts # app profiles (fork): +3 one-shot profile start in the preflight
 15 src/main/startup/main-process-ready-foundation.ts
 3 src/main/startup/main-process-ready-runtime.ts
 4 src/main/startup/main-process-ready.ts
