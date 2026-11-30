@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: the quote jump shares this hook's history jump and rail requests, and its call and the fold step put the file a few lines over; a split would pass the same dozen inputs through one more layer. */
 import { toast } from 'sonner'
 import { translate } from '@/i18n/i18n'
 import {
@@ -295,16 +294,8 @@ export function useNativeChatNavigation({
     beginNavigation()
     scrollToBottom()
   }, [beginNavigation, scrollToBottom])
-  const jumpToQuote = useNativeChatQuoteJump({
-    slots,
-    scrollRef,
-    request,
-    beginNavigation,
-    readerLeavesEnd,
-    startHistoryJump,
-    sessionKey,
-    unfoldTurnOf
-  })
+  const quoteInput = { slots, scrollRef, request, sessionKey, unfoldTurnOf, readerLeavesEnd }
+  const jumpToQuote = useNativeChatQuoteJump({ ...quoteInput, beginNavigation, startHistoryJump })
   useNativeChatRailJumpLanding({
     railJump: request.railJump,
     slots,
