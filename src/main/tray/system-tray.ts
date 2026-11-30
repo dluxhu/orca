@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why: app profiles (fork) read the menu-bar image again once a profile gets its icon after start; that needs this module's tray state, and upstream's file is at the limit. */
 import { Menu, Tray, nativeTheme, type NativeImage } from 'electron'
 import { deferAppKitSceneMutation } from '../window/desktop-integration/appkit-scene-mutation'
 import { createAppIconImage } from '../window/desktop-integration/app-icon'
@@ -336,18 +335,6 @@ export function setMacMenuBarIconVisible(
     return null
   }
   return createSystemTray(opts)
-}
-
-/** Reads the macOS menu-bar image again: a profile app can get its own template after start (fork patch). */
-export function refreshMacMenuBarImage(): void {
-  if (process.platform !== 'darwin' || !tray || tray.isDestroyed()) {
-    return
-  }
-  const image = createMacMenuBarImage()
-  if (image) {
-    baseTrayImage = devIndicator ? stampMacDevBadge(image) : image
-    scheduleTrayImage()
-  }
 }
 
 /** Bell/completion attention survives pre-creation calls; notification/visibility flow clears it on reveal. Safe without a tray. */
