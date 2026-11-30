@@ -6,9 +6,6 @@ import type { BotItemAsk } from '../../../../../shared/bots/bot-item-ask'
 import type { BotItemAskEnd } from '../../../../../shared/bots/bot-item-question-answers'
 import type { BotItemEvent } from '../../../../../shared/bots/bot-items'
 import { BotItemCommentCard } from './BotItemCommentCard'
-import { BotItemActivityList } from './BotItemActivityList'
-import { TooltipProvider } from '@/components/ui/tooltip'
-import { agentReferenceNote } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import type { BotItemQuickReplyActions } from './use-bot-item-question-steps'
 
 const AT = new Date(2026, 10, 20, 14, 58).getTime()
@@ -150,6 +147,46 @@ export const longOption = defineFixture({
   )
 })
 
+const LONG_ROWS: BotItemAsk = {
+  context: [
+    "Your words: 'one more terra seat, Neon high instead of Opus, no sol'.",
+    'That conflicts with your earlier rule that review seats must be sol-level or stronger. Nothing changed yet.'
+  ].join(' '),
+  questions: [
+    {
+      prompt:
+        'Does that replace the sol-minimum rule, and for which councils, including the councils that are already running?',
+      options: [
+        { label: 'Replace the sol-minimum rule for all councils, including running ones' },
+        { label: 'Only for a council you name (tell me which PR or item)' }
+      ],
+      recommended: 1
+    }
+  ]
+}
+
+// Long context, question and options at the narrowest pane: the context whole, nothing wider.
+export const longRowsNarrow = defineFixture({
+  width: 300,
+  render: () => (
+    <Feed>
+      <Card event={ask('q5', LONG_ROWS)} waiting />
+    </Feed>
+  )
+})
+
+// Other… with words typed: its Enter badge shows.
+export const otherTyped = defineFixture({
+  width: 340,
+  interact: async (frame) => {
+    const field = frame.querySelector<HTMLInputElement>('input')
+    field?.focus()
+    document.execCommand('insertText', false, 'Merge after the docs PR lands')
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  },
+  render: () => <Pending />
+})
+
 // Asked in prose, no quick replies: tagged, nothing to rule off.
 function ProseQuestion(): React.JSX.Element {
   return (
@@ -184,6 +221,25 @@ function Answered(): React.JSX.Element {
 
 export const answered = defineFixture({ width: 340, render: () => <Answered /> })
 
+// Answered in the owner's own words: the answer reads as a comment does, Markdown and mentions drawn.
+const inWords: BotItemEvent = {
+  ...answer,
+  data: {
+    text: 'Wait: ask [Bot: Docs helper](bot:docs-helper) to check **the tone** in `guide.md` first',
+    answers: 'q1'
+  }
+}
+
+function AnsweredInWords(): React.JSX.Element {
+  return (
+    <Feed>
+      <Card event={ask('q1', MERGE)} waiting={false} answers={[inWords]} />
+    </Feed>
+  )
+}
+
+export const answeredInWords = defineFixture({ width: 340, render: () => <AnsweredInWords /> })
+
 const LONG_CONTEXT: BotItemAsk = {
   ...MERGE,
   context: [
@@ -200,7 +256,7 @@ const LONG_CONTEXT: BotItemAsk = {
   ].join('\n')
 }
 
-// Answered while the item is open: it stays whole until the item is opened again.
+// Answered while the item is open: it folds to its answer line, which opens it again.
 function AnsweredWhileOpen(): React.JSX.Element {
   const [waiting, setWaiting] = useState(true)
   useEffect(() => setWaiting(false), [])
@@ -214,6 +270,37 @@ function AnsweredWhileOpen(): React.JSX.Element {
     </Feed>
   )
 }
+
+// A long context and a long comment: both shown whole, with no Show more.
+const longComment: BotItemEvent = {
+  ...plain,
+  id: 'p2',
+  data: {
+    text: `${LONG_CONTEXT.context!}\n\n${LONG_CONTEXT.context!}`
+  }
+}
+export const longContext = defineFixture({
+  width: 340,
+  render: () => (
+    <Feed>
+      <Card event={longComment} waiting={false} />
+      <Card event={ask('q1', LONG_CONTEXT)} waiting />
+    </Feed>
+  )
+})
+// Answered, then opened from its answer line: the long context shows whole, with no Show more.
+export const answeredLongContext = defineFixture({
+  width: 340,
+  interact: async (frame) => {
+    frame.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click()
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  },
+  render: () => (
+    <Feed>
+      <Card event={ask('q1', LONG_CONTEXT)} waiting={false} answers={[answer]} />
+    </Feed>
+  )
+})
 
 export const answeredWhileOpen = defineFixture({ width: 340, render: () => <AnsweredWhileOpen /> })
 export const answeredWide = defineFixture({ width: 560, render: () => <Answered /> })
@@ -354,34 +441,4 @@ export const recommendedToken = defineFixture({
 export const recommendedTokenNarrow = defineFixture({
   width: 260,
   render: () => <Recommended data={TOKEN} />
-})
-
-// The owner's comment shows its quote and its chat mention as the comment box's chips.
-const chips: BotItemEvent[] = [
-  { ...plain, id: 'c1' },
-  {
-    id: 'c2',
-    kind: 'commented',
-    actor: { kind: 'owner' },
-    data: {
-      text: [
-        '> Final review passed: only the 3 lines, nothing equivalent already on main.',
-        '',
-        'Good. Ask @Release notes to add a line for it.',
-        '',
-        agentReferenceNote('Release notes', 'orca_session_id:fixture-notes', 'chat')
-      ].join('\n')
-    },
-    at: AT
-  }
-]
-export const ownerChips = defineFixture({
-  width: 340,
-  render: () => (
-    <TooltipProvider>
-      <Feed>
-        <BotItemActivityList bot={bot} item={item} events={chips} />
-      </Feed>
-    </TooltipProvider>
-  )
 })

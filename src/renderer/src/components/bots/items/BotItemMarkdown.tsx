@@ -1,5 +1,6 @@
 // An item's description or comment, drawn by chat's own Markdown so it reads and links as chat does.
 import { memo } from 'react'
+import { cn } from '@/lib/class-names'
 import { NativeChatMarkdown } from '../../native-chat/markdown/NativeChatMarkdown'
 import { NativeChatDeferredCodeBlock } from '../../native-chat/markdown/code/NativeChatCodeBlock'
 import type { SentAgentMention } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
@@ -11,10 +12,12 @@ const ITEM_DENSITY =
 // Memoized: the comment box and live item updates re-render the pane, never an unchanged text.
 export const BotItemMarkdown = memo(function BotItemMarkdown({
   text,
+  className,
   quoteChips = false,
   agentMentions
 }: {
   text: string
+  className?: string
   /** The owner's comment: its quotes show as chat's quote chips, as in a sent chat message. */
   quoteChips?: boolean
   /** The chats and terminals the comment mentions, shown as chat's chips. Keep it stable. */
@@ -28,7 +31,7 @@ export const BotItemMarkdown = memo(function BotItemMarkdown({
       agentMentions={agentMentions}
       renderCodeBlock={NativeChatDeferredCodeBlock}
       linkifyFilePaths
-      className={ITEM_DENSITY}
+      className={cn(ITEM_DENSITY, className)}
     />
   )
 })

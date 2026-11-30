@@ -3,6 +3,8 @@ import { fixtureCos } from '../../../component-fixtures/fixture-bot-panel'
 import { makeTestBotItem } from '../../../../../shared/bots/bot-item.test-fixture'
 import type { BotItemEvent } from '../../../../../shared/bots/bot-items'
 import { BotItemActivityList } from './BotItemActivityList'
+import { TooltipProvider } from '@/components/ui/tooltip'
+import { agentReferenceNote } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 
 const AT = new Date(2026, 10, 20, 15, 56).getTime()
 const bot = { ...fixtureCos, name: 'Release helper' }
@@ -52,7 +54,7 @@ const events: BotItemEvent[] = [
   }
 ]
 
-// The Activity as it reads on an item: event lines between message cards, one cut at Show more.
+// The Activity as it reads on an item: event lines between message cards, each shown whole.
 function Activity(): React.JSX.Element {
   return (
     <div className="bg-sidebar px-3.5 py-3">
@@ -62,7 +64,48 @@ function Activity(): React.JSX.Element {
 }
 
 export const narrow = defineFixture({ width: 340, render: () => <Activity /> })
+export const medium = defineFixture({ width: 560, render: () => <Activity /> })
 export const wide = defineFixture({ width: 700, render: () => <Activity /> })
+
+// Event lines with notes: at the narrowest pane each time goes under its line, so a note keeps the
+// line's full width; wider panes keep the time beside it.
+const noteEvents: BotItemEvent[] = [
+  { id: 'n1', kind: 'made', actor: by, data: {}, at: minutes(0) },
+  {
+    id: 'n2',
+    kind: 'status',
+    actor: by,
+    data: {
+      from: 'working',
+      to: 'needs_you',
+      note: 'Two reviews are in; the second wants the release notes trimmed before sign-off.'
+    },
+    at: minutes(31)
+  },
+  {
+    id: 'n3',
+    kind: 'status',
+    actor: by,
+    data: {
+      from: 'needs_you',
+      to: 'working',
+      note: 'Signed in again; the build list showed release-2026-11-20-x86_64-linux at 14:58, all fine.'
+    },
+    at: minutes(62)
+  }
+]
+
+function NoteActivity(): React.JSX.Element {
+  return (
+    <div className="bg-sidebar px-3.5 py-3">
+      <BotItemActivityList bot={bot} item={item} events={noteEvents} />
+    </div>
+  )
+}
+
+export const withNoteNarrow = defineFixture({ width: 340, render: () => <NoteActivity /> })
+export const withNoteMedium = defineFixture({ width: 560, render: () => <NoteActivity /> })
+export const withNoteWide = defineFixture({ width: 700, render: () => <NoteActivity /> })
 
 // A worker that stopped without a report shows the reason the chat's worker strip shows.
 const stoppedItem = makeTestBotItem(1391, {
@@ -92,5 +135,41 @@ export const stoppedWorker = defineFixture({
     <div className="bg-sidebar px-3.5 py-3">
       <BotItemActivityList bot={bot} item={stoppedItem} events={events.slice(0, 1)} />
     </div>
+  )
+})
+
+// The owner's comment shows its quote and its chat mention as the comment box's chips.
+const chipEvents: BotItemEvent[] = [
+  {
+    id: 'c1',
+    kind: 'commented',
+    actor: by,
+    data: { text: 'Final review passed: only the 3 lines, nothing equivalent already on main.' },
+    at: minutes(-11)
+  },
+  {
+    id: 'c2',
+    kind: 'commented',
+    actor: { kind: 'owner' },
+    data: {
+      text: [
+        '> Final review passed: only the 3 lines, nothing equivalent already on main.',
+        '',
+        'Good. Ask @Release notes to add a line for it.',
+        '',
+        agentReferenceNote('Release notes', 'orca_session_id:fixture-notes', 'chat')
+      ].join('\n')
+    },
+    at: AT
+  }
+]
+export const ownerChips = defineFixture({
+  width: 340,
+  render: () => (
+    <TooltipProvider>
+      <div className="bg-sidebar px-3.5 py-3">
+        <BotItemActivityList bot={bot} item={item} events={chipEvents} />
+      </div>
+    </TooltipProvider>
   )
 })
