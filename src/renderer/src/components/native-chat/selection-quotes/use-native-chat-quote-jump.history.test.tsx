@@ -68,12 +68,14 @@ function Transcript({
     request,
     rail: { items: [], onActivate: none },
     slots,
+    waitingSlots: [],
     conversation: [],
     subagentRows: new Map(),
     roster: undefined,
     journalItems: [],
     subagentId: null,
     sessionKey: CHAT,
+    transcriptKey: CHAT,
     sessionId: 'session-1',
     isVisible: true,
     loadEarlier,
@@ -82,6 +84,7 @@ function Transcript({
     scrollRef,
     scrollMessageToTop: none,
     readerLeavesEnd: spies.readerLeavesEnd,
+    readerAtEnd: () => true,
     scrollToBottom: none,
     unfoldTurnOf: () => false
   })
