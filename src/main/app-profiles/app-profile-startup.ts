@@ -3,8 +3,6 @@ import { app } from 'electron'
 import { ensureAppProfileMarker } from '../../shared/app-profiles/app-profile-paths'
 import { getAppProfile, type AppProfile } from './app-profile'
 import { refreshOutdatedProfileApp } from './app-profile-refresh'
-import { takeProfileFromServer } from './app-profile-serve-exclusion'
-import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../shared/app-lifecycle/launch/single-instance-exit-code'
 
 /** Pins the profile's own userData and writes its marker when it is missing (orcad reads only the marker). */
 export function configureAppProfileStartup(isDev: boolean): AppProfile | null {
@@ -23,23 +21,11 @@ export function configureAppProfileStartup(isDev: boolean): AppProfile | null {
   return profile
 }
 
-/** The profile app's checks before the instance locks; true when this start ends here. */
-export function endsProfileStart(
-  profile: AppProfile | null,
-  serveMode: boolean,
-  userDataPath: () => string
-): boolean {
-  if (!profile) {
-    return false
-  }
-  // Before the server check: a running server keeps its mapped runtime while the bundle changes.
-  if (refreshOutdatedProfileApp(profile.userDataPath, serveMode)) {
-    return true
-  }
-  // Before the instance locks: an Electron serve holds the same locks.
-  if (!serveMode && !takeProfileFromServer(userDataPath())) {
-    app.exit(SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE)
-    return true
-  }
-  return false
+/**
+ * The profile app's check before the instance locks; true when this start ends here. A running
+ * serve of the profile then holds the locks, and the second start opens its window in that serve.
+ */
+export function endsProfileStart(profile: AppProfile | null, serveMode: boolean): boolean {
+  // A running server keeps its mapped runtime while the bundle changes.
+  return profile !== null && refreshOutdatedProfileApp(profile.userDataPath, serveMode)
 }

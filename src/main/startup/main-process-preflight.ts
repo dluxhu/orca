@@ -237,7 +237,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
     setDefaultProcessLauncher(launchPlainProcessSpecOnPosixWorker)
   }
   startMainThreadChurnProbe({ extraStats: () => ({ diffCache: settledDiffCache.stats() }) })
-  if (endsProfileStart(appProfile, state.isServeMode, getCanonicalUserDataPath)) {
+  if (endsProfileStart(appProfile, state.isServeMode)) {
     return false
   }
   // Lock after userData override so dev/packaged namespaces differ; concurrent dev copies also need separate profiles to avoid store corruption (#1326, #1312).
