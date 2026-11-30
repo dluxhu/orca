@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import type { OwnAppProfile } from '../../../../../shared/app-profiles/app-profile-rules'
 
-const h = vi.hoisted(() => ({ platform: 'darwin' as NodeJS.Platform }))
+const h = vi.hoisted((): { platform: NodeJS.Platform } => ({ platform: 'darwin' }))
 vi.mock('@/app-shell/platform/renderer-app-platform', () => ({
   getRendererAppPlatform: () => h.platform
 }))
@@ -105,8 +105,8 @@ describe('AppIconSetting', () => {
     await screen.findByRole('radio', { name: 'Watercolor' })
     expect(checked('Watercolor')).toBe('true')
     expect(checked('No badge')).toBe('true')
-    const apply = screen.getByRole('button', { name: 'Apply icon' }) as HTMLButtonElement
-    expect(apply.disabled).toBe(true)
+    const apply = screen.getByRole('button', { name: 'Apply icon' })
+    expect(apply).toHaveProperty('disabled', true)
     fireEvent.click(screen.getByRole('radio', { name: 'Badge character' }))
     await waitFor(() =>
       expect(ownIconPreview).toHaveBeenLastCalledWith({

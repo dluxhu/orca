@@ -77,7 +77,10 @@ export function AppearanceIconChooser(props: {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // A new saved icon (this app's Apply, or the Profile Manager) replaces the choice.
-  useEffect(() => setValue(JSON.parse(savedKey) as AppProfileIconSource), [savedKey])
+  useEffect(() => {
+    const next: AppProfileIconSource = JSON.parse(savedKey)
+    setValue(next)
+  }, [savedKey])
 
   const changed = JSON.stringify(value) !== savedKey
   const apply = (icon: AppProfileIconSource): void => {

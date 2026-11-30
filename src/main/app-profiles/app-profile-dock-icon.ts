@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, nativeImage, type NativeImage } from 'electron'
 import { largestIcnsPng } from '../../cli/app-profiles/app-profile-icns'
+import { errnoCodeOrUnknown } from '../../shared/errors/errno-code'
 import {
   APP_PROFILE_ICON_FILE,
   APP_PROFILE_MENU_BAR_FILE
@@ -29,7 +30,7 @@ export function ownDockIcon(): NativeImage | null {
       own = image && !image.isEmpty() ? image : null
     } catch (error) {
       // No kept icon is the usual case of the default app.
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') {
+      if (errnoCodeOrUnknown(error) !== 'ENOENT') {
         console.warn('[profiles] cannot read the profile icon:', error)
       }
     }

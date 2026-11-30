@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename } from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { assert, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => ({
   decode: vi.fn(),
@@ -47,8 +47,9 @@ describe('importIconBase', () => {
     const path = await importIconBase('/Users/me/Logo.jpeg')
     expect(h.decode).toHaveBeenCalledWith('/Users/me/Logo.jpeg')
     expect(h.shape).toHaveBeenCalledWith({ raw: true })
-    expect(typeof path === 'string' && basename(path)).toBe('Logo.png')
-    expect(await readFile(path as string, 'utf8')).toBe('shaped')
+    assert(typeof path === 'string')
+    expect(basename(path)).toBe('Logo.png')
+    expect(await readFile(path, 'utf8')).toBe('shaped')
   })
 
   it('returns the code of a refused upload', async () => {
@@ -61,10 +62,13 @@ describe('importIconBase', () => {
 
 describe('chooseAppProfileIconFile', () => {
   it('imports an uploaded base, and not a badge image', async () => {
-    const sender = {} as Electron.WebContents
+    // Only the mocked BrowserWindow.fromWebContents reads it.
+    const sender: Electron.WebContents = Object.create(null)
     expect(await chooseAppProfileIconFile('image', sender)).toBe('/Users/me/Logo.jpeg')
     expect(h.decode).not.toHaveBeenCalled()
-    expect(basename((await chooseAppProfileIconFile('file', sender)) as string)).toBe('Logo.png')
+    const uploaded = await chooseAppProfileIconFile('file', sender)
+    assert(typeof uploaded === 'string')
+    expect(basename(uploaded)).toBe('Logo.png')
     expect(h.dialog.mock.calls[1][0].filters[0].extensions).toEqual(['png', 'jpg', 'jpeg'])
     h.dialog.mockResolvedValue({ canceled: true, filePaths: [] })
     expect(await chooseAppProfileIconFile('file', sender)).toBeNull()

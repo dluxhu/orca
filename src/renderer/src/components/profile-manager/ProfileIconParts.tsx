@@ -51,7 +51,7 @@ export function BadgeColors(props: {
   const ring = 'ring-2 ring-foreground ring-offset-2 ring-offset-background'
   return (
     <div className="flex flex-col gap-1.5">
-      <Label id="profile-badge-color" className="font-semibold">
+      <Label id="profile-badge-color" variant="field-heading">
         {t('profileManager.icon.color', 'Character color')}
       </Label>
       <div
@@ -115,16 +115,14 @@ export function BaseIcons(props: {
     blue: t('profileManager.icon.baseBlue', 'Blue')
   }
   const uploaded = !isBuiltInIconBase(props.base)
-  const tile =
-    'h-auto min-w-0 flex-col gap-1.5 rounded-[10px] px-1 py-2.5 text-[11px] leading-tight whitespace-normal data-[state=on]:border-foreground'
   return (
     <div className="flex flex-col gap-1.5">
-      <Label id="profile-icon-base" className="font-semibold">
+      <Label id="profile-icon-base" variant="field-heading">
         {t('profileManager.icon.base', 'Base icon')}
       </Label>
       <ToggleGroup
         type="single"
-        variant="outline"
+        variant="tile"
         spacing={2}
         className="grid w-full grid-cols-4"
         aria-labelledby="profile-icon-base"
@@ -136,13 +134,13 @@ export function BaseIcons(props: {
         }}
       >
         {APP_PROFILE_ICON_BASES.map((id) => (
-          <ToggleGroupItem key={id} value={id} className={tile}>
+          <ToggleGroupItem key={id} value={id}>
             <img src={BASE_URLS[id]} alt="" className="size-12 object-contain" />
             {names[id]}
           </ToggleGroupItem>
         ))}
         {/* A click chooses a file each time, also when an uploaded base is on. */}
-        <ToggleGroupItem value="upload" className={tile} onClick={props.choose}>
+        <ToggleGroupItem value="upload" onClick={props.choose}>
           <ImageUp aria-hidden className="size-12 p-2 text-muted-foreground" />
           {t('profileManager.icon.baseUpload', 'Upload…')}
         </ToggleGroupItem>

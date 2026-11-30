@@ -52,7 +52,7 @@ export const APP_PROFILE_ICON_BASES = ['classic', 'watercolor', 'blue'] as const
 export function isBuiltInIconBase(
   value: unknown
 ): value is (typeof APP_PROFILE_ICON_BASES)[number] {
-  return (APP_PROFILE_ICON_BASES as readonly unknown[]).includes(value)
+  return APP_PROFILE_ICON_BASES.some((base) => base === value)
 }
 
 const BADGE_CHARACTERS = [...'23456789ABCDEFGHIJKLMNOPQRSTUVWXYZ']

@@ -308,8 +308,8 @@ export function makeAppProfileIcon(
   const uploaded = source.base !== undefined && !isBuiltInIconBase(source.base)
   const baseId = uploaded
     ? { base: 'custom' as const }
-    : source.base && source.base !== 'classic'
-      ? { base: source.base as 'watercolor' | 'blue' }
+    : isBuiltInIconBase(source.base) && source.base !== 'classic'
+      ? { base: source.base }
       : {}
   const basePng = uploaded ? { basePng: encodePng(base) } : {}
   if (source.kind === 'badge') {

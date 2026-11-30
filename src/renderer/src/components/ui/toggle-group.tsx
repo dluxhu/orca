@@ -8,7 +8,11 @@ import { cn } from '@/lib/class-names'
 import { toggleVariants } from '@/components/ui/toggle'
 
 type ToggleGroupVariantProps = Omit<VariantProps<typeof toggleVariants>, 'variant'> & {
-  variant?: VariantProps<typeof toggleVariants>['variant'] | 'segmented-card' | 'segmented-pill'
+  variant?:
+    | VariantProps<typeof toggleVariants>['variant']
+    | 'segmented-card'
+    | 'segmented-pill'
+    | 'tile'
 }
 
 const ToggleGroupContext = React.createContext<
@@ -81,7 +85,9 @@ function ToggleGroupItem({
           variant:
             selectedVariant === 'segmented-card' || selectedVariant === 'segmented-pill'
               ? 'default'
-              : selectedVariant,
+              : selectedVariant === 'tile'
+                ? 'outline'
+                : selectedVariant,
           size: context.size || size
         }),
         'w-auto min-w-0 shrink-0 px-3 focus:z-10 focus-visible:z-10',
@@ -93,6 +99,9 @@ function ToggleGroupItem({
         // Compact pill for a block header: 20px segments, the same foreground-derived thumb.
         selectedVariant === 'segmented-pill' &&
           'h-5 rounded-sm border-0 bg-transparent px-2 text-xs font-normal text-muted-foreground shadow-none hover:bg-transparent hover:text-foreground data-[state=on]:bg-card data-[state=on]:text-card-foreground data-[state=on]:inset-ring-1 data-[state=on]:inset-ring-foreground/12',
+        // An outlined picture tile with its caption below, in a grid (the Profile Manager base icons).
+        selectedVariant === 'tile' &&
+          'h-auto flex-col gap-1.5 rounded-[10px] px-1 py-2.5 text-[11px] leading-tight whitespace-normal data-[state=on]:border-foreground',
         className
       )}
       {...props}

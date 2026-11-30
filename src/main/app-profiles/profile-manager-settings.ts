@@ -81,9 +81,7 @@ export function registerOwnProfileIpc(
   // The icon: the same preview and file choice as the Profile Manager, for this app's own id.
   ipcMain.handle(
     'appProfiles:ownIconPreview',
-    fromSettings(async (icon: unknown) =>
-      previewAppProfileIcon(icon as AppProfileIconSource, await ownId())
-    )
+    fromSettings(async (icon: AppProfileIconSource) => previewAppProfileIcon(icon, await ownId()))
   )
   ipcMain.handle('appProfiles:chooseOwnIconFile', (event: IpcMainInvokeEvent, kind: unknown) =>
     fromSettings(async () =>
@@ -94,8 +92,8 @@ export function registerOwnProfileIpc(
   // that the window saves with it).
   ipcMain.handle(
     'appProfiles:setOwnIcon',
-    fromSettings(async (icon: unknown, appIcon: unknown) => {
-      const flags = appProfileIconFlags(icon as AppProfileIconSource)
+    fromSettings(async (icon: AppProfileIconSource, appIcon: unknown) => {
+      const flags = appProfileIconFlags(icon)
       const reply = await runCli([
         'profiles',
         'set-icon',
