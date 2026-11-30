@@ -27,6 +27,7 @@ import {
   registerTitlebarSidebarToggle,
   unregisterTitlebarSidebarToggle
 } from './titlebar-sidebar-toggle-ref'
+import { useLatchedOpen } from '../root-surfaces/use-latched-open'
 
 type TitlebarControlRole = 'menu' | 'toggle' | 'back' | 'forward'
 type TitlebarControls = Record<TitlebarControlRole, HTMLButtonElement | null>
@@ -95,6 +96,8 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
   const leftSidebarShortcutLabel = useShortcutLabel('sidebar.left.toggle')
   const historyBackShortcutLabel = useShortcutLabel('worktree.history.back')
   const historyForwardShortcutLabel = useShortcutLabel('worktree.history.forward')
+  const [appNameMenuOpen, setAppNameMenuOpen] = useState(false)
+  const hasOpenedAppNameMenu = useLatchedOpen(appNameMenuOpen)
   // Owned reference for focus fallbacks (the app rail), instead of a shared CSS-class query.
   const registeredToggleRef = useRef<HTMLButtonElement | null>(null)
   const controlsRef = useRef<TitlebarControls>({
@@ -177,21 +180,23 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
           <div className="pl-2" />
         )}
         {showSidebar && !hasCustomTitleBar && showTitlebarAppName && (
-          <ContextMenu>
+          <ContextMenu onOpenChange={setAppNameMenuOpen}>
             <ContextMenuTrigger asChild>
               <div className="titlebar-app-name" aria-label={appName}>
                 <span className="titlebar-app-name-main">{appName}</span>
               </div>
             </ContextMenuTrigger>
-            <ContextMenuContent>
-              <ContextMenuItem
-                onSelect={() => {
-                  void updateSettings({ showTitlebarAppName: false })
-                }}
-              >
-                {t('auto.App.e81217c1b7', 'Hide App Name')}
-              </ContextMenuItem>
-            </ContextMenuContent>
+            {hasOpenedAppNameMenu ? (
+              <ContextMenuContent>
+                <ContextMenuItem
+                  onSelect={() => {
+                    void updateSettings({ showTitlebarAppName: false })
+                  }}
+                >
+                  {t('auto.App.e81217c1b7', 'Hide App Name')}
+                </ContextMenuItem>
+              </ContextMenuContent>
+            ) : null}
           </ContextMenu>
         )}
         {showSidebar && (

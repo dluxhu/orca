@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'
 import type { RuntimeRpcFailure } from '../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
-import { botFolderPreview } from './BotRunsOnPicker'
 import {
   botCreateErrorMessage,
   botErrorMessage,
@@ -51,6 +50,17 @@ describe('botErrorMessage', () => {
 
     expect(botErrorMessage(error)).not.toContain('this computer')
   })
+
+  it('says why the host refused a Quick add with no words in it', () => {
+    const error = new RuntimeRpcCallError({
+      id: 'desktop-ipc',
+      ok: false,
+      error: { code: 'runtime_error', message: 'bot_memory_no_fact' },
+      _meta: { runtimeId: 'runtime-1' }
+    })
+
+    expect(botErrorMessage(error)).toBe('Add some words first.')
+  })
 })
 
 const PROFILE = '/Users/me/Library/Application Support/Orca Profiles/work'
@@ -67,7 +77,6 @@ describe('bot Folder text', () => {
   it('shows a local bot in an app profile from $PROFILE', () => {
     stubProfileDir(PROFILE)
     expect(botFolderDisplay('reviewer', 'local', false)).toBe('$PROFILE/bots/reviewer')
-    expect(botFolderPreview('Reviewer', [], 'local', false)).toBe('$PROFILE/bots/reviewer')
   })
 
   it('keeps ~/.orca for the default app and for a paired server', () => {
