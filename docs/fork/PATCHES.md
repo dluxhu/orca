@@ -184,7 +184,7 @@ bin folder>` puts that Node first in `PATH`.
    It prints `result: PASS` after these steps:
    - The Swift helpers. A helper whose sources are the same as in the last fork release is
      taken from that app (upstream's helpers have no fork identity); else it is built. The
-     Computer Use and socket-owner helpers are always built.
+     Computer Use, socket-owner and Menu Bar helpers are always built.
    - `pnpm install` (also in `mobile/`: `build:desktop` builds the phone page),
      `build:desktop`, `ensure:electron-runtime`, the orcad template: common files and
      darwin-arm64 from this worktree, the other targets' native slots grafted from upstream's
