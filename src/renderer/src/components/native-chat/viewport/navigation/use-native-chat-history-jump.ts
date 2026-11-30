@@ -10,11 +10,12 @@ export const NATIVE_CHAT_HISTORY_JUMP_MAX_PAGES = 1000
 /** A rail pick, or the subagent a view shows, whose spawn may sit in older history. */
 export type NativeChatHistoryJumpTarget =
   | { kind: 'rail'; id: string }
-  | { kind: 'item'; id: string }
+  /** `budget` counts down the older pages it may read, shared by every try; spent, it is `missing`. */
+  | { kind: 'item'; id: string; offset?: number; budget?: { pages: number } }
   | { kind: 'subagent'; agentId: string }
 
-/** What the committed transcript can do for a target now: it landed, it needs older history, or it cannot be reached. */
-type HistoryJumpResult = 'landed' | 'missing' | 'aborted'
+/** What the committed transcript can do for a target now; `failed` means a page could not load, so a retry may reach it. */
+export type HistoryJumpResult = 'landed' | 'missing' | 'failed' | 'aborted' | 'superseded'
 
 /** `wait`: the step changed the transcript (it expanded a turn); try again after the next commit. */
 export type NativeChatHistoryJumpStep = (
@@ -93,6 +94,7 @@ export function useNativeChatHistoryJump({
       target: NativeChatHistoryJumpTarget,
       signal: AbortSignal
     ): Promise<HistoryJumpResult> => {
+      const budget = target.kind === 'item' ? target.budget : undefined
       let superseded = false
       for (let pages = 0; ; pages += 1) {
         if (signal.aborted) {
@@ -102,28 +104,39 @@ export function useNativeChatHistoryJump({
         if (next === 'landed') {
           return 'landed'
         }
-        if (next === 'stop' || pages >= NATIVE_CHAT_HISTORY_JUMP_MAX_PAGES) {
+        if (
+          next === 'stop' ||
+          pages >= NATIVE_CHAT_HISTORY_JUMP_MAX_PAGES ||
+          (budget !== undefined && budget.pages <= 0)
+        ) {
           return 'missing'
         }
         if (next === 'wait') {
           await nextCommit(signal)
           continue
         }
+        if (budget) {
+          budget.pages -= 1
+        }
         const result = await committedRef.current.loadEarlier()
         if (signal.aborted) {
           return 'aborted'
         }
-        // A trim or a new read moved the history: page once more from the committed one. A second
-        // one in a row stops the jump as an abort does.
-        if (result === 'superseded') {
-          if (superseded) {
-            return 'aborted'
-          }
+        if (result === 'superseded' && budget) {
+          // Nothing was read; the retry gets the page back.
+          budget.pages += 1
+        }
+        // A trim or a new read moved the history: a jump with no budget (and so no caller retry)
+        // pages once more from the committed one. A second one in a row ends it.
+        if (result === 'superseded' && !budget && !superseded) {
           superseded = true
           await nextCommit(signal)
           continue
         }
         superseded = false
+        if (result === 'superseded' || result === 'failed') {
+          return result
+        }
         if (result !== 'applied') {
           return 'missing'
         }
@@ -154,7 +167,7 @@ export function useNativeChatHistoryJump({
       controllerRef.current = controller
       setPending(target)
       void run(target, controller.signal)
-        .catch((): HistoryJumpResult => (controller.signal.aborted ? 'aborted' : 'missing'))
+        .catch((): HistoryJumpResult => (controller.signal.aborted ? 'aborted' : 'failed'))
         .then((result) => {
           settled?.(result)
           if (controllerRef.current === controller) {
