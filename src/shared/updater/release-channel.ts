@@ -19,6 +19,7 @@ export const ADHOC_RELEASE_REPO = 'stablyai/orca-adhoc'
 export const MAIN_RELEASE_REPO = 'stablyai/orca'
 // Every app update channel reads the fork's releases, so no upstream build replaces the fork.
 export const APP_RELEASE_REPO = FORK_IDENTITY.releaseRepo
+export const APP_RELEASE_FEED_URL = `https://github.com/${APP_RELEASE_REPO}/releases/latest/download`
 
 /** The dev channels, each published to its own repo rather than the main one. */
 const DEDICATED_REPO_CHANNELS = ['hourly', 'adhoc'] as const
