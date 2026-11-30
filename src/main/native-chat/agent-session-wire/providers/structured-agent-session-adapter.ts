@@ -70,6 +70,9 @@ export type AgentSessionAcquisition = {
   accountHome?: AgentSessionAccountHome
   /** The home a chat with no conversation yet moved to at this launch, which it keeps. */
   movedAccountHome?: AgentSessionAccountHome
+  /** Which saved account this child launched on, when the home alone can't say (see
+   *  `launchAccountKey`). */
+  accountKey?: string
 }
 
 /** The host creates the command’s running turn; the child translator ends it and writes its result. */
@@ -270,8 +273,6 @@ export type StructuredAgentSessionAdapter = AdapterControls & {
   holdsDispatch?(sessionId: string): boolean
   /** Fresh answer before an idle stop: provider-declared work keeps the child; undefined has none to ask. */
   confirmIdle?(sessionId: string): Promise<AgentSessionIdleConfirmation> | undefined
-  /** Open work, keyed as the provider's relay work markers key it, for a detached idle stop. */
-  relayOpenWork?(sessionId: string, rootTurnRunning: boolean): Record<string, string[][]> | null
   /** The root turn the live child is running, null when idle; absent when the agent cannot say. */
   liveTurnId?(sessionId: string): string | null | undefined
   /** Narrow declared steering to the live acquisition's negotiated support. */

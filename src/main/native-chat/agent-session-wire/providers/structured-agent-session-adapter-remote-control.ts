@@ -1,8 +1,7 @@
 // How a provider turns Remote Control on or off for a running chat.
 
 import type { AgentSessionRemoteControlState } from '../../../../shared/rpc-contract/structured-agent-session/structured-agent-session-remote-control-params'
-import type { StructuredAgentSessionAdapterPermission } from './structured-agent-session-adapter-permission'
-import type { StructuredAgentSessionAdapterStop } from './structured-agent-session-adapter-stop'
+import type { StructuredAgentSessionAdapterControls as AdapterAccountControls } from './structured-agent-session-adapter-account'
 
 export type StructuredAgentSessionAdapterRemoteControl = {
   /** Turn Remote Control on when this new chat opens, as a Turn On does; false when the agent has none.
@@ -16,6 +15,5 @@ export type StructuredAgentSessionAdapterRemoteControl = {
 }
 
 /** The adapter's optional controls; here so structured-agent-session-adapter.ts stays under max-lines. */
-export type StructuredAgentSessionAdapterControls = StructuredAgentSessionAdapterStop &
-  StructuredAgentSessionAdapterPermission &
+export type StructuredAgentSessionAdapterControls = AdapterAccountControls &
   StructuredAgentSessionAdapterRemoteControl

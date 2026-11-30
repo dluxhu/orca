@@ -8,7 +8,10 @@ import {
   providerDiagnostic,
   withProviderDiagnostic
 } from '../../../shared/agent-session/failures/agent-session-failure'
-import { claudeQueryRemoteControl } from './claude-agent-sdk-remote-control'
+import {
+  claudeRemoteControlSurface,
+  type ClaudeRemoteControlSurface
+} from './claude-agent-sdk-remote-control'
 
 export class ClaudeControlRequestError extends Error {
   constructor(
@@ -32,7 +35,23 @@ export class ClaudeControlRequestTimeoutError extends Error {
 }
 
 // Exact SDK error used to distinguish query closure from CLI rejection.
-const QUERY_CLOSED_MESSAGE = 'Query closed before response received'
+export const QUERY_CLOSED_MESSAGE = 'Query closed before response received'
+
+/** What the control surface asks of a query: the SDK's own, or a kept agent's over the relay. */
+export type ClaudeControlQuery = Pick<
+  Query,
+  | 'setModel'
+  | 'setPermissionMode'
+  | 'applyFlagSettings'
+  | 'stopTask'
+  | 'backgroundTasks'
+  | 'supportedModels'
+  | 'mcpServerStatus'
+  | 'initializationResult'
+  | 'getContextUsage'
+  | 'reconnectMcpServer'
+  | 'toggleMcpServer'
+>
 
 export function isClaudeQueryClosed(error: unknown): boolean {
   return error instanceof Error && error.message === QUERY_CLOSED_MESSAGE
@@ -41,7 +60,9 @@ export function isClaudeQueryClosed(error: unknown): boolean {
 // The SDK implements getSettings but omits it from Query's declaration.
 type ClaudeQuerySettingsReader = { getSettings?: () => Promise<unknown> }
 
-export function claudeQuerySettingsReader(query: Query): (() => Promise<unknown>) | null {
+export function claudeQuerySettingsReader(
+  query: ClaudeControlQuery
+): (() => Promise<unknown>) | null {
   const reader = (query as unknown as ClaudeQuerySettingsReader).getSettings
   return typeof reader === 'function' ? reader.bind(query) : null
 }
@@ -50,7 +71,7 @@ export function claudeQuerySettingsReader(query: Query): (() => Promise<unknown>
 type ClaudeQueryAsyncCanceller = { cancelAsyncMessage?: (uuid: string) => Promise<unknown> }
 
 export function claudeQueryAsyncCanceller(
-  query: Query
+  query: ClaudeControlQuery
 ): ((uuid: string) => Promise<unknown>) | null {
   const cancel = (query as unknown as ClaudeQueryAsyncCanceller).cancelAsyncMessage
   return typeof cancel === 'function' ? cancel.bind(query) : null
@@ -59,7 +80,7 @@ export function claudeQueryAsyncCanceller(
 // renameSession sends `rename_session` with source 'host' (the CLI's user rename) but is absent
 // from Query's declaration.
 export function claudeQuerySessionRenamer(
-  query: Query
+  query: ClaudeControlQuery
 ): ((title: string, sessionId: string) => unknown) | null {
   const rename = 'renameSession' in query ? query.renameSession : null
   return typeof rename === 'function'
@@ -137,7 +158,9 @@ function readClaudeMcpAuthentication(reply: unknown): ClaudeMcpAuthentication {
 
 // mcpAuthenticate and mcpSubmitOAuthCallbackUrl exist at runtime but are absent from Query's
 // declaration.
-function claudeQueryMcpAuthenticator(query: Query): ((name: string) => unknown) | null {
+function claudeQueryMcpAuthenticator(
+  query: ClaudeControlQuery
+): ((name: string) => unknown) | null {
   const authenticate = 'mcpAuthenticate' in query ? query.mcpAuthenticate : null
   return typeof authenticate === 'function'
     ? (name): unknown => authenticate.call(query, name)
@@ -145,7 +168,7 @@ function claudeQueryMcpAuthenticator(query: Query): ((name: string) => unknown) 
 }
 
 function claudeQueryMcpCallbackSubmitter(
-  query: Query
+  query: ClaudeControlQuery
 ): ((name: string, callbackUrl: string) => unknown) | null {
   const submit = 'mcpSubmitOAuthCallbackUrl' in query ? query.mcpSubmitOAuthCallbackUrl : null
   return typeof submit === 'function'
@@ -156,7 +179,7 @@ function claudeQueryMcpCallbackSubmitter(
 const missingClaudeControl = (subtype: string): Promise<never> =>
   Promise.reject(new ClaudeControlRequestError(subtype, `this SDK exposes no ${subtype} request`))
 
-function createClaudeMcpControls(query: Query): ClaudeMcpControls {
+function createClaudeMcpControls(query: ClaudeControlQuery): ClaudeMcpControls {
   const authenticate = claudeQueryMcpAuthenticator(query)
   const submitCallback = claudeQueryMcpCallbackSubmitter(query)
   return {
@@ -187,7 +210,7 @@ function createClaudeMcpControls(query: Query): ClaudeMcpControls {
   }
 }
 
-export type ClaudeControlSurface = {
+export type ClaudeControlSurface = ClaudeRemoteControlSurface & {
   interrupt: (
     options?: ClaudeControlOptions & { cancelQueued?: boolean }
   ) => Promise<SDKControlInterruptResponse | undefined>
@@ -211,11 +234,6 @@ export type ClaudeControlSurface = {
   getContextUsage: (options?: ClaudeControlOptions) => Promise<unknown>
   /** Names `sessionId` as the user's rename; refused once the CLI has moved to another session. */
   renameSession: (title: string, sessionId: string, options?: ClaudeControlOptions) => Promise<void>
-  /** `remote_control`: links this chat to claude.ai and the Claude app; answers with its URL. */
-  setRemoteControl?: (
-    enabled: boolean,
-    options?: ClaudeControlOptions & { reattachSessionId?: string }
-  ) => Promise<unknown>
   /** The `/mcp` panel's requests; test connections leave it out. */
   mcp?: ClaudeMcpControls
   /** Stops or restarts the CLI generating prompt suggestions; a new process starts unpaused. */
@@ -228,27 +246,10 @@ type InterruptingQuery = {
   }) => Promise<SDKControlInterruptResponse | undefined>
 }
 
-export function createClaudeControlSurface(query: Query): ClaudeControlSurface {
-  const remoteControl = claudeQueryRemoteControl(query)
+export function createClaudeControlSurface(query: ClaudeControlQuery): ClaudeControlSurface {
   return {
     mcp: createClaudeMcpControls(query),
-    ...(remoteControl
-      ? {
-          setRemoteControl: (enabled, options) =>
-            runClaudeControl(
-              'remote_control',
-              () =>
-                remoteControl(
-                  enabled,
-                  undefined,
-                  options?.reattachSessionId
-                    ? { reattachSessionId: options.reattachSessionId }
-                    : undefined
-                ),
-              options?.timeoutMs
-            )
-        }
-      : {}),
+    ...claudeRemoteControlSurface(query, runClaudeControl),
     interrupt: (options) =>
       runClaudeControl(
         'interrupt',
