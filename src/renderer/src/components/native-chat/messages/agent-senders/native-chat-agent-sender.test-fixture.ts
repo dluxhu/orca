@@ -1,5 +1,5 @@
 import { acceptedAgentStatuses } from '@/store/slices/agent-status/status-ownership/accepted-agent-statuses'
-import { structuredAgentSessionPaneKey } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
+import { chatPaneKey } from '../../../../../../shared/agent-session/view/chat-pane-address'
 import type { OrcaSessionId } from '../../../../../../shared/agent-session/identity/orca-session-address'
 import { useAppStore } from '@/store'
 import { makeTab } from '@/store/terminals/testing/terminal-tab.test-fixture'
@@ -65,7 +65,7 @@ export function setSenderSessionStatus(sessionId: OrcaSessionId): AgentStatusEnt
     executionHostId: 'local',
     agentSessionAgent: 'claude'
   })
-  const paneKey = structuredAgentSessionPaneKey(tab.id, sessionId)
+  const paneKey = chatPaneKey(sessionId)
   const entry: AgentStatusEntry = {
     ...status(0),
     paneKey,
