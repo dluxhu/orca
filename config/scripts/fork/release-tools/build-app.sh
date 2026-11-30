@@ -66,6 +66,8 @@ else
 fi
 # electron-builder copies it into Contents/MacOS.
 step pnpm run build:socket-owner-macos --single-arch
+# Upstream's menu bar helper app (since v1.4.284): afterPack signs it and stops when it is missing.
+step pnpm run build:menu-bar-macos
 rm -rf "$BUILD/rel"
 step pnpm install --frozen-lockfile
 step pnpm -C mobile install --frozen-lockfile
@@ -90,6 +92,7 @@ CHECK="orcad template" check test -d "$A/Contents/Resources/orcad-template"
 CHECK="nested app exists" check test -d "$N"
 CHECK="bundle id" check test "$(plutil -extract CFBundleIdentifier raw "$N/Contents/Info.plist")" = "$(plutil -extract CFBundleIdentifier raw "$A/Contents/Info.plist").profile-manager"
 CHECK="socket-owner helper" check test -x "$A/Contents/MacOS/orca-socket-owner"
+CHECK="menu bar helper" check test -x "$A/Contents/Resources/Orca Menu Bar.app/Contents/MacOS/orca-menu-bar"
 CHECK="nested menu-bar name" check test "$(plutil -extract CFBundleName raw "$N/Contents/Info.plist")" = "$(plutil -extract CFBundleName raw "$A/Contents/Info.plist") Profile Manager"
 plutil -extract CFBundleName raw "$N/Contents/Info.plist"
 CHECK="OrcaAppRole" check test "$(plutil -extract OrcaAppRole raw "$N/Contents/Info.plist")" = profile-manager
