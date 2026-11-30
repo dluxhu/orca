@@ -27,7 +27,7 @@ vi.mock('./profile-manager-icon', () => ({
     h.custom ? path.replace('custom.png', 'shaped.png') : { code: 'unreadable' }
 }))
 vi.mock('./app-profile-dock-icon', () => ({ forgetOwnDockIcon: h.forget }))
-vi.mock('../tray/system-tray', () => ({ refreshMacMenuBarImage: h.refreshMenuBar }))
+vi.mock('./app-profile-menu-bar-refresh', () => ({ refreshMacMenuBarImage: h.refreshMenuBar }))
 vi.mock('../window/desktop-integration/app-icon', () => ({ applyAppIcon: h.applyAppIcon }))
 vi.mock('../window/desktop-integration/custom-app-icon', () => ({
   getCustomAppIconPath: () => '/data/default/app-icon/custom.png'
