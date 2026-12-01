@@ -13109,7 +13109,6 @@
           "devChannelUnsupportedAria": "{{value0}} ({{value1}} のみ)",
           "devChannelUnsupported": "「{{value0}}」チャンネルのバージョンは {{value1}} 向けにのみ提供されます。Linux では「{{stable}}」または「{{rc}}」を利用してください。",
           "downloadInstaller": "インストーラーをダウンロードする",
-          "manualInstallHint": "「{{value0}}」チャンネルの Windows 版は署名されていないため、アプリ内の更新機能では署名済みのバージョンに上書きインストールできません。ダウンロードしたインストーラーを一度実行してください。Windows に発行元不明の警告が表示されます。その後は、「{{stable}}」に戻す場合も含め、ここからバージョンを切り替えられます。",
           "stableLabel": "安定版",
           "stableDescription": "一般利用向けの安定版です。",
           "rcLabel": "RC",

@@ -13143,7 +13143,6 @@
           "devChannelUnsupportedAria": "{{value0}}（仅限 {{value1}}）",
           "devChannelUnsupported": "“{{value0}}”渠道仅适用于 {{value1}}。Linux 仍可使用{{stable}}或 {{rc}}",
           "downloadInstaller": "下载安装程序",
-          "manualInstallHint": "“{{value0}}”渠道的 Windows 版本未签名，应用内更新无法将其安装到已签名的版本上。请运行一次下载的安装程序，Windows 会提示发布者未知。此后可以在这里切换版本，包括切回{{stable}}",
           "stableLabel": "稳定版",
           "stableDescription": "面向日常使用的稳定版本",
           "rcLabel": "RC",
