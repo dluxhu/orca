@@ -1,0 +1,290 @@
+/**
+ * Moving a bot to a paired computer, pressed the way its owner does. This desktop (A) is paired to a
+ * headless server (B). The owner presses Move on the card in A's bot's chat; the new bot on B
+ * proposes a channel and the owner presses its card, opened in this same window over the pairing;
+ * the package is carried as a local copy and unpacked on B. A second move is cancelled from its
+ * card, which deletes the new bot before the old one works again. Both agents are the repo's
+ * stream-json Claude stub, so no real agent or account is touched.
+ */
+import {
+  chmodSync,
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import {
+  _electron as electron,
+  expect,
+  type ElectronApplication,
+  type Page
+} from '@stablyai/playwright-test'
+import { test } from '../../desktop/electron-fixtures/orca-app'
+import { stopServeElectronAppForE2E } from '../../desktop/electron-fixtures/electron-process-shutdown'
+import { getOrcaElectronLaunchArgs } from '../../desktop/electron-fixtures/electron-launch-args'
+import { getE2ECompletedOnboardingProfile } from '../../desktop/electron-fixtures/e2e-completed-onboarding-profile'
+import { createElectronHomeIsolation } from '../../desktop/electron-fixtures/electron-home-isolation'
+
+type Bot = {
+  id: string
+  name: string
+  paused: boolean
+  folder: string
+  chatSessionId: string | null
+  move?: { id: string; role: 'old' | 'moving'; step?: string }
+}
+
+/** A `claude` that runs the repo's stream-json stub. */
+function claudeStub(folder: string): string {
+  const script = path.join(process.cwd(), 'tests', 'e2e', 'fixtures', 'structured-claude-stub.cjs')
+  const command = path.join(folder, 'claude')
+  const quote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`
+  writeFileSync(
+    command,
+    `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(script)} ${quote(path.join(folder, 'launches.jsonl'))} "$@"\n`
+  )
+  chmodSync(command, 0o755)
+  return command
+}
+
+type Server = {
+  app: ElectronApplication
+  userDataDir: string
+  env: NodeJS.ProcessEnv
+  pairingUrl: string
+}
+
+/** Computer B: a headless server in its own isolated profile, its agent the stub. */
+async function startServer(root: string, stub: string): Promise<Server> {
+  const userDataDir = mkdtempSync(path.join(root, 'host-b-'))
+  const profile = getE2ECompletedOnboardingProfile()
+  writeFileSync(
+    path.join(userDataDir, 'orca-data.json'),
+    JSON.stringify({
+      ...profile,
+      settings: { ...profile.settings, agentCmdOverrides: { claude: stub } }
+    })
+  )
+  const { ELECTRON_RUN_AS_NODE: _unused, ...cleanEnv } = process.env
+  void _unused
+  const isolation = createElectronHomeIsolation({
+    inheritedEnv: cleanEnv,
+    launchEnv: { NODE_ENV: 'development', ORCA_E2E_HEADLESS: '1' },
+    extraEnv: {},
+    userDataDir
+  })
+  const app = await electron.launch({
+    args: [
+      ...getOrcaElectronLaunchArgs(path.join(process.cwd(), 'out', 'main', 'index.js'), false),
+      '--serve',
+      '--serve-json',
+      '--serve-port',
+      '6811',
+      '--serve-pairing-address',
+      '127.0.0.1'
+    ],
+    env: Object.fromEntries(
+      Object.entries(isolation.env).filter(
+        (entry): entry is [string, string] => entry[1] !== undefined
+      )
+    )
+  })
+  const stdout = app.process().stdout!
+  let text = ''
+  const pairingUrl = await new Promise<string>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`host-b not ready: ${text}`)), 120_000)
+    stdout.on('data', (chunk: Buffer) => {
+      text += chunk.toString('utf8')
+      const match = /"url"\s*:\s*"(orca:\/\/[^"]+)"/.exec(text)
+      if (match) {
+        clearTimeout(timer)
+        resolve(match[1]!)
+      }
+    })
+  })
+  return { app, userDataDir, env: isolation.env, pairingUrl }
+}
+
+/** A call on this desktop's own runtime, as its windows make it: the owner's. */
+async function local<T>(page: Page, method: string, params: unknown): Promise<T> {
+  return page.evaluate(
+    async ({ method, params }) => {
+      const response = await window.api.runtime.call({ method, params })
+      if (!response.ok) {
+        throw new Error(JSON.stringify(response.error))
+      }
+      return response.result
+    },
+    { method, params }
+  ) as Promise<T>
+}
+
+/** A call on computer B over this desktop's pairing, as its windows make it. */
+async function onB<T>(
+  page: Page,
+  environmentId: string,
+  method: string,
+  params: unknown
+): Promise<T> {
+  return page.evaluate(
+    async ({ environmentId, method, params }) => {
+      const response = await window.api.runtimeEnvironments.call({
+        selector: environmentId,
+        method,
+        params
+      })
+      if (!response.ok) {
+        throw new Error(JSON.stringify(response.error))
+      }
+      return response.result
+    },
+    { environmentId, method, params }
+  ) as Promise<T>
+}
+
+/** Opens a bot's chat the way its owner does: Cmd+J, its name, the row on its computer. */
+async function openBotChat(page: Page, name: string, computer?: string): Promise<void> {
+  await page.keyboard.press('ControlOrMeta+J')
+  await page.keyboard.type(name)
+  const rows = page.getByRole('option').filter({ hasText: name })
+  const row = computer ? rows.filter({ hasText: computer }).first() : rows.first()
+  await row.click()
+}
+
+test('a bot moves to a paired computer by its cards, and a second move is cancelled from its card', async ({
+  orcaPage: page
+}) => {
+  test.setTimeout(300_000)
+  const root = mkdtempSync(path.join(os.tmpdir(), 'orca-bot-move-'))
+  const stubFolder = path.join(root, 'stub')
+  mkdirSync(stubFolder)
+  const stub = claudeStub(stubFolder)
+  let server: Server | null = null
+  try {
+    await page.evaluate(async (command) => {
+      await window.__store!.getState().updateSettings({ agentCmdOverrides: { claude: command } })
+    }, stub)
+    server = await startServer(root, stub)
+    const environmentId = await page.evaluate(async (pairingUrl) => {
+      const added = await window.api.runtimeEnvironments.addFromPairingCode({
+        name: 'host-b',
+        pairingCode: pairingUrl
+      })
+      window.__store!.getState().setRuntimeEnvironments(await window.api.runtimeEnvironments.list())
+      await window.__store!.getState().refreshRuntimeEnvironmentStatus(added.environment.id)
+      return added.environment.id
+    }, server.pairingUrl)
+    const botsOn = async (where: 'a' | 'b'): Promise<Bot[]> =>
+      (where === 'a'
+        ? await local<{ bots: Bot[] }>(page, 'bots.list', {})
+        : await onB<{ bots: Bot[] }>(page, environmentId, 'bots.list', {})
+      ).bots
+
+    // The bot to move, and what it holds.
+    const { bot: mover } = await local<{ bot: Bot }>(page, 'bots.create', {
+      name: 'mover',
+      agent: 'claude',
+      takingOver: true
+    })
+    await local(page, 'bots.move.propose', { bot: 'mover', to: 'host-b' })
+
+    // The owner presses Move on the card in the bot's chat.
+    await openBotChat(page, 'mover')
+    await page.getByRole('button', { name: 'Move to host-b' }).click()
+    await expect
+      .poll(async () => (await botsOn('a')).find((bot) => bot.id === mover.id)?.name)
+      .toBe('mover (old)')
+    await expect
+      .poll(async () => (await botsOn('b')).find((bot) => bot.name === 'mover')?.move?.role)
+      .toBe('moving')
+    const newBot = (await botsOn('b')).find((bot) => bot.name === 'mover')!
+    expect(newBot.paused).toBe(true)
+
+    // The new bot proposes a channel from its own chat, as its agent would.
+    await expect
+      .poll(async () => (await botsOn('b')).find((bot) => bot.id === newBot.id)?.chatSessionId)
+      .toBeTruthy()
+    const chatSessionId = (await botsOn('b')).find((bot) => bot.id === newBot.id)!.chatSessionId!
+    const proposed = spawnSync(
+      process.execPath,
+      [
+        path.join(process.cwd(), 'out', 'cli', 'index.js'),
+        'bot',
+        'move',
+        'propose-channel',
+        '--channel',
+        'a local copy',
+        '--reason',
+        'both computers are this Mac',
+        '--setup',
+        'Tailscale file sending is off'
+      ],
+      {
+        env: {
+          ...server.env,
+          ORCA_USER_DATA_PATH: server.userDataDir,
+          ORCA_AGENT_SESSION_ID: chatSessionId
+        },
+        encoding: 'utf8'
+      }
+    )
+    expect(proposed.status, proposed.stdout + proposed.stderr).toBe(0)
+
+    // The owner presses the channel card, in the new bot's chat on host-b, in this window.
+    await openBotChat(page, 'mover', 'host-b')
+    await page.getByRole('button', { name: 'Use a local copy' }).click()
+    await expect
+      .poll(async () => (await botsOn('b')).find((bot) => bot.id === newBot.id)?.move?.step)
+      .toBe('carry')
+
+    // Packed, carried as a copy, unpacked: the new bot works and the old one only answers.
+    const packed = await local<{ path: string }>(page, 'bots.move.owner', {
+      action: 'pack',
+      botId: mover.id
+    })
+    const inbox = path.join(server.userDataDir, 'bot-moves', newBot.move!.id, 'inbox')
+    copyFileSync(packed.path, path.join(inbox, path.basename(packed.path)))
+    await onB(page, environmentId, 'bots.move.owner', { action: 'unpack', botId: newBot.id })
+    const moved = (await botsOn('b')).find((bot) => bot.id === newBot.id)!
+    expect(moved.paused).toBe(false)
+    expect(moved.move).toBeUndefined()
+    expect(
+      readFileSync(path.join(server.userDataDir, 'bots', moved.folder, 'MOVED.md'), 'utf8')
+    ).toContain('mover (old)')
+    const old = (await botsOn('a')).find((bot) => bot.id === mover.id)!
+    expect(old.paused).toBe(true)
+    expect(old.move?.role).toBe('old')
+
+    // A second move, cancelled from its card: the new bot goes first, then the old one works again.
+    const { bot: stayer } = await local<{ bot: Bot }>(page, 'bots.create', {
+      name: 'stayer',
+      agent: 'claude',
+      takingOver: true
+    })
+    await local(page, 'bots.move.propose', { bot: 'stayer', to: 'host-b' })
+    await openBotChat(page, 'stayer')
+    await page.getByRole('button', { name: 'Move to host-b' }).click()
+    await expect
+      .poll(async () => (await botsOn('b')).some((bot) => bot.name === 'stayer'))
+      .toBe(true)
+    await page.getByRole('button', { name: 'Cancel move' }).click()
+    await expect
+      .poll(async () => (await botsOn('b')).some((bot) => bot.name === 'stayer'))
+      .toBe(false)
+    const restored = (await botsOn('a')).find((bot) => bot.id === stayer.id)!
+    expect(restored.name).toBe('stayer')
+    expect(restored.paused).toBe(false)
+    expect(restored.move).toBeUndefined()
+  } finally {
+    if (server) {
+      await stopServeElectronAppForE2E(server.app).catch(() => undefined)
+      rmSync(server.userDataDir, { recursive: true, force: true })
+    }
+    rmSync(root, { recursive: true, force: true })
+  }
+})
