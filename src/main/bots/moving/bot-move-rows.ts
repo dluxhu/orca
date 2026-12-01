@@ -87,7 +87,8 @@ function sqlValue(value: unknown): string | number | null {
 }
 
 function insert(db: SyncDatabase, table: string, row: BotMoveRow, columns: Set<string>): number {
-  const keys = Object.keys(row)
+  // A column the row doesn't carry takes the table's default.
+  const keys = Object.keys(row).filter((key) => row[key] !== undefined)
   if (keys.some((key) => !columns.has(key))) {
     throw new Error('bot-move-rows-schema')
   }
