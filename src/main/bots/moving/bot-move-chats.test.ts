@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -156,6 +156,24 @@ describe('re-homing a Claude transcript', () => {
     await expect(publish(twinChat)).rejects.toThrow('bot-move-transcript-exists')
     await unpublishBotMoveChat(twinChat)
     expect(await readFile(twin, 'utf8')).toBe(`${JSON.stringify({ cwd: '/b' })}\n`)
+
+    // A file that can't be moved aside (here a folder that refuses writes) fails undo, to run again.
+    // POSIX permissions only, and not as root, who can write anywhere.
+    const enforcesModes = process.platform !== 'win32' && process.getuid?.() !== 0
+    const locked = join(folder, 'locked')
+    await mkdir(locked)
+    const lockedChat = chat('claude', join(locked, 't.jsonl'))
+    await publish(lockedChat)
+    if (enforcesModes) {
+      await chmod(locked, 0o500)
+      try {
+        await expect(unpublishBotMoveChat(lockedChat)).rejects.toThrow()
+      } finally {
+        await chmod(locked, 0o700)
+      }
+    }
+    await unpublishBotMoveChat(lockedChat)
+    await expect(stat(lockedChat.destination)).rejects.toThrow()
 
     // A transcript replaced after publishing (its inode may even be reused) is someone else's.
     const replaced = join(folder, 'claude-replaced')

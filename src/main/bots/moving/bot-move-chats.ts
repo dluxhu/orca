@@ -307,9 +307,15 @@ async function takeBackFile(path: string, sha256: string, aside: string): Promis
     () => false
   )
   if (!pending) {
+    // Only a file that is already gone counts as taken back; any other failure keeps the record.
     const moved = await rename(path, aside).then(
       () => true,
-      () => false
+      (error: unknown) => {
+        if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+          return false
+        }
+        throw error
+      }
     )
     if (!moved) {
       return
