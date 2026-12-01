@@ -58,11 +58,14 @@ export async function writeGrantedAllowance(
   await writeFileDurable(durableWriteTempPath(path), path, JSON.stringify(granted), 0o600)
 }
 
-/** The package and its key off the old computer, once the move ended either way. */
+/** The package, its key, the scanned-home snapshot and the held-mail copy off the old computer,
+ *  once the move ended either way. Whole folders: nothing here needs reading first. */
 export async function forgetSentPackage(moveId: string): Promise<void> {
-  const sent = await readSentPackage(moveId)
-  if (sent) {
-    await rm(sent.path, { force: true })
+  const folder = botMoveFolder(moveId)
+  for (const name of ['outbox', 'snapshot']) {
+    await rm(join(folder, name), { recursive: true, force: true })
   }
-  await rm(sentPackagePath(moveId), { force: true })
+  for (const name of ['sent.json', 'held-mail.json']) {
+    await rm(join(folder, name), { force: true })
+  }
 }

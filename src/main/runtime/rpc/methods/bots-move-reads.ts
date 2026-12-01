@@ -55,7 +55,11 @@ export async function botMoveProposal(
   }
 }
 
-async function peerStep(runtime: OrcaRuntimeService, bot: Bot): Promise<string | null> {
+/** The new bot's side as its computer answers now; null when it can't be read. */
+export async function botMovePeerStep(
+  runtime: OrcaRuntimeService,
+  bot: Bot
+): Promise<string | null> {
   const move = bot.move
   if (move?.role !== 'old') {
     return null
@@ -85,7 +89,7 @@ async function botMoveStatus(runtime: OrcaRuntimeService, bot: Bot): Promise<Bot
     peer: move.peer,
     peerBot: move.peerBot,
     step: move.step ?? null,
-    peerStep: await peerStep(runtime, bot),
+    peerStep: await botMovePeerStep(runtime, bot),
     channel: move.channel ?? null,
     packed: move.packedAt !== undefined,
     kept: move.keep === true,

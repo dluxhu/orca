@@ -31,6 +31,9 @@ export type BotMoveUnpacking = {
   homeChat: string | null
   /** The package's home files were being copied in: undo puts the home back as made. */
   homeCopied?: boolean
+  /** Destinations about to be made: undo removes one only while it is empty, so a stop between
+   *  making it and listing it under `transcripts` leaves nothing behind, and never removes another's. */
+  reserving?: string[]
   chats: string[]
   transcripts: string[]
   itemUids: string[]

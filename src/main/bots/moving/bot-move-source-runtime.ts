@@ -233,12 +233,13 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
     },
     pack: async (bot, moveId) => {
       // Already sent: offered again as it was, so a copy on its way still opens on arrival.
+      // Packs run one at a time per bot, so a snapshot here is a stopped pack's: never kept.
+      const snapshot = join(botMoveFolder(moveId), 'snapshot')
+      await rm(snapshot, { recursive: true, force: true })
       const sent = await readSentPackage(moveId)
       if (sent) {
         return sent
       }
-      const snapshot = join(botMoveFolder(moveId), 'snapshot')
-      await rm(snapshot, { recursive: true, force: true })
       try {
         return await packInto(snapshot)
       } finally {

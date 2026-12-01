@@ -28,8 +28,13 @@ export async function remindAboutOldBots(
       asked !== undefined && asked > (bot.move?.lastQuestionAt ?? 0)
         ? nextBotMove(bot.move, { kind: 'question', at: asked })
         : bot.move
-    if (move !== bot.move && !oldBotReminderDue(move, now)) {
-      await runtime.bots.update(bot.id, () => ({ move: move ?? null }))
+    if (asked !== undefined && move !== bot.move && !oldBotReminderDue(move, now)) {
+      // Applied to the move as saved now: a pack or cancel since the read is never undone.
+      await runtime.bots.update(bot.id, (current) =>
+        current.move?.role === 'old' && asked > (current.move.lastQuestionAt ?? 0)
+          ? { move: nextBotMove(current.move, { kind: 'question', at: asked }) ?? null }
+          : {}
+      )
       continue
     }
     if (!oldBotReminderDue(move, now)) {

@@ -30,7 +30,7 @@ import { botMoveInbox, botMoveTargetDeps } from '../../../bots/moving/bot-move-t
 import { botMoveOldTurn } from '../../../bots/moving/bot-move-texts'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { forgetSentPackage } from '../../../bots/moving/bot-move-sent-package'
-import { BOT_MOVE_READ_METHOD, botMoveProposal } from './bots-move-reads'
+import { BOT_MOVE_READ_METHOD, botMovePeerStep, botMoveProposal } from './bots-move-reads'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { ownerOnly } from './bots-caller-gates'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
@@ -160,8 +160,10 @@ export const BOT_MOVE_METHODS = [
           const kept = await runtime.bots.update(params.botId, (bot) => ({
             move: nextBotMove(bot.move, { kind: 'keep' }) ?? null
           }))
-          // The new bot runs: its package and key have nothing left to open here.
-          await forgetSentPackage(kept.move?.id ?? '').catch(() => undefined)
+          // Only once the new bot is unpacked: until then its package may still be on the way.
+          if (kept.move && (await botMovePeerStep(runtime, kept)) === 'done') {
+            await forgetSentPackage(kept.move.id)
+          }
           return { bot: kept }
         }
       }
