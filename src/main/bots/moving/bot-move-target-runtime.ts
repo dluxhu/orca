@@ -2,7 +2,7 @@
 // package's key, never on the bot record, which clients read), the inbox the package is carried
 // into, and the unpack that lays the old bot's home, chats and rows under the new bot.
 import { randomUUID } from 'node:crypto'
-import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { copyPath } from '../../../shared/copy-path'
 import * as z from 'zod'
@@ -30,9 +30,8 @@ import {
   botMoveChatDestination,
   botMoveGrokSessionPath,
   botMoveTranscriptPath,
-  rehomeClaudeTranscript,
-  rehomeGrokSession,
-  reserveBotMoveChat
+  publishBotMoveChat,
+  unpublishBotMoveChat
 } from './bot-move-chats'
 import { resolveGrokSessionsDir } from '../../../shared/agent-hook-listener/providers/grok/grok-session-paths'
 import { BOT_MOVE_GENERATED_HOME_FILES } from './bot-move-home'
@@ -109,27 +108,13 @@ async function undoUnpack(
   for (const sessionId of done.chats) {
     await closeBotSession(runtime, sessionId).catch(() => undefined)
   }
-  for (const path of done.transcripts) {
-    await rm(path, { recursive: true, force: true })
-  }
-  for (const path of done.reserving ?? []) {
-    await removeIfEmpty(path)
+  for (const written of done.written) {
+    await unpublishBotMoveChat(written)
   }
   await resetHome(
     runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot,
     botHomeFolder(bot)
   )
-}
-
-/** An empty file or folder this move may have made; anything with content is someone else's. */
-async function removeIfEmpty(path: string): Promise<void> {
-  const info = await stat(path).catch(() => null)
-  const empty = info?.isDirectory()
-    ? (await readdir(path).catch(() => ['?'])).length === 0
-    : info?.isFile() && info.size === 0
-  if (empty) {
-    await rm(path, { recursive: true, force: true })
-  }
 }
 
 /** Unpack folders a stopped unpack left (they hold the opened package): never kept. */
@@ -199,26 +184,29 @@ async function unpack(
       if (!destination) {
         continue
       }
-      // Made empty first; only once it is ours does the undo list name it as ours.
-      await record({ reserving: [...(done.reserving ?? []), destination] })
-      await reserveBotMoveChat(chat.agent, destination)
-      await record({ transcripts: [...done.transcripts, destination] })
-      const from = (path: string) => join(staging, ...path.split('/'))
-      await (chat.agent === 'claude'
-        ? rehomeClaudeTranscript({
-            sourcePath: from(botMoveTranscriptPath(chat)),
-            destinationPath: destination,
-            oldHome: carried.oldHome,
-            newHome: home,
-            reserved: true
-          })
-        : rehomeGrokSession({
-            sourceFolder: from(botMoveGrokSessionPath(chat)),
-            destination,
-            oldHome: carried.oldHome,
-            newHome: home,
-            reserved: true
-          }))
+      const temp = `${destination}.orca-move-${state.moveId}`
+      const entry: BotMoveUnpacking['written'][number] = { temp, destination }
+      // Listed before anything is made: the temp name is this move's alone, so undo may always
+      // remove it; the destination only once it carries the inode recorded here.
+      await record({ written: [...done.written, entry] })
+      await publishBotMoveChat({
+        agent: chat.agent,
+        source: join(
+          staging,
+          ...(chat.agent === 'claude'
+            ? botMoveTranscriptPath(chat)
+            : botMoveGrokSessionPath(chat)
+          ).split('/')
+        ),
+        temp,
+        destination,
+        oldHome: carried.oldHome,
+        newHome: home,
+        owned: async (ino) => {
+          entry.ino = ino
+          await record({ written: [...done.written] })
+        }
+      })
       const sessionId = randomUUID()
       await record({ chats: [...done.chats, sessionId] })
       await startBotSession(runtime, bot, {

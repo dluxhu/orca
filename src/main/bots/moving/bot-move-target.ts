@@ -31,11 +31,10 @@ export type BotMoveUnpacking = {
   homeChat: string | null
   /** The package's home files were being copied in: undo puts the home back as made. */
   homeCopied?: boolean
-  /** Destinations about to be made: undo removes one only while it is empty, so a stop between
-   *  making it and listing it under `transcripts` leaves nothing behind, and never removes another's. */
-  reserving?: string[]
   chats: string[]
-  transcripts: string[]
+  /** Conversations written: the move-named temp always ours, the destination only while it has
+   *  the inode recorded here. */
+  written: { temp: string; destination: string; ino?: number }[]
   itemUids: string[]
   workIds: string[]
 }
@@ -43,7 +42,7 @@ export type BotMoveUnpacking = {
 export const EMPTY_BOT_MOVE_UNPACKING: BotMoveUnpacking = {
   homeChat: null,
   chats: [],
-  transcripts: [],
+  written: [],
   itemUids: [],
   workIds: []
 }

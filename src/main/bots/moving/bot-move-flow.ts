@@ -188,10 +188,12 @@ async function restoreOldBot(deps: BotMoveSourceDeps, botId: string, moveId: str
     return bot
   }
   const before = bot.move.before
-  // Mail and the new bot's allowance first, while the move is still recorded: a failure here leaves
-  // Cancel to press again.
+  // Mail, the new bot's allowance and the package first, while the move is still recorded: a failure
+  // here leaves Cancel to press again.
   await deps.releaseMail(bot, moveId)
   await deps.disallowPeerAsks(bot, bot.move.peer)
+  // The new bot is gone by now (or never got a package): its package and key go too.
+  await deps.forgetPackage(moveId)
   const restore = (withName: boolean) =>
     deps.update(botId, (current) => ({
       ...(before ? { paused: before.paused, ...(withName ? { name: before.name } : {}) } : {}),
@@ -204,7 +206,6 @@ async function restoreOldBot(deps: BotMoveSourceDeps, botId: string, moveId: str
     }
     throw error
   })
-  await deps.forgetPackage(moveId).catch(() => undefined)
   return restored
 }
 

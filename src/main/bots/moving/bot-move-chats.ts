@@ -4,7 +4,18 @@
 // its summary. Only that one path is rewritten; anything else naming the old home stays as history.
 // Native chat then adopts the re-homed conversation, which rebuilds Orca's view of it.
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, open, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import {
+  link,
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile
+} from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { Transform } from 'node:stream'
 import { StringDecoder } from 'node:string_decoder'
@@ -127,9 +138,7 @@ export async function reserveBotMoveChat(
       ? open(destination, 'wx', 0o600).then((handle) => handle.close())
       : mkdir(destination))
   } catch (error) {
-    throw error instanceof Error && 'code' in error && error.code === 'EEXIST'
-      ? new Error('bot-move-transcript-exists')
-      : error
+    throw isExists(error) ? new Error('bot-move-transcript-exists') : error
   }
 }
 
@@ -200,4 +209,59 @@ function rehomeLine(line: string, oldHome: string, newHome: string): string {
     // Not a JSON line: history as it was.
   }
   return line
+}
+
+/** Writes a conversation under a name only this move uses (`temp`), reports that name's inode,
+ *  then publishes it at `destination` only if nothing is there: a transcript by a hard link, which
+ *  fails on any existing file, a session folder by a rename after a check (a rename never replaces a
+ *  folder with content). The inode is the proof, kept in the undo list, that a destination is this
+ *  move's to remove. */
+export async function publishBotMoveChat(input: {
+  agent: BotMoveChatAgent
+  source: string
+  temp: string
+  destination: string
+  oldHome: string
+  newHome: string
+  owned: (ino: number) => Promise<void>
+}): Promise<void> {
+  const homes = { oldHome: input.oldHome, newHome: input.newHome }
+  await (input.agent === 'claude'
+    ? rehomeClaudeTranscript({ sourcePath: input.source, destinationPath: input.temp, ...homes })
+    : rehomeGrokSession({ sourceFolder: input.source, destination: input.temp, ...homes }))
+  await input.owned((await stat(input.temp)).ino)
+  if (input.agent === 'claude') {
+    await link(input.temp, input.destination).catch((error: unknown) => {
+      throw isExists(error) ? new Error('bot-move-transcript-exists') : error
+    })
+    await rm(input.temp, { force: true })
+    return
+  }
+  if (
+    await lstat(input.destination).then(
+      () => true,
+      () => false
+    )
+  ) {
+    throw new Error('bot-move-transcript-exists')
+  }
+  await rename(input.temp, input.destination)
+}
+
+/** Takes back one `publishBotMoveChat`: its temp name always, its destination only while it is
+ *  still the same file or folder this move made. */
+export async function unpublishBotMoveChat(written: {
+  temp: string
+  destination: string
+  ino?: number
+}): Promise<void> {
+  await rm(written.temp, { recursive: true, force: true })
+  const info = await lstat(written.destination).catch(() => null)
+  if (written.ino !== undefined && info?.ino === written.ino) {
+    await rm(written.destination, { recursive: true, force: true })
+  }
+}
+
+function isExists(error: unknown): boolean {
+  return error instanceof Error && 'code' in error && error.code === 'EEXIST'
 }
