@@ -24,6 +24,7 @@ import {
   BotMoveOwnerAction,
   BotMovePeer,
   BotMovePropose,
+  BotMoveRead,
   BotMoveStep
 } from '../bots/bot-move-params'
 import { BotOfferAnswerParams } from '../bots/bot-offer-answers'
@@ -1411,6 +1412,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.move.owner': BotMoveOwnerAction,
   'bots.move.peer': BotMovePeer,
   'bots.move.propose': BotMovePropose,
+  'bots.move.read': BotMoveRead,
   'bots.move.step': BotMoveStep,
   'bots.offer.answer': BotOfferAnswerParams,
   'bots.request.outcome': BotRequestOutcomeParams,

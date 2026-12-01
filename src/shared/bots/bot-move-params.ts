@@ -105,3 +105,17 @@ export const BotMovePeer = lazyZodSchema(() =>
   ])
 )
 export type BotMovePeerParams = z.infer<typeof BotMovePeer>
+
+/** `bots.move.read`: what the bot's Move section in Settings shows. Reads only; no owner check. */
+export const BotMoveRead = lazyZodSchema(() =>
+  z.discriminatedUnion('what', [
+    z.object({ what: z.literal('servers') }),
+    z.object({
+      what: z.literal('preview'),
+      botId: z.string().min(1),
+      to: z.string().trim().min(1).max(200)
+    }),
+    z.object({ what: z.literal('status'), botId: z.string().min(1) })
+  ])
+)
+export type BotMoveReadParams = z.infer<typeof BotMoveRead>

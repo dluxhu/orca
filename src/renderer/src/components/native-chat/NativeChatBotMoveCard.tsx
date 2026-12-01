@@ -9,7 +9,9 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { useCardBot } from '@/lib/bot-catalog'
 import { callBotRpc } from '@/lib/bot-hosts'
-import type { BotMoveCard } from '../../../../shared/bots/bot-move-card'
+import { botMoveSetupKind, type BotMoveCard } from '../../../../shared/bots/bot-move-card'
+import type { Bot } from '../../../../shared/bot-types'
+import { openBotConnectorsTab, openBotSettings } from '../bots/bot-settings-open'
 import type { BotMoveOwnerActionParams } from '../../../../shared/bots/bot-move-params'
 import { botErrorMessage } from '../bots/bot-presentation'
 import {
@@ -114,6 +116,76 @@ export function NativeChatBotMoveCard({ card }: { card: BotMoveCard }): React.JS
     >
       {/* The host's words, which name the computer, the size and what to update after. */}
       <p className="mt-1 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{card.text}</p>
+      {card.kind === 'channel' && bot ? <ChannelSetup bot={bot} setup={card.setup} /> : null}
     </NativeChatCardFrame>
+  )
+}
+
+/** Each channel one step away: a button where Orca connects it, a one-line how-to where only the
+ *  owner can, and always the by-hand copy. */
+function ChannelSetup({ bot, setup }: { bot: Bot; setup: readonly string[] }): React.JSX.Element {
+  const t = useTranslate()
+  const howTo = (entry: string): string | null => {
+    switch (botMoveSetupKind(entry)) {
+      case 'ssh':
+        return t(
+          'components.native-chat.botMove.howToSsh',
+          'SSH: turn on Remote Login (or sshd) on the computer that receives, and add the other computer’s key to it.'
+        )
+      case 'tailscale':
+        return t(
+          'components.native-chat.botMove.howToTailscale',
+          'Tailscale: turn on file sending (Taildrop) on both computers.'
+        )
+      case 'folder':
+        return t(
+          'components.native-chat.botMove.howToFolder',
+          'Shared folder: mount the same folder on both computers.'
+        )
+      default:
+        return null
+    }
+  }
+  return (
+    <div className="mt-2 space-y-1.5">
+      {setup.map((entry) => {
+        const kind = botMoveSetupKind(entry)
+        return (
+          <div key={entry} className="flex min-w-0 items-center justify-between gap-3 text-xs">
+            <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
+              {howTo(entry) ?? entry}
+            </span>
+            {kind === 'google' || kind === 'connector' ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => openBotConnectorsTab(bot, kind === 'google' ? 'google' : undefined)}
+              >
+                {kind === 'google'
+                  ? t('components.native-chat.botMove.connectGoogle', 'Set up Google')
+                  : t('components.native-chat.botMove.connectOther', 'Open connectors')}
+              </Button>
+            ) : null}
+          </div>
+        )
+      })}
+      <div className="flex min-w-0 items-center justify-between gap-3 text-xs">
+        <span className="min-w-0 text-muted-foreground">
+          {t(
+            'components.native-chat.botMove.byHand',
+            'Or copy the package yourself: Settings › Computer shows where it is and where it goes.'
+          )}
+        </span>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => openBotSettings(bot.id, 'computer')}
+        >
+          {t('components.native-chat.botMove.openComputer', 'Open')}
+        </Button>
+      </div>
+    </div>
   )
 }

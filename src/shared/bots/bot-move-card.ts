@@ -56,3 +56,24 @@ export function botMoveCardOf(body: AgentJournalItemBody): BotMoveCard | null {
   const parsed = BotMoveCardSchema.safeParse(body.botMove)
   return parsed.success ? parsed.data : null
 }
+
+/** What a channel one setup step away needs, from the bot's own words for it: a button where Orca
+ *  can connect it, a how-to line where only the owner can. */
+export type BotMoveSetupKind = 'google' | 'connector' | 'ssh' | 'tailscale' | 'folder' | 'other'
+
+export function botMoveSetupKind(entry: string): BotMoveSetupKind {
+  const text = entry.toLowerCase()
+  if (/google|drive/.test(text)) {
+    return 'google'
+  }
+  if (/slack|linear|github|connector|composio/.test(text)) {
+    return 'connector'
+  }
+  if (/\bssh\b|scp|rsync|remote login/.test(text)) {
+    return 'ssh'
+  }
+  if (/tailscale|taildrop/.test(text)) {
+    return 'tailscale'
+  }
+  return /shared folder|network folder|smb|nfs|mount/.test(text) ? 'folder' : 'other'
+}

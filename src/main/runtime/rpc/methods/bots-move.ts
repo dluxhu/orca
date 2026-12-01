@@ -24,17 +24,12 @@ import {
 import {
   botMoveFolder,
   botMoveSourceDeps,
-  botMoveSourceName,
-  estimateBotMoveBytes,
-  readBotMoveFacts
+  botMoveSourceName
 } from '../../../bots/moving/bot-move-source-runtime'
 import { botMoveInbox, botMoveTargetDeps } from '../../../bots/moving/bot-move-target-runtime'
-import {
-  botMoveChecklist,
-  botMoveOldTurn,
-  botMoveProposalText
-} from '../../../bots/moving/bot-move-texts'
+import { botMoveOldTurn } from '../../../bots/moving/bot-move-texts'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
+import { BOT_MOVE_READ_METHOD, botMoveProposal } from './bots-move-reads'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { ownerOnly } from './bots-caller-gates'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
@@ -92,6 +87,7 @@ function tell(runtime: OrcaRuntimeService, botId: string, text: string): void {
 }
 
 export const BOT_MOVE_METHODS = [
+  BOT_MOVE_READ_METHOD,
   defineMethod({
     name: 'bots.move.propose',
     permission: 'workspace',
@@ -99,30 +95,22 @@ export const BOT_MOVE_METHODS = [
     handler: async ({ bot: name, callerSessionId, to }, { runtime }) => {
       runtime.bots.assertEnabled()
       const bot = namedBot(runtime, name, callerSessionId)
-      if (bot.move) {
-        throw new InvalidArgumentError(`${bot.name} is already in a move.`)
+      const proposal = await botMoveProposal(runtime, bot, to)
+      if (proposal.blockers.length > 0) {
+        throw new InvalidArgumentError(proposal.blockers.join(' '))
       }
-      const server = await runtime.resolveOrchestrationWorkerServer(to).catch(() => {
-        throw new InvalidArgumentError(`${to} isn’t a computer this one is paired to.`)
-      })
-      const blockers = await botMoveSourceDeps(runtime).notReady(bot, { proposing: true })
-      if (blockers.length > 0) {
-        throw new InvalidArgumentError(blockers.join(' '))
-      }
-      const checklist = botMoveChecklist(await readBotMoveFacts(runtime, bot), server.name)
-      const bytes = await estimateBotMoveBytes(runtime, bot)
       const card: BotMoveCard = {
         kind: 'move',
         botId: bot.id,
         botName: bot.name,
         to,
-        toName: server.name,
-        bytes,
-        text: botMoveProposalText(bot.name, server.name, bytes, checklist)
+        toName: proposal.serverName,
+        bytes: proposal.bytes,
+        text: proposal.text
       }
       await runtimeBotChats(runtime).withChat(bot.id, (sessionId) => writeCard(sessionId, card))
       return {
-        message: `Your owner sees a card in ${bot.name}'s chat to confirm moving it to ${server.name}. Nothing changes until they press Move.`
+        message: `Your owner sees a card in ${bot.name}'s chat to confirm moving it to ${proposal.serverName}. Nothing changes until they press Move.`
       }
     }
   }),
