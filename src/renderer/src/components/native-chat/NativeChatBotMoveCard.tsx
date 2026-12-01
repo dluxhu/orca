@@ -114,8 +114,29 @@ export function NativeChatBotMoveCard({ card }: { card: BotMoveCard }): React.JS
       status={status}
       footer={actions ? <NativeChatCardActions>{actions}</NativeChatCardActions> : undefined}
     >
-      {/* The host's words, which name the computer, the size and what to update after. */}
-      <p className="mt-1 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{card.text}</p>
+      {/* The host's words for a move; a channel card draws its setup steps below instead of in text. */}
+      <p className="mt-1 whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">
+        {card.kind === 'move'
+          ? card.text
+          : [
+              t(
+                'components.native-chat.botMove.carryBy',
+                'Carry {{bot}} by {{channel}}: {{reason}}',
+                {
+                  bot: card.botName,
+                  channel: card.channel,
+                  reason: card.reason
+                }
+              ),
+              ...(card.ready.length
+                ? [
+                    t('components.native-chat.botMove.alsoReady', 'Also ready: {{channels}}.', {
+                      channels: card.ready.join(', ')
+                    })
+                  ]
+                : [])
+            ].join('\n')}
+      </p>
       {card.kind === 'channel' && bot ? <ChannelSetup bot={bot} setup={card.setup} /> : null}
     </NativeChatCardFrame>
   )

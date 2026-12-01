@@ -23283,7 +23283,9 @@
         "connectGoogle": "Set up Google",
         "connectOther": "Open connectors",
         "byHand": "Or copy the package yourself: Settings › Computer shows where it is and where it goes.",
-        "openComputer": "Open"
+        "openComputer": "Open",
+        "carryBy": "Carry {{bot}} by {{channel}}: {{reason}}",
+        "alsoReady": "Also ready: {{channels}}."
       }
     },
     "tab": {
