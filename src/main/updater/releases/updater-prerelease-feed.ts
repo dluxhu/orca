@@ -1,12 +1,11 @@
 import { net } from 'electron'
-import { APP_RELEASE_REPO } from '../../../shared/updater/release-channel'
 import { compareVersions, isPrereleaseVersion, isValidVersion } from './updater-fallback'
 import {
   FETCH_TIMEOUT_MS,
   getPlatformManifestReadiness,
   requestReleaseHead
 } from './updater-release-readiness'
-import { getVersionChannel } from '../../../shared/updater/release-channel'
+import { APP_RELEASE_REPO, getVersionChannel } from '../../../shared/updater/release-channel'
 
 import {
   applyReleaseDelay,

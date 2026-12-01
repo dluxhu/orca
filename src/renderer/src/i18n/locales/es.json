@@ -13700,7 +13700,6 @@
           "devChannelUnsupportedAria": "{{value0}} (solo {{value1}})",
           "devChannelUnsupported": "Las versiones del canal «{{value0}}» solo están disponibles para {{value1}}. En Linux solo se ofrecen {{stable}} y {{rc}}.",
           "downloadInstaller": "Descargar instalador",
-          "manualInstallHint": "Las versiones del canal «{{value0}}» no están firmadas en Windows, por lo que el actualizador de la aplicación no puede instalarlas sobre una versión firmada. Ejecuta una vez el instalador descargado; Windows mostrará una advertencia de editor desconocido. Después podrás cambiar de versión desde aquí, incluso para volver al canal «{{stable}}».",
           "stableLabel": "Estable",
           "stableDescription": "Versiones estables para uso general.",
           "rcLabel": "RC",
