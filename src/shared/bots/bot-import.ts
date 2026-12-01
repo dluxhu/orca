@@ -36,6 +36,8 @@ export type BotImportFrom = z.infer<typeof BotImportFromSchema>
 /** What a bot keeps of where it came from: enough to send its first turn again, and to find it on a re-import. */
 export const BotImportedFromSchema = lazyZodSchema(() =>
   BotImportFromSchema.extend({
+    /** `orca`: moved here from another computer; `path` names that computer and `agent` the old bot's id. */
+    app: z.enum([...BOT_IMPORT_APPS, 'orca']),
     /** The old bot's name. */
     name: z.string().trim().min(1).max(200).optional(),
     /** Whether the old bot's reply was saved in the new bot's home. */

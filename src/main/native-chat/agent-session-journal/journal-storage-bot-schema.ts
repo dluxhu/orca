@@ -114,6 +114,22 @@ export const storedBotImportDone = lazyZodSchema(() =>
   })
 )
 
+export const storedBotMoveCard = lazyZodSchema(() =>
+  z.object({
+    kind: z.string(),
+    botId: z.string(),
+    botName: z.string(),
+    to: text,
+    toName: text,
+    bytes: z.number().optional(),
+    channel: text,
+    reason: text,
+    ready: z.array(z.string()).optional(),
+    setup: z.array(z.string()).optional(),
+    text: z.string()
+  })
+)
+
 const resultPlace = { ref: text, label: text }
 
 /** What an automation-saved card keeps of the automation, and where its results go. */
@@ -269,6 +285,7 @@ export const storedBotStatusNotes = {
   botImportPlan: lazyZodSchema(() => storedBotImportPlan.optional()),
   botImportDone: lazyZodSchema(() => storedBotImportDone.optional()),
   botRequest: lazyZodSchema(() => storedBotRequestCard.optional()),
+  botMove: lazyZodSchema(() => storedBotMoveCard.optional()),
   googleSetup: lazyZodSchema(() =>
     z
       .object({

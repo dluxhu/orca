@@ -104,6 +104,11 @@ export class BotWorkStore {
     importBotWorkRows(this.db, rows, rekey)
   }
 
+  /** Takes back what importMoveRows wrote, when the rest of the move failed. */
+  dropMoveRows(botId: string): void {
+    this.db.prepare('DELETE FROM bot_work WHERE bot_id = ?').run(botId)
+  }
+
   private rows(where: string, ...params: (string | number)[]): BotWorkRow[] {
     return this.db
       .prepare(`SELECT * FROM bot_work WHERE ${where} ORDER BY created_at DESC, generation DESC`)

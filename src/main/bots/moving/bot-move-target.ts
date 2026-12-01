@@ -171,7 +171,9 @@ export async function unpackBotMove(
       throw new BotMoveStateError('The old bot hasn’t sent its package yet.')
     }
     await deps.unpack(current, { ...state, package: state.package })
-    await deps.writeState({ ...state, done: true })
+    // The key goes with the package: nothing can open the carried file any more.
+    const { package: _opened, ...kept } = state
+    await deps.writeState({ ...kept, done: true })
     const started = await deps.update(current.id, (latest) => ({
       paused: false,
       move: nextBotMove(latest.move, { kind: 'unpacked' }) ?? null

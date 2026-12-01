@@ -1,0 +1,258 @@
+// The new computer's side of a move, on this runtime: the move's record beside the profile (with the
+// package's key, never on the bot record, which clients read), the inbox the package is carried
+// into, and the unpack that lays the old bot's home, chats and rows under the new bot.
+import { randomUUID } from 'node:crypto'
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import * as z from 'zod'
+import type { Bot } from '../../../shared/bot-types'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { claudeProjectsHostDirs } from '../../ai-vault/discovery/session-scanner-roots'
+import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from '../bot-home'
+import { closeBotSession, runtimeBotChats, startBotSession } from '../bot-chat-session'
+import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
+import { BOT_AVATAR_FILE } from '../../../shared/bot-avatar'
+import type { BotMoveTargetDeps, BotMoveTargetState } from './bot-move-target'
+import { readBotMovePackage } from './bot-move-package-read'
+import {
+  BotMoveChatsSchema,
+  botMoveTranscriptPath,
+  claudeTranscriptFileFor,
+  rehomeClaudeTranscript
+} from './bot-move-chats'
+import { BOT_MOVE_GENERATED_HOME_FILES } from './bot-move-home'
+import { botMoveFolder, botMoveRowSchemas } from './bot-move-source-runtime'
+import { botMoveStartedTurn } from './bot-move-texts'
+import type { BotMoveItemRows, BotMoveRow } from './bot-move-rows'
+
+const StateSchema = z.object({
+  moveId: z.string(),
+  botId: z.string(),
+  sourceDevice: z.string().nullable(),
+  oldBotId: z.string(),
+  oldBotName: z.string(),
+  sourceName: z.string(),
+  package: z.object({ sha256: z.string(), key: z.string(), bytes: z.number() }).optional(),
+  done: z.literal(true).optional()
+})
+
+const MoveRecordSchema = z.object({
+  botId: z.string(),
+  checklist: z.array(z.string()),
+  avatarUpload: z.boolean()
+})
+
+const HeldMailSchema = z.array(
+  z.object({
+    from: z.string(),
+    subject: z.string(),
+    body: z.string(),
+    type: z.string(),
+    at: z.string()
+  })
+)
+
+export function botMoveInbox(moveId: string): string {
+  return join(botMoveFolder(moveId), 'inbox')
+}
+
+function statePath(moveId: string): string {
+  return join(botMoveFolder(moveId), 'state.json')
+}
+
+/** The one file carried into the inbox; a stray partial copy or two files is the bots' to sort out. */
+async function inboxPackage(moveId: string): Promise<string> {
+  const inbox = botMoveInbox(moveId)
+  const names = (await readdir(inbox).catch(() => [])).filter((name) => !name.startsWith('.'))
+  if (names.length !== 1) {
+    throw new Error(
+      names.length === 0
+        ? `No package in ${inbox} yet: fetch it there first.`
+        : `Put exactly one package file in ${inbox}; it holds ${names.length}.`
+    )
+  }
+  return join(inbox, names[0]!)
+}
+
+async function readJson<T>(path: string, schema: z.ZodType<T>): Promise<T> {
+  return schema.parse(JSON.parse(await readFile(path, 'utf8')))
+}
+
+/** Back to the home as bots.create made it: the move's files out, the starter files back. */
+async function resetHome(bot: Bot, home: string): Promise<void> {
+  for (const name of await readdir(home).catch(() => [])) {
+    if (!(BOT_MOVE_GENERATED_HOME_FILES as readonly string[]).includes(name)) {
+      await rm(join(home, name), { recursive: true, force: true })
+    }
+  }
+  await writeBotHome(localBotHomeFilesystem, home, bot)
+}
+
+async function unpack(
+  runtime: OrcaRuntimeService,
+  bot: Bot,
+  state: BotMoveTargetState & { package: NonNullable<BotMoveTargetState['package']> }
+): Promise<void> {
+  const packagePath = await inboxPackage(state.moveId)
+  const staging = join(botMoveFolder(state.moveId), `unpack-${randomUUID()}`)
+  try {
+    await readBotMovePackage({
+      packagePath,
+      sha256: state.package.sha256,
+      key: state.package.key,
+      destinationDirectory: staging,
+      rowSchemas: botMoveRowSchemas()
+    })
+  } catch (error) {
+    // A package that fails its check is no use: the bots carry it again.
+    await rm(packagePath, { force: true })
+    throw error
+  }
+  const home = botHomeFolder(bot)
+  const transcripts: string[] = []
+  const chats: string[] = []
+  try {
+    const record = await readJson(join(staging, 'record', 'move.json'), MoveRecordSchema)
+    const carried = await readJson(join(staging, 'record', 'chats.json'), BotMoveChatsSchema)
+    await cp(join(staging, 'home'), home, { recursive: true, force: true }).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code !== 'ENOENT') {
+          throw error
+        }
+      }
+    )
+    const ids: Record<string, string> = { [record.botId]: bot.id }
+    const projects = claudeProjectsHostDirs()[0]!
+    let homeChat: string | null = null
+    for (const chat of bot.agent === 'claude' ? carried.chats : []) {
+      const destination = claudeTranscriptFileFor(projects, home, chat.providerSessionId)
+      if (!destination) {
+        continue
+      }
+      await rehomeClaudeTranscript({
+        sourcePath: join(staging, ...botMoveTranscriptPath(chat).split('/')),
+        destinationPath: destination,
+        oldHome: carried.oldHome,
+        newHome: home
+      })
+      transcripts.push(destination)
+      const sessionId = await startBotSession(runtime, bot, {
+        sessionId: randomUUID(),
+        actsFor: { actsFor: [...OWNER_ACTS_FOR] },
+        resumeFrom: { providerSessionId: chat.providerSessionId }
+      })
+      chats.push(sessionId)
+      ids[chat.sessionId] = sessionId
+      if (chat.home) {
+        homeChat = sessionId
+      }
+    }
+    if (homeChat) {
+      await runtime.bots.setChatSession(bot.id, homeChat)
+    }
+    const fallbackChatId = homeChat ?? bot.chatSessionId ?? ''
+    const work = await readJson(
+      join(staging, 'rows', 'work.json'),
+      z.array(z.record(z.string(), z.unknown()))
+    )
+    const items = await readJson(
+      join(staging, 'rows', 'items.json'),
+      z.object({
+        items: z.array(z.record(z.string(), z.unknown())),
+        links: z.array(z.record(z.string(), z.unknown())),
+        events: z.array(z.record(z.string(), z.unknown()))
+      })
+    )
+    const workStore = runtime.botWork.moveStore()
+    await workStore.importMoveRows(work as BotMoveRow[], { ids, fallbackChatId })
+    let numbers: Record<number, number>
+    try {
+      numbers = await runtime.botItems
+        .store()
+        .importMoveRows(items as BotMoveItemRows, { ids, fallbackChatId })
+    } catch (error) {
+      await workStore.dropMoveRows(bot.id)
+      throw error
+    }
+    const latest = runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot
+    await writeBotHome(localBotHomeFilesystem, home, latest)
+    if (record.avatarUpload) {
+      const png = await readFile(join(home, BOT_AVATAR_FILE)).catch(() => null)
+      if (png) {
+        await runtime.bots
+          .setAvatarImage(bot.id, png)
+          .catch((error: unknown) =>
+            console.warn('[bots] a moved bot kept its mascot: its picture was refused', error)
+          )
+      }
+    }
+    const held = await readJson(join(staging, 'mail', 'held.json'), HeldMailSchema).catch(() => [])
+    started.set(state.moveId, {
+      checklist: record.checklist,
+      numbers,
+      heldMail: held.map(
+        (mail) => `From ${mail.from} (${mail.type}, ${mail.at}): ${mail.subject}\n${mail.body}`
+      )
+    })
+  } catch (error) {
+    for (const sessionId of chats) {
+      await closeBotSession(runtime, sessionId).catch(() => undefined)
+    }
+    for (const path of transcripts) {
+      await rm(path, { force: true })
+    }
+    await resetHome(bot, home).catch(() => undefined)
+    throw error
+  } finally {
+    await rm(staging, { recursive: true, force: true })
+  }
+}
+
+// What the unpack learned, for the first turn sent once the bot is out of its moving state.
+const started = new Map<
+  string,
+  { checklist: string[]; numbers: Record<number, number>; heldMail: string[] }
+>()
+
+export function botMoveTargetDeps(runtime: OrcaRuntimeService): BotMoveTargetDeps {
+  return {
+    bots: () => runtime.bots.list(),
+    update: (botId, edit) =>
+      runtime.bots.update(botId, (bot) => {
+        const { move, ...rest } = edit(bot)
+        return { ...rest, ...(move !== undefined ? { move } : {}) }
+      }),
+    delete: async (botId) => {
+      await runtime.bots.delete({ botId, deleteFolder: true })
+    },
+    readState: async (moveId) => {
+      try {
+        return await readJson(statePath(moveId), StateSchema)
+      } catch {
+        return null
+      }
+    },
+    writeState: async (state) => {
+      await mkdir(botMoveInbox(state.moveId), { recursive: true, mode: 0o700 })
+      await writeFile(statePath(state.moveId), JSON.stringify(state), { mode: 0o600 })
+    },
+    unpack: (bot, state) => unpack(runtime, bot, state),
+    started: async (bot, state) => {
+      const learned = started.get(state.moveId)
+      started.delete(state.moveId)
+      await rm(botMoveInbox(state.moveId), { recursive: true, force: true })
+      await runtimeBotChats(runtime).sendToChat(
+        bot.id,
+        botMoveStartedTurn({
+          source: state.sourceName,
+          oldName: state.oldBotName,
+          numbers: learned?.numbers ?? {},
+          checklist: learned?.checklist ?? [],
+          heldMail: learned?.heldMail ?? []
+        }),
+        'bot-created'
+      )
+    },
+    now: () => Date.now()
+  }
+}

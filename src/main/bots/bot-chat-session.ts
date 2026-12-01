@@ -269,6 +269,8 @@ export async function startBotSession(
     background?: true
     /** Whom the conversation acts for, recorded before it starts; unrecorded, its first message says. */
     actsFor?: BotConversationActsFor
+    /** A conversation of the bot's agent already in its home's transcripts (a moved bot's), adopted. */
+    resumeFrom?: { providerSessionId: string }
   } & Pick<StructuredAgentSessionCreateOptions, 'beforeFirstMessage' | 'beforeDelivery'> = {}
 ): Promise<string> {
   const sessionId = input.sessionId ?? randomUUID()
@@ -325,6 +327,7 @@ export async function startBotSession(
       : {}),
     beforeFirstMessage: input.beforeFirstMessage,
     beforeDelivery: input.beforeDelivery,
+    ...(input.resumeFrom && !input.background ? { resumeFrom: input.resumeFrom } : {}),
     atRest: true,
     activate: false
   })

@@ -23266,6 +23266,17 @@
         "sampleCall": "Sample call",
         "sampleNote": "Starts a real run",
         "send": "Send"
+      },
+      "botMove": {
+        "gone": "Bot deleted",
+        "moving": "Moving to {{computer}}",
+        "cancel": "Cancel move",
+        "move": "Move to {{computer}}",
+        "use": "Use {{channel}}",
+        "confirmed": "Confirmed: {{channel}}",
+        "moved": "Moved",
+        "heading": "Move to another computer",
+        "channelHeading": "How to carry {{bot}}"
       }
     },
     "tab": {
@@ -31157,7 +31168,9 @@
       "accessAsked": "{{person}} asked to use {{bot}}",
       "webhookNeedsLook": "{{bot}}'s webhook needs a look",
       "webhookRefusals": "\"{{automation}}\" refused {{refused}} calls in the last 10 minutes. If you don't expect them, pause it.",
-      "webhookHourlyCap": "\"{{automation}}\" reached its {{limit}} runs an hour; more calls wait. To stop them, pause it."
+      "webhookHourlyCap": "\"{{automation}}\" reached its {{limit}} runs an hour; more calls wait. To stop them, pause it.",
+      "oldBotQuiet": "{{bot}} has been quiet for 7 days",
+      "oldBotDelete": "It hasn't answered a question since its move. Delete it if the new bot needs nothing more from it."
     },
     "tools": {
       "pasteInvalid": "The paste is invalid.",

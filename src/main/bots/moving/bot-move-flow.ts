@@ -2,6 +2,7 @@
 // made (paused, moving) before the old one is renamed and paused; the new bot takes work only after
 // a package the old side sent once it was paused; the old bot goes back to work only once the new
 // bot is gone. Everything a computer does is behind the deps, so a test can run both sides.
+import { isSettableBotAvatar } from '../../../shared/bot-avatar'
 import type { Bot } from '../../../shared/bot-types'
 import { BOT_NAME_MAX_LENGTH } from '../../../shared/bot-types'
 import { type BotMove, nextBotMove, oldBotName } from '../../../shared/bots/bot-move'
@@ -65,7 +66,14 @@ export async function startBotMove(
     moveId,
     sourceName: input.sourceName,
     oldBotName: oldName,
-    oldBotId: bot.id
+    oldBotId: bot.id,
+    settings: {
+      members: bot.members,
+      notifications: bot.notifications,
+      ...(bot.lookAround ? { lookAround: bot.lookAround } : {}),
+      ...(bot.tidyUp ? { tidyUp: bot.tidyUp } : {}),
+      ...(bot.itemsStale !== undefined ? { itemsStale: bot.itemsStale } : {})
+    }
   }
   const created = await deps.callPeer(input.server, 'bots.create', {
     ...botMoveCreateSettings(bot),
@@ -120,7 +128,8 @@ export function botMoveCreateSettings(bot: Bot) {
     agent: bot.agent,
     ...(bot.launch ? { launch: bot.launch } : {}),
     ...(bot.permissionMode ? { permissionMode: bot.permissionMode } : {}),
-    avatar: bot.avatar,
+    // An uploaded picture travels in the home and is set once the package is in.
+    ...(isSettableBotAvatar(bot.avatar) ? { avatar: bot.avatar } : {}),
     ...(bot.avatarColor ? { avatarColor: bot.avatarColor } : {}),
     ...(bot.avatarOutfit ? { avatarOutfit: bot.avatarOutfit } : {})
   }

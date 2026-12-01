@@ -2,6 +2,14 @@
 // side's calls to the new side over the pairing.
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
+import {
+  BOT_MAX_MEMBERS,
+  BotItemsStaleSchema,
+  BotMemberSchema,
+  BotNotificationsSchema
+} from './bot-record-schemas'
+import { BotLookAroundSchema } from './bot-look-around'
+import { BotTidyUpSchema } from './bot-tidy-up'
 
 const MoveId = lazyZodSchema(() => z.string().regex(/^[A-Za-z0-9_-]{1,128}$/))
 
@@ -12,7 +20,17 @@ export const BotMoveFromSchema = lazyZodSchema(() =>
     /** The source computer's own name, for the new bot's first turn and its mail refusals. */
     sourceName: z.string().trim().min(1).max(200),
     oldBotName: z.string().trim().min(1).max(200),
-    oldBotId: z.string().min(1).max(200)
+    oldBotId: z.string().min(1).max(200),
+    /** The record's settings bot.json mirrors or the owner chose, applied as the bot is made. */
+    settings: z
+      .object({
+        members: z.array(BotMemberSchema).max(BOT_MAX_MEMBERS),
+        notifications: BotNotificationsSchema,
+        lookAround: BotLookAroundSchema.optional(),
+        tidyUp: BotTidyUpSchema.optional(),
+        itemsStale: BotItemsStaleSchema.optional()
+      })
+      .optional()
   })
 )
 export type BotMoveFromParams = z.infer<typeof BotMoveFromSchema>

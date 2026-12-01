@@ -42,6 +42,17 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     load: async () => (await import('./bot-import.js')).BOT_IMPORT_HANDLERS
   },
   {
+    name: 'bot-move',
+    keys: [
+      'bot move',
+      'bot move status',
+      'bot move propose-channel',
+      'bot move pack',
+      'bot move unpack'
+    ],
+    load: async () => (await import('./bot-move.js')).BOT_MOVE_HANDLERS
+  },
+  {
     name: 'bot-tools',
     keys: ['bot tools', 'bot tools add', 'bot tools rm', 'bot tools connect'],
     load: async () => (await import('./bot-tools.js')).BOT_TOOLS_HANDLERS

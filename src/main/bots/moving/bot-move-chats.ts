@@ -67,7 +67,7 @@ export async function rehomeClaudeTranscript(input: {
     for await (const line of lines) {
       const ok = out.write(`${rehomeLine(line, input.oldHome, input.newHome)}\n`)
       if (!ok) {
-        await new Promise((resolve) => out.once('drain', resolve))
+        await new Promise<void>((resolve) => out.once('drain', () => resolve()))
       }
     }
     await new Promise<void>((resolve, reject) =>
