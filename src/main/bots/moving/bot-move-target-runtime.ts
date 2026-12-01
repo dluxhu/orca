@@ -2,8 +2,9 @@
 // package's key, never on the bot record, which clients read), the inbox the package is carried
 // into, and the unpack that lays the old bot's home, chats and rows under the new bot.
 import { randomUUID } from 'node:crypto'
-import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { copyPath } from '../../../shared/copy-path'
 import * as z from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { Bot } from '../../../shared/bot-types'
@@ -114,7 +115,7 @@ async function unpack(
   try {
     const record = await readJson(join(staging, 'record', 'move.json'), MoveRecordSchema)
     const carried = await readJson(join(staging, 'record', 'chats.json'), BotMoveChatsSchema)
-    await cp(join(staging, 'home'), home, { recursive: true, force: true }).catch(
+    await copyPath(join(staging, 'home'), home, { recursive: true, force: true }).catch(
       (error: NodeJS.ErrnoException) => {
         if (error.code !== 'ENOENT') {
           throw error
