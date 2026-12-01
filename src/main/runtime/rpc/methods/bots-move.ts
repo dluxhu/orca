@@ -160,9 +160,15 @@ export const BOT_MOVE_METHODS = [
           const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
           // Cleanup first, and only once the new bot is unpacked (until then its package may still be
           // on the way): a failed cleanup leaves Keep to press again.
-          if (bot?.move?.role === 'old' && (await botMovePeerStep(runtime, bot)) === 'done') {
-            await forgetSentPackage(bot.move.id)
+          if (bot?.move?.role !== 'old') {
+            throw new InvalidArgumentError('That bot isn’t an old bot from a move.')
           }
+          if ((await botMovePeerStep(runtime, bot)) !== 'done') {
+            throw new InvalidArgumentError(
+              `Can’t confirm the new bot runs on ${bot.move.peer} yet, so its package stays here. Try again once it does.`
+            )
+          }
+          await forgetSentPackage(bot.move.id)
           return {
             bot: await runtime.bots.update(params.botId, (current) => ({
               move: nextBotMove(current.move, { kind: 'keep' }) ?? null

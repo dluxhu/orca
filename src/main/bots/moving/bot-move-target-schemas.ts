@@ -18,10 +18,11 @@ export const BotMoveStateSchema = lazyZodSchema(() =>
         chats: z.array(z.string()),
         written: z.array(
           z.object({
+            agent: z.enum(['claude', 'grok']),
             temp: z.string(),
             destination: z.string(),
-            ino: z.number().optional(),
-            files: z.array(z.string()).optional()
+            placed: z.record(z.string(), z.string()).optional(),
+            folderMade: z.boolean().optional()
           })
         ),
         homeCopied: z.boolean().optional(),

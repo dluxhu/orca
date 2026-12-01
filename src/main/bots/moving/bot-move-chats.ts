@@ -3,6 +3,7 @@
 // records that folder in its lines; Grok files a session folder under it and records the folder in
 // its summary. Only that one path is rewritten; anything else naming the old home stays as history.
 // Native chat then adopts the re-homed conversation, which rebuilds Orca's view of it.
+import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import {
   link,
@@ -14,7 +15,6 @@ import {
   rename,
   rm,
   rmdir,
-  stat,
   writeFile
 } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -213,13 +213,27 @@ function rehomeLine(line: string, oldHome: string, newHome: string): string {
 }
 
 export type BotMoveWrittenChat = {
+  agent: BotMoveChatAgent
   /** Named for this move only: always the move's to remove. */
   temp: string
   destination: string
-  /** The destination's inode once this move made it: the proof it is the move's. */
-  ino?: number
-  /** A session folder's files, as this move placed them inside its own new folder. */
-  files?: string[]
+  /** What the move placed, by SHA-256: a transcript's own (`.`), a session folder's by relative
+   *  path. Undo removes a file only while it still holds those bytes: an inode can be reused once a
+   *  file is deleted, its content can't be mistaken. */
+  placed?: Record<string, string>
+  /** Grok: the move is making (or made) the session folder itself. Set before the folder is made, so
+   *  a stop right after leaves undo to remove it while it is empty; taken back when it was there. */
+  folderMade?: boolean
+}
+
+async function sha256Of(path: string): Promise<string | null> {
+  const hash = createHash('sha256')
+  try {
+    await pipeline(createReadStream(path), hash)
+    return hash.digest('hex')
+  } catch {
+    return null
+  }
 }
 
 async function filesUnder(folder: string, prefix = ''): Promise<string[]> {
@@ -233,92 +247,114 @@ async function filesUnder(folder: string, prefix = ''): Promise<string[]> {
   return out
 }
 
-/** Writes a conversation under a name only this move uses (`temp`), then publishes it where nothing
- *  is, never replacing anything: a transcript by a hard link, which fails on any existing file; a
- *  session folder by making the folder exclusively and moving the files into it. `owned` records
- *  what the move made (its inode, the folder's files) before anything is placed there. */
+/** A hard link: placed only where nothing is, any existing file left untouched. */
+async function placeNew(from: string, to: string): Promise<void> {
+  await link(from, to).catch((error: unknown) => {
+    throw isExists(error) ? new Error('bot-move-transcript-exists') : error
+  })
+  await rm(from, { force: true })
+}
+
+/** Writes a conversation under a name only this move uses (`temp`), records what it placed, then
+ *  publishes it where nothing is, never replacing anything: a transcript by a hard link; a session
+ *  folder by making the folder exclusively and linking each file into it. */
 export async function publishBotMoveChat(input: {
-  agent: BotMoveChatAgent
   source: string
   written: BotMoveWrittenChat
   oldHome: string
   newHome: string
   owned: () => Promise<void>
 }): Promise<void> {
-  const { temp, destination } = input.written
+  const { agent, temp, destination } = input.written
   const homes = { oldHome: input.oldHome, newHome: input.newHome }
-  if (input.agent === 'claude') {
+  if (agent === 'claude') {
     await rehomeClaudeTranscript({ sourcePath: input.source, destinationPath: temp, ...homes })
-    input.written.ino = (await stat(temp)).ino
+    input.written.placed = { '.': (await sha256Of(temp)) ?? '' }
     await input.owned()
-    await link(temp, destination).catch((error: unknown) => {
-      throw isExists(error) ? new Error('bot-move-transcript-exists') : error
-    })
-    await rm(temp, { force: true })
+    await placeNew(temp, destination)
     return
   }
   await rehomeGrokSession({ sourceFolder: input.source, destination: temp, ...homes })
   const files = await filesUnder(temp)
-  await mkdir(dirname(destination), { recursive: true })
-  await mkdir(destination).catch((error: unknown) => {
-    throw isExists(error) ? new Error('bot-move-transcript-exists') : error
-  })
-  input.written.ino = (await stat(destination)).ino
-  input.written.files = files
+  const placed: Record<string, string> = {}
+  for (const file of files) {
+    placed[file] = (await sha256Of(join(temp, ...file.split('/')))) ?? ''
+  }
+  input.written.placed = placed
+  input.written.folderMade = true
   await input.owned()
+  await mkdir(dirname(destination), { recursive: true })
+  await mkdir(destination).catch(async (error: unknown) => {
+    if (!isExists(error)) {
+      throw error
+    }
+    input.written.folderMade = false
+    await input.owned()
+    throw new Error('bot-move-transcript-exists')
+  })
   for (const file of files) {
     const to = join(destination, ...file.split('/'))
     await mkdir(dirname(to), { recursive: true })
-    await rename(join(temp, ...file.split('/')), to)
+    await placeNew(join(temp, ...file.split('/')), to)
   }
   await rm(temp, { recursive: true, force: true })
 }
 
-/** Takes back one `publishBotMoveChat`, never anything another put there: the move-named temp
- *  always; a transcript only while it is still the file the move linked (checked after moving it
- *  aside, and put back otherwise); a session folder only by the files the move placed, then the
- *  folder only if that leaves it empty. */
+/** Takes back one `publishBotMoveChat`, never anything another put there. The move-named temp goes
+ *  always. A transcript goes only while it holds the bytes the move wrote: it is moved aside first,
+ *  checked, and put back if it is someone else's; if something new took its place meanwhile, this
+ *  fails with the aside file named, so nothing is lost and undo can be pressed again. A session
+ *  folder loses only the files still holding the move's bytes, then each folder only if empty. */
 export async function unpublishBotMoveChat(written: BotMoveWrittenChat): Promise<void> {
   await rm(written.temp, { recursive: true, force: true })
-  if (written.ino === undefined) {
-    return
-  }
-  if (written.files) {
-    if ((await lstat(written.destination).catch(() => null))?.ino !== written.ino) {
-      return
+  if (written.agent === 'grok') {
+    for (const [file, sha256] of Object.entries(written.placed ?? {})) {
+      const path = join(written.destination, ...file.split('/'))
+      if ((await sha256Of(path)) === sha256) {
+        await rm(path, { force: true })
+      }
     }
-    for (const file of written.files) {
-      await rm(join(written.destination, ...file.split('/')), { force: true })
-    }
-    const folders = [...new Set(written.files.flatMap((file) => parentsOf(file)))].sort(
+    const folders = [...new Set(Object.keys(written.placed ?? {}).flatMap(parentsOf))].sort(
       (left, right) => right.length - left.length
     )
     for (const folder of [
       ...folders.map((relative) => join(written.destination, ...relative.split('/'))),
-      written.destination
+      ...(written.folderMade ? [written.destination] : [])
     ]) {
-      // Not recursive: a folder another wrote into stays, with what it holds.
+      // Not recursive: a folder that isn't empty (another wrote into it) stays, with what it holds.
       await rmdir(folder).catch(() => undefined)
     }
     return
   }
+  const mine = written.placed?.['.']
+  if (!mine) {
+    return
+  }
   const aside = `${written.temp}.undo`
-  const moved = await rename(written.destination, aside).then(
+  // A move aside left by an earlier undo is put back (or found to be ours) first.
+  const pending = await lstat(aside).then(
     () => true,
     () => false
   )
-  if (!moved) {
-    return
+  if (!pending) {
+    const moved = await rename(written.destination, aside).then(
+      () => true,
+      () => false
+    )
+    if (!moved) {
+      return
+    }
   }
-  if ((await lstat(aside)).ino === written.ino) {
+  if ((await sha256Of(aside)) === mine) {
     await rm(aside, { force: true })
     return
   }
-  // Someone else's file: back where it was, unless something new took its place meanwhile.
-  await link(aside, written.destination).then(
-    () => rm(aside, { force: true }),
-    () => undefined
-  )
+  await link(aside, written.destination).catch((error: unknown) => {
+    throw isExists(error)
+      ? new Error(`bot-move-undo-conflict: someone else's transcript waits at ${aside}`)
+      : error
+  })
+  await rm(aside, { force: true })
 }
 
 function parentsOf(file: string): string[] {

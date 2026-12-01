@@ -185,12 +185,11 @@ async function unpack(
         continue
       }
       const temp = `${destination}.orca-move-${state.moveId}`
-      const entry: BotMoveUnpacking['written'][number] = { temp, destination }
+      const entry: BotMoveUnpacking['written'][number] = { agent: chat.agent, temp, destination }
       // Listed before anything is made: the temp name is this move's alone, so undo may always
       // remove it; the destination only by what the move records it made there.
       await record({ written: [...done.written, entry] })
       await publishBotMoveChat({
-        agent: chat.agent,
         source: join(
           staging,
           ...(chat.agent === 'claude'

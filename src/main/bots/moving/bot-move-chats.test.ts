@@ -118,10 +118,14 @@ describe('re-homing a Claude transcript', () => {
     const session = join(folder, 'session')
     await mkdir(session, { recursive: true })
     await writeFile(join(session, 'chat_history.jsonl'), 'x\n')
-    const publish = (agent: 'claude' | 'grok', written: BotMoveWrittenChat) =>
+    const chat = (agent: 'claude' | 'grok', destination: string): BotMoveWrittenChat => ({
+      agent,
+      temp: `${destination}.orca-move-m`,
+      destination
+    })
+    const publish = (written: BotMoveWrittenChat) =>
       publishBotMoveChat({
-        agent,
-        source: agent === 'claude' ? source : session,
+        source: written.agent === 'claude' ? source : session,
         written,
         oldHome: '/a',
         newHome: '/b',
@@ -131,39 +135,37 @@ describe('re-homing a Claude transcript', () => {
       // An existing destination, even an empty one, is refused and left as it was.
       const taken = join(folder, `${agent}-taken`)
       await (agent === 'claude' ? writeFile(taken, '') : mkdir(taken))
-      const refused: BotMoveWrittenChat = { temp: `${taken}.orca-move-m`, destination: taken }
-      await expect(publish(agent, refused)).rejects.toThrow('bot-move-transcript-exists')
+      const refused = chat(agent, taken)
+      await expect(publish(refused)).rejects.toThrow('bot-move-transcript-exists')
       await unpublishBotMoveChat(refused)
       expect(await stat(taken)).toBeTruthy()
       await expect(stat(refused.temp)).rejects.toThrow()
 
       // Published and still the move's own: taken back whole.
       const free = join(folder, `${agent}-free`)
-      const mine: BotMoveWrittenChat = { temp: `${free}.orca-move-m`, destination: free }
-      await publish(agent, mine)
+      const mine = chat(agent, free)
+      await publish(mine)
       await unpublishBotMoveChat(mine)
       await expect(stat(free)).rejects.toThrow()
     }
 
-    // A transcript replaced after publishing is someone else's: it stays.
+    // A transcript replaced after publishing (its inode may even be reused) is someone else's.
     const replaced = join(folder, 'claude-replaced')
-    const claudeChat: BotMoveWrittenChat = {
-      temp: `${replaced}.orca-move-m`,
-      destination: replaced
-    }
-    await publish('claude', claudeChat)
+    const claudeChat = chat('claude', replaced)
+    await publish(claudeChat)
     await rm(replaced)
     await writeFile(replaced, 'theirs')
     await unpublishBotMoveChat(claudeChat)
     expect(await readFile(replaced, 'utf8')).toBe('theirs')
 
-    // A file another adds to the published session folder stays, and so does the folder.
+    // A session file another rewrote, or added, stays, and so does the folder holding it.
     const shared = join(folder, 'grok-shared')
-    const grokChat: BotMoveWrittenChat = { temp: `${shared}.orca-move-m`, destination: shared }
-    await publish('grok', grokChat)
+    const grokChat = chat('grok', shared)
+    await publish(grokChat)
+    await writeFile(join(shared, 'chat_history.jsonl'), 'rewritten')
     await writeFile(join(shared, 'theirs.txt'), 'theirs')
     await unpublishBotMoveChat(grokChat)
+    expect(await readFile(join(shared, 'chat_history.jsonl'), 'utf8')).toBe('rewritten')
     expect(await readFile(join(shared, 'theirs.txt'), 'utf8')).toBe('theirs')
-    await expect(stat(join(shared, 'chat_history.jsonl'))).rejects.toThrow()
   })
 })
