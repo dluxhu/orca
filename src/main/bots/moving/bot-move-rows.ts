@@ -1,0 +1,200 @@
+// A moved bot's rows: its items (with their links and events) and its work records, read on the old
+// computer and written on the new one in one transaction per store. The bot's own id and its chats'
+// ids are rewritten to the new ones; item numbers and event ids are given fresh, since the new
+// computer's other bots already hold theirs. Anything naming another bot stays as it was.
+import type SyncDatabase from '../../sqlite/sync-database'
+import type { SqliteRow } from '../../sqlite/sqlite-statement'
+
+export type BotMoveRow = Record<string, unknown>
+
+export type BotMoveItemRows = { items: BotMoveRow[]; links: BotMoveRow[]; events: BotMoveRow[] }
+
+/** Old id → new id: the bot's own, and each chat that was re-attached on the new computer. */
+export type BotMoveRekey = {
+  ids: Readonly<Record<string, string>>
+  /** Where an item whose chat wasn't carried lands: the new bot's Home chat. */
+  fallbackChatId: string
+}
+
+function plain(row: SqliteRow): BotMoveRow {
+  return Object.fromEntries(
+    Object.entries(row).map(([key, value]) => [
+      key,
+      typeof value === 'bigint' ? Number(value) : value
+    ])
+  )
+}
+
+/** Exact string values only, at any depth: free text that mentions an id is history, left alone. */
+export function rekeyJson(value: unknown, ids: Readonly<Record<string, string>>): unknown {
+  if (typeof value === 'string') {
+    return Object.hasOwn(ids, value) ? ids[value] : value
+  }
+  if (Array.isArray(value)) {
+    return value.map((entry) => rekeyJson(entry, ids))
+  }
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, rekeyJson(entry, ids)])
+    )
+  }
+  return value
+}
+
+function rekeyJsonText(text: unknown, ids: Readonly<Record<string, string>>): unknown {
+  if (typeof text !== 'string') {
+    return text
+  }
+  try {
+    return JSON.stringify(rekeyJson(JSON.parse(text), ids))
+  } catch {
+    return text
+  }
+}
+
+export function exportBotItemRows(db: SyncDatabase, botId: string): BotMoveItemRows {
+  const items = db.prepare('SELECT * FROM items WHERE owner_bot_id = ? ORDER BY number').all(botId)
+  const inItems = 'item_uid IN (SELECT uid FROM items WHERE owner_bot_id = ?)'
+  return {
+    items: items.map(plain),
+    links: db.prepare(`SELECT * FROM item_links WHERE ${inItems}`).all(botId).map(plain),
+    events: db
+      .prepare(`SELECT * FROM item_events WHERE ${inItems} ORDER BY id`)
+      .all(botId)
+      .map(plain)
+  }
+}
+
+function tableColumns(db: SyncDatabase, table: string): Set<string> {
+  return new Set(
+    db
+      .prepare(`SELECT name FROM pragma_table_info('${table}')`)
+      .all()
+      .map((row) => String(row.name))
+  )
+}
+
+function insert(db: SyncDatabase, table: string, row: BotMoveRow, columns: Set<string>): number {
+  const keys = Object.keys(row)
+  if (keys.some((key) => !columns.has(key))) {
+    throw new Error('bot-move-rows-schema')
+  }
+  const result = db
+    .prepare(`INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`)
+    .run(...keys.map((key) => row[key] as string | number | null))
+  return Number(result.lastInsertRowid)
+}
+
+function inTransaction<T>(db: SyncDatabase, work: () => T): T {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const result = work()
+    db.exec('COMMIT')
+    return result
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
+
+/** Writes the items under the new bot, numbered after this computer's last item. Returns the old
+ *  number of each item with its new one, for the new bot's first turn. */
+export function importBotItemRows(
+  db: SyncDatabase,
+  rows: BotMoveItemRows,
+  rekey: BotMoveRekey
+): Record<number, number> {
+  return inTransaction(db, () => {
+    const columns = {
+      items: tableColumns(db, 'items'),
+      links: tableColumns(db, 'item_links'),
+      events: tableColumns(db, 'item_events')
+    }
+    const eventIds = new Map<number, number>()
+    for (const event of rows.events) {
+      const { id, ...rest } = event
+      const newId = insert(
+        db,
+        'item_events',
+        {
+          ...rest,
+          actor: rekeyJsonText(rest.actor, rekey.ids),
+          data: rekeyJsonText(rest.data, rekey.ids),
+          // Mail it owed on the old computer was for chats that aren't here.
+          mail: null,
+          action: 0
+        },
+        columns.events
+      )
+      eventIds.set(Number(id), newId)
+    }
+    // An action names the first event of its write; mapped once every event has its new id.
+    const setAction = db.prepare('UPDATE item_events SET action = ? WHERE id = ?')
+    for (const event of rows.events) {
+      const newId = eventIds.get(Number(event.id))!
+      setAction.run(eventIds.get(Number(event.action)) ?? newId, newId)
+    }
+    const mapEvent = (value: unknown): unknown =>
+      typeof value === 'number' && value > 0 ? (eventIds.get(value) ?? 0) : value
+    const last = db.prepare('SELECT COALESCE(MAX(number), 0) AS last FROM items').get()
+    let next = Number(last?.last ?? 0)
+    const numbers: Record<number, number> = {}
+    for (const item of rows.items) {
+      next += 1
+      numbers[Number(item.number)] = next
+      const chat = String(item.chat_id)
+      insert(
+        db,
+        'items',
+        {
+          ...item,
+          number: next,
+          owner_bot_id: rekey.ids[String(item.owner_bot_id)] ?? item.owner_bot_id,
+          chat_id: rekey.ids[chat] ?? rekey.fallbackChatId,
+          made_by: rekeyJsonText(item.made_by, rekey.ids),
+          question_event: mapEvent(item.question_event),
+          wait_event: mapEvent(item.wait_event),
+          last_event_id: mapEvent(item.last_event_id),
+          others_last_event_id: mapEvent(item.others_last_event_id)
+        },
+        columns.items
+      )
+    }
+    for (const link of rows.links) {
+      insert(db, 'item_links', { ...link, added_event: mapEvent(link.added_event) }, columns.links)
+    }
+    return numbers
+  })
+}
+
+export function exportBotWorkRows(db: SyncDatabase, botId: string): BotMoveRow[] {
+  return db
+    .prepare('SELECT * FROM bot_work WHERE bot_id = ? ORDER BY created_at')
+    .all(botId)
+    .map(plain)
+}
+
+/** Work records as history: the dispatches and threads they name stay on the old computer. */
+export function importBotWorkRows(
+  db: SyncDatabase,
+  rows: readonly BotMoveRow[],
+  rekey: BotMoveRekey
+): void {
+  inTransaction(db, () => {
+    const columns = tableColumns(db, 'bot_work')
+    for (const row of rows) {
+      insert(
+        db,
+        'bot_work',
+        {
+          ...row,
+          bot_id: rekey.ids[String(row.bot_id)] ?? row.bot_id,
+          current: 0,
+          closed_at: row.closed_at ?? row.created_at,
+          close_reason: row.close_reason ?? 'bot_gone'
+        },
+        columns
+      )
+    }
+  })
+}
