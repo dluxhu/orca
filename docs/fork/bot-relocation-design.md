@@ -315,11 +315,27 @@ None left; the owner's answers are folded in above.
     Look-around's runs and suggestions stay. Automations and webhooks are on the checklist, not
     re-registered. A bot whose home path is longer than Claude's 200-character bucket name keeps its
     files but starts its chats fresh. Mail held for the old bot reaches the new bot as text in its first
-    turn; its senders aren't answered through it. An unpack that stopped partway through writing rows
-    (a crash) is refused rather than repeated; the owner sorts it out by hand.
+    turn; its senders aren't answered through it.
 - **Phase 2, UI**: *Move to another computer* in the bot's settings, the channel card with connect
   buttons, progress and the checklist; chat history for the other agents with importers.
-- **Phase 3, optional**: carrying the package over the Orca server connection (see Out of scope);
+  - **As built (same patch, dluxhu/orca#64):** Settings › Computer has a Move section: pick a paired
+    computer, see the size, what blocks the move and what to update after, and press Move. During a
+    move it shows the step on both sides, the package folders for a by-hand copy, Pack, Unpack, Cancel,
+    and Keep for the old bot once the new one runs. The channel card's one-step-away entries get a
+    button where Orca connects them (Google, Orca connectors) and a one-line how-to where only the
+    owner can (SSH, Tailscale, a shared folder), plus the by-hand copy.
+  - **Chat history:** Grok's chats now move too (the session folder, filed under the new home with
+    its summary's folder rewritten), chosen because the bots likely to move run on Claude or Grok.
+    Codex and the other agents with importers (pi/omp, droid, kimi, hermes, opencode, antigravity)
+    move to phase 3, one agent at a time with its own fixture test; until then their files move and
+    their chats start fresh.
+  - **Recovery:** an unpack saves an undo record before each step (the chats it adopted, the
+    conversations it wrote, the ids its item and work rows get, chosen before the import). A failed or
+    stopped unpack, even one whose store answer was lost, is taken back exactly and the next unpack
+    runs clean; Cancel takes it back before it deletes the new bot.
+- **Phase 3**: chat history for Codex and the other agents with importers, one at a time; Orca-only
+  journal entries and chat attachments; then, optional, carrying the package over the Orca server
+  connection (see Out of scope);
   registrations that keep their address across a move (for
   example webhook routes that can change machine).
 
