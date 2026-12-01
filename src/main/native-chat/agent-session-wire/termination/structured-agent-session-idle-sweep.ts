@@ -196,7 +196,9 @@ export class StructuredAgentSessionIdleSweep {
       return null
     }
     // Never only keeps agents running; a handle with no agent still retires on the default window.
-    const idleMs = agentIdleMs ?? (session.child ? null : STRUCTURED_AGENT_SESSION_IDLE_MS)
+    // Read again after the owed-work reads: a viewer may have opened the chat meanwhile.
+    const windowMs = releasing ? agentIdleMs : this.idleWindow(sessionId)
+    const idleMs = windowMs ?? (session.child ? null : STRUCTURED_AGENT_SESSION_IDLE_MS)
     if (idleMs === null) {
       return null
     }
