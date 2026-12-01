@@ -1,11 +1,12 @@
 // The old computer's side of a move, on this runtime: what it checks first, the mail it holds back,
 // the allowance that lets the new bot ask, and the package it packs into the move's outbox.
 import { randomUUID } from 'node:crypto'
-import { execFile } from 'node:child_process'
 import { readFile, stat, writeFile, mkdir } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
+import * as z from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
 import type { Bot } from '../../../shared/bot-types'
 import { botLinearWorkspaces, botSlackApps } from '../../../shared/bot-types'
 import { botOfHomeWorkspace } from '../../../shared/bots/bot-homes'
@@ -24,8 +25,6 @@ import { readBotMoveHome } from './bot-move-home'
 import { writeBotMovePackage, type BotMovePackageEntry } from './bot-move-package'
 import { botMoveTranscriptPath, type BotMoveChats } from './bot-move-chats'
 import { botMoveChecklist, type BotMoveFacts } from './bot-move-texts'
-
-const run = promisify(execFile)
 
 /** The row stores a package carries, at the schema version each is written in. */
 export function botMoveRowSchemas(): Record<string, number> {
@@ -57,7 +56,9 @@ function botChats(runtime: OrcaRuntimeService, bot: Bot) {
 
 async function unpushedWorkspace(folder: string): Promise<boolean> {
   try {
-    const { stdout } = await run('git', ['status', '--porcelain', '--branch'], { cwd: folder })
+    const { stdout } = await gitExecFileAsync(['status', '--porcelain', '--branch'], {
+      cwd: folder
+    })
     const [branch = '', ...changes] = stdout.split('\n').filter(Boolean)
     return changes.length > 0 || /\[ahead \d+/.test(branch) || !branch.includes('...')
   } catch {
@@ -120,15 +121,21 @@ async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: Bot) {
   return found
 }
 
-type HeldMail = {
-  handle: string
-  id: string
-  from: string
-  subject: string
-  body: string
-  type: string
-  at: string
-}
+/** Mail that waited for the old bot when its move started, as the package carries it. */
+export const BotMoveHeldMailSchema = lazyZodSchema(() =>
+  z.array(
+    z.object({
+      handle: z.string(),
+      id: z.string(),
+      from: z.string(),
+      subject: z.string(),
+      body: z.string(),
+      type: z.string(),
+      at: z.string()
+    })
+  )
+)
+type HeldMail = z.infer<typeof BotMoveHeldMailSchema>[number]
 
 function heldMailPath(moveId: string): string {
   return join(botMoveFolder(moveId), 'held-mail.json')
@@ -136,7 +143,7 @@ function heldMailPath(moveId: string): string {
 
 async function readHeldMail(moveId: string): Promise<HeldMail[]> {
   try {
-    return JSON.parse(await readFile(heldMailPath(moveId), 'utf8')) as HeldMail[]
+    return BotMoveHeldMailSchema.parse(JSON.parse(await readFile(heldMailPath(moveId), 'utf8')))
   } catch {
     return []
   }

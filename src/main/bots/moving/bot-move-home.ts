@@ -8,7 +8,11 @@ import { scanBotText } from '../../../shared/bots/bot-text-scan'
 import type { BotMovePackageEntry } from './bot-move-package'
 
 /** Orca writes these from the bot record; see generatedBotHomeFiles. */
-export const BOT_MOVE_GENERATED_HOME_FILES = ['AGENTS.md', 'CLAUDE.md', 'bot.json'] as const
+export const BOT_MOVE_GENERATED_HOME_FILES: ReadonlySet<string> = new Set([
+  'AGENTS.md',
+  'CLAUDE.md',
+  'bot.json'
+])
 
 const SCANNED_TEXT_MAX_BYTES = 1024 * 1024
 
@@ -35,7 +39,7 @@ export async function readBotMoveHome(home: string): Promise<BotMoveHome> {
     for (const name of names) {
       const path = join(folder, name)
       const inPackage = relative === '' ? name : `${relative}/${name}`
-      if (relative === '' && (BOT_MOVE_GENERATED_HOME_FILES as readonly string[]).includes(name)) {
+      if (relative === '' && BOT_MOVE_GENERATED_HOME_FILES.has(name)) {
         continue
       }
       // lstat: a link is never followed out of the home.

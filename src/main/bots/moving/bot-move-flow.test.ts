@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
 import { botTakesWork } from '../../../shared/bots/bot-move'
-import type { BotMovePeerParams } from '../../../shared/bots/bot-move-params'
+import { BotMovePeer } from '../../../shared/bots/bot-move-params'
+import { BotCreate } from '../../../shared/rpc-contract/bots-lifecycle-params'
 import {
   cancelBotMove,
   packBotMove,
@@ -19,7 +20,16 @@ import {
 } from './bot-move-target'
 
 function bot(id: string, name: string): Bot {
-  return { id, name, paused: false, agent: 'claude', avatar: null } as unknown as Bot
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the flow reads only these fields of a bot.
+  return {
+    id,
+    name,
+    paused: false,
+    agent: 'claude',
+    avatar: null,
+    members: [],
+    notifications: { needsPermission: true, taskComplete: true, couldNotFinish: true }
+  } as unknown as Bot
 }
 
 function apply(current: Bot, edit: BotMoveBotEdit): Bot {
@@ -85,17 +95,18 @@ function world() {
       }
       if (method === 'bots.create') {
         check('create')
-        const made = bot(`new-${++ids}`, (params as { name: string }).name)
+        // The real call's parameters: what bots.create would accept.
+        const create = BotCreate.parse(params)
+        const made = bot(`new-${++ids}`, create.name)
         target.set(made.id, made)
-        const from = (params as { fromMove: Parameters<typeof markNewBotMoving>[2] }).fromMove
         await markNewBotMoving(targetDeps, made, {
-          ...from,
+          ...create.fromMove!,
           sourceDevice: 'device-a',
           peer: 'host-a'
         })
         return { bot: made }
       }
-      return await answerBotMovePeer(targetDeps, params as BotMovePeerParams, 'device-a')
+      return await answerBotMovePeer(targetDeps, BotMovePeer.parse(params), 'device-a')
     },
     notReady: async () => [],
     holdMail: async () => {

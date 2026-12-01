@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as z from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { Bot } from '../../../shared/bot-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { claudeProjectsHostDirs } from '../../ai-vault/discovery/session-scanner-roots'
@@ -21,34 +22,33 @@ import {
   rehomeClaudeTranscript
 } from './bot-move-chats'
 import { BOT_MOVE_GENERATED_HOME_FILES } from './bot-move-home'
-import { botMoveFolder, botMoveRowSchemas } from './bot-move-source-runtime'
+import { BotMoveHeldMailSchema, botMoveFolder, botMoveRowSchemas } from './bot-move-source-runtime'
 import { botMoveStartedTurn } from './bot-move-texts'
-import type { BotMoveItemRows, BotMoveRow } from './bot-move-rows'
 
-const StateSchema = z.object({
-  moveId: z.string(),
-  botId: z.string(),
-  sourceDevice: z.string().nullable(),
-  oldBotId: z.string(),
-  oldBotName: z.string(),
-  sourceName: z.string(),
-  package: z.object({ sha256: z.string(), key: z.string(), bytes: z.number() }).optional(),
-  done: z.literal(true).optional()
-})
+/** Rows as a package carries them, read back on the new computer. */
+export const BotMoveRowsSchema = lazyZodSchema(() => z.array(z.record(z.string(), z.unknown())))
+export const BotMoveItemRowsSchema = lazyZodSchema(() =>
+  z.object({ items: BotMoveRowsSchema, links: BotMoveRowsSchema, events: BotMoveRowsSchema })
+)
 
-const MoveRecordSchema = z.object({
-  botId: z.string(),
-  checklist: z.array(z.string()),
-  avatarUpload: z.boolean()
-})
-
-const HeldMailSchema = z.array(
+const StateSchema = lazyZodSchema(() =>
   z.object({
-    from: z.string(),
-    subject: z.string(),
-    body: z.string(),
-    type: z.string(),
-    at: z.string()
+    moveId: z.string(),
+    botId: z.string(),
+    sourceDevice: z.string().nullable(),
+    oldBotId: z.string(),
+    oldBotName: z.string(),
+    sourceName: z.string(),
+    package: z.object({ sha256: z.string(), key: z.string(), bytes: z.number() }).optional(),
+    done: z.literal(true).optional()
+  })
+)
+
+const MoveRecordSchema = lazyZodSchema(() =>
+  z.object({
+    botId: z.string(),
+    checklist: z.array(z.string()),
+    avatarUpload: z.boolean()
   })
 )
 
@@ -81,7 +81,7 @@ async function readJson<T>(path: string, schema: z.ZodType<T>): Promise<T> {
 /** Back to the home as bots.create made it: the move's files out, the starter files back. */
 async function resetHome(bot: Bot, home: string): Promise<void> {
   for (const name of await readdir(home).catch(() => [])) {
-    if (!(BOT_MOVE_GENERATED_HOME_FILES as readonly string[]).includes(name)) {
+    if (!BOT_MOVE_GENERATED_HOME_FILES.has(name)) {
       await rm(join(home, name), { recursive: true, force: true })
     }
   }
@@ -151,25 +151,13 @@ async function unpack(
       await runtime.bots.setChatSession(bot.id, homeChat)
     }
     const fallbackChatId = homeChat ?? bot.chatSessionId ?? ''
-    const work = await readJson(
-      join(staging, 'rows', 'work.json'),
-      z.array(z.record(z.string(), z.unknown()))
-    )
-    const items = await readJson(
-      join(staging, 'rows', 'items.json'),
-      z.object({
-        items: z.array(z.record(z.string(), z.unknown())),
-        links: z.array(z.record(z.string(), z.unknown())),
-        events: z.array(z.record(z.string(), z.unknown()))
-      })
-    )
+    const work = await readJson(join(staging, 'rows', 'work.json'), BotMoveRowsSchema)
+    const items = await readJson(join(staging, 'rows', 'items.json'), BotMoveItemRowsSchema)
     const workStore = runtime.botWork.moveStore()
-    await workStore.importMoveRows(work as BotMoveRow[], { ids, fallbackChatId })
+    await workStore.importMoveRows(work, { ids, fallbackChatId })
     let numbers: Record<number, number>
     try {
-      numbers = await runtime.botItems
-        .store()
-        .importMoveRows(items as BotMoveItemRows, { ids, fallbackChatId })
+      numbers = await runtime.botItems.store().importMoveRows(items, { ids, fallbackChatId })
     } catch (error) {
       await workStore.dropMoveRows(bot.id)
       throw error
@@ -186,7 +174,9 @@ async function unpack(
           )
       }
     }
-    const held = await readJson(join(staging, 'mail', 'held.json'), HeldMailSchema).catch(() => [])
+    const held = await readJson(join(staging, 'mail', 'held.json'), BotMoveHeldMailSchema).catch(
+      () => []
+    )
     started.set(state.moveId, {
       checklist: record.checklist,
       numbers,

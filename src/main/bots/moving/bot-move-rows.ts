@@ -74,6 +74,17 @@ function tableColumns(db: SyncDatabase, table: string): Set<string> {
   )
 }
 
+/** A value as SQLite takes it: rows came in as JSON, so anything else is stored as its JSON text. */
+function sqlValue(value: unknown): string | number | null {
+  if (typeof value === 'string' || typeof value === 'number') {
+    return value
+  }
+  if (typeof value === 'bigint') {
+    return Number(value)
+  }
+  return value === null || value === undefined ? null : JSON.stringify(value)
+}
+
 function insert(db: SyncDatabase, table: string, row: BotMoveRow, columns: Set<string>): number {
   const keys = Object.keys(row)
   if (keys.some((key) => !columns.has(key))) {
@@ -81,7 +92,7 @@ function insert(db: SyncDatabase, table: string, row: BotMoveRow, columns: Set<s
   }
   const result = db
     .prepare(`INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`)
-    .run(...keys.map((key) => row[key] as string | number | null))
+    .run(...keys.map((key) => sqlValue(row[key])))
   return Number(result.lastInsertRowid)
 }
 

@@ -2,7 +2,9 @@
 // made (paused, moving) before the old one is renamed and paused; the new bot takes work only after
 // a package the old side sent once it was paused; the old bot goes back to work only once the new
 // bot is gone. Everything a computer does is behind the deps, so a test can run both sides.
+import * as z from 'zod'
 import { isSettableBotAvatar } from '../../../shared/bot-avatar'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { Bot } from '../../../shared/bot-types'
 import { BOT_NAME_MAX_LENGTH } from '../../../shared/bot-types'
 import { type BotMove, nextBotMove, oldBotName } from '../../../shared/bots/bot-move'
@@ -110,15 +112,16 @@ export async function startBotMove(
   }
 }
 
+const CreatedAnswer = lazyZodSchema(() => z.object({ bot: z.object({ id: z.string().min(1) }) }))
+const AbandonAnswer = lazyZodSchema(() => z.object({ abandoned: z.boolean() }))
+const StateAnswer = lazyZodSchema(() => z.object({ step: z.string() }))
+
 function createdBotId(answer: unknown): string {
-  const id =
-    typeof answer === 'object' && answer !== null && 'bot' in answer
-      ? (answer as { bot?: { id?: unknown } }).bot?.id
-      : undefined
-  if (typeof id !== 'string' || !id) {
+  const parsed = CreatedAnswer.safeParse(answer)
+  if (!parsed.success) {
     throw new BotMoveError('The other computer didn’t make the new bot.')
   }
-  return id
+  return parsed.data.bot.id
 }
 
 /** What the new bot is made with: the settings its record carries, applied by bots.create. */
@@ -182,11 +185,7 @@ export async function cancelBotMove(
 }
 
 function isAbandoned(answer: unknown): boolean {
-  return (
-    typeof answer === 'object' &&
-    answer !== null &&
-    (answer as { abandoned?: unknown }).abandoned === true
-  )
+  return AbandonAnswer.safeParse(answer).data?.abandoned === true
 }
 
 /** Packs the old bot once the owner confirmed a channel on the new bot's side, and hands the key and
@@ -204,8 +203,7 @@ export async function packBotMove(
     action: 'state',
     moveId: move.id
   } satisfies BotMovePeerParams)
-  const step =
-    typeof state === 'object' && state !== null ? (state as { step?: unknown }).step : undefined
+  const step = StateAnswer.safeParse(state).data?.step
   if (step === 'channel') {
     throw new BotMoveError('The owner hasn’t confirmed a channel on the new bot’s side yet.')
   }

@@ -7,25 +7,30 @@ import { mkdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { createInterface } from 'node:readline'
 import * as z from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { encodeClaudeProjectPath } from '../../ai-vault/scanners/claude/claude-project-dir-encoding'
 
 // Claude cuts longer bucket names to `<first 200>-<hash>`; such a home's chats aren't carried yet.
 const CLAUDE_BUCKET_NAME_MAX_LENGTH = 200
 
-export const BotMoveChatSchema = z.object({
-  /** The chat's id on the old computer, which item rows name. */
-  sessionId: z.string().regex(/^[A-Za-z0-9_.:-]{1,200}$/),
-  /** Claude's own conversation id, its transcript's file name. */
-  providerSessionId: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
-  home: z.boolean()
-})
+export const BotMoveChatSchema = lazyZodSchema(() =>
+  z.object({
+    /** The chat's id on the old computer, which item rows name. */
+    sessionId: z.string().regex(/^[A-Za-z0-9_.:-]{1,200}$/),
+    /** Claude's own conversation id, its transcript's file name. */
+    providerSessionId: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
+    home: z.boolean()
+  })
+)
 export type BotMoveChat = z.infer<typeof BotMoveChatSchema>
 
-export const BotMoveChatsSchema = z.object({
-  /** The old home's absolute path: the one path re-homing rewrites. */
-  oldHome: z.string().min(1).max(4096),
-  chats: z.array(BotMoveChatSchema).max(10_000)
-})
+export const BotMoveChatsSchema = lazyZodSchema(() =>
+  z.object({
+    /** The old home's absolute path: the one path re-homing rewrites. */
+    oldHome: z.string().min(1).max(4096),
+    chats: z.array(BotMoveChatSchema).max(10_000)
+  })
+)
 export type BotMoveChats = z.infer<typeof BotMoveChatsSchema>
 
 export function botMoveTranscriptPath(chat: Pick<BotMoveChat, 'sessionId'>): string {
@@ -86,7 +91,7 @@ function rehomeLine(line: string, oldHome: string, newHome: string): string {
   }
   try {
     const value: unknown = JSON.parse(line)
-    if (value && typeof value === 'object' && (value as { cwd?: unknown }).cwd === oldHome) {
+    if (value && typeof value === 'object' && 'cwd' in value && value.cwd === oldHome) {
       return JSON.stringify({ ...value, cwd: newHome })
     }
   } catch {

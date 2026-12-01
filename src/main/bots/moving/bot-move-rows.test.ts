@@ -13,7 +13,7 @@ function addItem(
   db: SyncDatabase,
   item: { uid: string; number: number; owner: string; chat: string; madeBy?: string }
 ): void {
-  const event = (kind: string, actor: object, action?: number) =>
+  const event = (kind: string, actor: Record<string, unknown>, action?: number) =>
     Number(
       db
         .prepare(

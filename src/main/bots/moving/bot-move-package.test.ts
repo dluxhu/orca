@@ -39,8 +39,7 @@ async function pack() {
 
 async function expectRefused(promise: Promise<unknown>, code: string): Promise<void> {
   const error = await promise.catch((caught: unknown) => caught)
-  expect(error).toBeInstanceOf(BotMovePackageError)
-  expect((error as BotMovePackageError).code).toBe(code)
+  expect(error instanceof BotMovePackageError ? error.code : error).toBe(code)
 }
 
 describe('bot move package', () => {

@@ -9,6 +9,7 @@ import { Readable, Transform, Writable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { createGzip } from 'node:zlib'
 import * as z from 'zod'
+import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
 export const BOT_MOVE_PACKAGE_MAGIC = Buffer.from('ORCAMV1\0', 'latin1')
 export const BOT_MOVE_PACKAGE_IV_BYTES = 12
@@ -29,27 +30,31 @@ export type BotMovePackageRole = (typeof BOT_MOVE_PACKAGE_ROLES)[number]
 
 const SHA256 = /^[a-f0-9]{64}$/
 
-const BotMovePackageFileSchema = z
-  .object({
-    path: z.string().min(1).max(1024),
-    role: z.enum(BOT_MOVE_PACKAGE_ROLES),
-    size: z.number().int().nonnegative(),
-    sha256: z.string().regex(SHA256)
-  })
-  .strict()
+const BotMovePackageFileSchema = lazyZodSchema(() =>
+  z
+    .object({
+      path: z.string().min(1).max(1024),
+      role: z.enum(BOT_MOVE_PACKAGE_ROLES),
+      size: z.number().int().nonnegative(),
+      sha256: z.string().regex(SHA256)
+    })
+    .strict()
+)
 
-export const BotMovePackageManifestSchema = z
-  .object({
-    schemaVersion: z.literal(1),
-    kind: z.literal('bot-move'),
-    moveId: z.string().min(1).max(128),
-    botName: z.string().min(1).max(200),
-    createdAt: z.iso.datetime({ offset: true }),
-    /** Each row store's schema version on the source; the target refuses one it doesn't run. */
-    rowSchemas: z.record(z.string().min(1).max(64), z.number().int().nonnegative()),
-    files: z.array(BotMovePackageFileSchema).max(BOT_MOVE_PACKAGE_MAX_FILES)
-  })
-  .strict()
+export const BotMovePackageManifestSchema = lazyZodSchema(() =>
+  z
+    .object({
+      schemaVersion: z.literal(1),
+      kind: z.literal('bot-move'),
+      moveId: z.string().min(1).max(128),
+      botName: z.string().min(1).max(200),
+      createdAt: z.iso.datetime({ offset: true }),
+      /** Each row store's schema version on the source; the target refuses one it doesn't run. */
+      rowSchemas: z.record(z.string().min(1).max(64), z.number().int().nonnegative()),
+      files: z.array(BotMovePackageFileSchema).max(BOT_MOVE_PACKAGE_MAX_FILES)
+    })
+    .strict()
+)
 
 export type BotMovePackageManifest = z.infer<typeof BotMovePackageManifestSchema>
 export type BotMovePackageFile = z.infer<typeof BotMovePackageFileSchema>
@@ -184,11 +189,8 @@ async function* plainStream(
       yield Buffer.from(entry.bytes)
       continue
     }
-    const check = checkedTo(file)
-    const source = createReadStream(entry.sourcePath).pipe(check)
-    for await (const chunk of source) {
-      yield chunk as Buffer
-    }
+    const chunks: AsyncIterable<Buffer> = createReadStream(entry.sourcePath).pipe(checkedTo(file))
+    yield* chunks
   }
 }
 
