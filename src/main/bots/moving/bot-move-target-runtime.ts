@@ -41,6 +41,7 @@ const StateSchema = lazyZodSchema(() =>
     oldBotName: z.string(),
     sourceName: z.string(),
     package: z.object({ sha256: z.string(), key: z.string(), bytes: z.number() }).optional(),
+    importing: z.literal(true).optional(),
     imported: z.literal(true).optional(),
     done: z.literal(true).optional()
   })
@@ -63,6 +64,11 @@ export function botMoveInbox(moveId: string): string {
 
 function statePath(moveId: string): string {
   return join(botMoveFolder(moveId), 'state.json')
+}
+
+async function writeMoveState(state: BotMoveTargetState): Promise<void> {
+  await mkdir(botMoveInbox(state.moveId), { recursive: true, mode: 0o700 })
+  await writeFile(statePath(state.moveId), JSON.stringify(state), { mode: 0o600 })
 }
 
 /** The one file carried into the inbox; a stray partial copy or two files is the bots' to sort out. */
@@ -175,12 +181,15 @@ async function unpack(
     const items = await readJson(join(staging, 'rows', 'items.json'), BotMoveItemRowsSchema)
     // The rows last: nothing after them can fail and leave them behind for a retry to repeat.
     const workStore = runtime.botWork.moveStore()
+    // Marked first: if the end of this import is never recorded, no retry imports the rows twice.
+    await writeMoveState({ ...state, importing: true })
     await workStore.importMoveRows(work, { ids, fallbackChatId })
     let numbers: Record<number, number>
     try {
       numbers = await runtime.botItems.store().importMoveRows(items, { ids, fallbackChatId })
     } catch (error) {
       await workStore.dropMoveRows(bot.id)
+      await writeMoveState(state)
       throw error
     }
     // Kept in the home, so the first turn's facts and the held mail survive a turn that can't start.
@@ -211,7 +220,9 @@ async function unpack(
     await resetHome(bot, home).catch(() => undefined)
     throw error
   } finally {
-    await rm(staging, { recursive: true, force: true })
+    await rm(staging, { recursive: true, force: true }).catch((error: unknown) =>
+      console.warn('[bots] a move’s unpack folder stayed behind:', error)
+    )
   }
 }
 
@@ -238,10 +249,7 @@ export function botMoveTargetDeps(runtime: OrcaRuntimeService): BotMoveTargetDep
       )
       return text === null ? null : StateSchema.parse(JSON.parse(text))
     },
-    writeState: async (state) => {
-      await mkdir(botMoveInbox(state.moveId), { recursive: true, mode: 0o700 })
-      await writeFile(statePath(state.moveId), JSON.stringify(state), { mode: 0o600 })
-    },
+    writeState: writeMoveState,
     unpack: (bot, state) => unpack(runtime, bot, state),
     started: async (bot, state) => {
       await rm(botMoveInbox(state.moveId), { recursive: true, force: true })

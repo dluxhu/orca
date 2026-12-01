@@ -50,8 +50,7 @@ function requireBot(deps: Pick<BotMoveSourceDeps, 'bot'>, botId: string): Bot {
   return bot
 }
 
-/** Step 1 on the source: the new bot on `server`, then this one as `<name> (old)`. */
-export async function startBotMove(
+async function startBotMoveNow(
   deps: BotMoveSourceDeps,
   input: { botId: string; server: string; sourceName: string }
 ): Promise<{ bot: Bot; newBotId: string; moveId: string }> {
@@ -115,6 +114,43 @@ export async function startBotMove(
   }
 }
 
+// One step at a time per bot on this side: a forced cancel never runs beside a pack.
+const sourceQueues = new Map<string, Promise<unknown>>()
+
+function inBotQueue<T>(botId: string, work: () => Promise<T>): Promise<T> {
+  const run = (sourceQueues.get(botId) ?? Promise.resolve()).then(work, work)
+  const settled = run.catch(() => undefined)
+  sourceQueues.set(botId, settled)
+  void settled.then(() => {
+    if (sourceQueues.get(botId) === settled) {
+      sourceQueues.delete(botId)
+    }
+  })
+  return run
+}
+
+/** Step 1 on the source: the old bot paused as `<name> (old)`, then the new bot on `server`. */
+export function startBotMove(
+  deps: BotMoveSourceDeps,
+  input: { botId: string; server: string; sourceName: string }
+): Promise<{ bot: Bot; newBotId: string; moveId: string }> {
+  return inBotQueue(input.botId, () => startBotMoveNow(deps, input))
+}
+
+export function cancelBotMove(
+  deps: BotMoveSourceDeps,
+  input: { botId: string; force?: boolean }
+): Promise<Bot> {
+  return inBotQueue(input.botId, () => cancelBotMoveNow(deps, input))
+}
+
+export function packBotMove(
+  deps: BotMoveSourceDeps,
+  input: { botId: string }
+): Promise<{ path: string; bytes: number }> {
+  return inBotQueue(input.botId, () => packBotMoveNow(deps, input))
+}
+
 const CreatedAnswer = lazyZodSchema(() => z.object({ bot: z.object({ id: z.string().min(1) }) }))
 const AbandonAnswer = lazyZodSchema(() => z.object({ abandoned: z.boolean() }))
 const StateAnswer = lazyZodSchema(() => z.object({ step: z.string() }))
@@ -158,7 +194,7 @@ async function restoreOldBot(deps: BotMoveSourceDeps, botId: string, moveId: str
 /** Cancel: the new bot is deleted on the other computer first, and only then does the old bot get its
  *  name back and go back to work. Refused once the new bot runs there: that is a move back. `force`
  *  is for a target that is gone for good, and only before a package went out. */
-export async function cancelBotMove(
+async function cancelBotMoveNow(
   deps: BotMoveSourceDeps,
   input: { botId: string; force?: boolean }
 ): Promise<Bot> {
@@ -199,7 +235,7 @@ function isAbandoned(answer: unknown): boolean {
 
 /** Packs the old bot once the owner confirmed a channel on the new bot's side, and hands the key and
  *  hash to the new bot's computer. Returns the outbox file for the bots to carry. */
-export async function packBotMove(
+async function packBotMoveNow(
   deps: BotMoveSourceDeps,
   input: { botId: string }
 ): Promise<{ path: string; bytes: number }> {

@@ -51,6 +51,7 @@ function world() {
   const fail = new Set<string>()
   const log: string[] = []
   let reachable = true
+  let gate: Promise<void> = Promise.resolve()
   let ids = 0
   const check = (step: string) => {
     if (fail.has(step)) {
@@ -129,6 +130,7 @@ function world() {
     },
     allowPeerAsks: async () => {},
     pack: async () => {
+      await gate
       check('pack')
       return { path: '/outbox/p', sha256: 'a'.repeat(64), key: 'k'.repeat(43), bytes: 10 }
     },
@@ -147,7 +149,11 @@ function world() {
     working,
     setReachable: (value: boolean) => {
       reachable = value
-    }
+    },
+    setGate: (value: Promise<void>) => {
+      gate = value
+    },
+    states
   }
 }
 
@@ -292,5 +298,35 @@ describe('bot move flow', () => {
     await unpackBotMove(w.targetDeps, { botId: newBotId(w) })
     expect(w.log.filter((entry) => entry === 'unpacked')).toHaveLength(1)
     expect(w.working().map((entry) => entry.id)).toEqual([newBotId(w)])
+  })
+
+  it('a forced cancel pressed while Pack runs waits for it, then is refused', async () => {
+    const w = world()
+    await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    await confirmBotMoveChannel(w.targetDeps, { botId: newBotId(w), channel: 'SSH' })
+    let open = () => {}
+    w.setGate(new Promise((resolve) => (open = resolve)))
+    const packing = packBotMove(w.sourceDeps, { botId: 'old-id' })
+    const cancelling = cancelBotMove(w.sourceDeps, { botId: 'old-id', force: true })
+    open()
+    await packing
+    await expect(cancelling).rejects.toThrow(/package already went/)
+    await unpackBotMove(w.targetDeps, { botId: newBotId(w) })
+    expect(w.working().map((entry) => entry.id)).toEqual([newBotId(w)])
+  })
+
+  it('an unpack that stopped partway through its rows is never repeated', async () => {
+    const w = world()
+    await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    await confirmBotMoveChannel(w.targetDeps, { botId: newBotId(w), channel: 'SSH' })
+    await packBotMove(w.sourceDeps, { botId: 'old-id' })
+    const state = w.states.get('move-1')!
+    w.states.set('move-1', { ...state, importing: true })
+    await expect(unpackBotMove(w.targetDeps, { botId: newBotId(w) })).rejects.toThrow(
+      /partway|stopped/
+    )
+    expect(w.log).not.toContain('unpacked')
+    await expect(cancelBotMove(w.sourceDeps, { botId: 'old-id' })).rejects.toThrow(/already runs/)
+    expect(w.working()).toEqual([])
   })
 })

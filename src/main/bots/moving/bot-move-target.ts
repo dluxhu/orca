@@ -16,6 +16,8 @@ export type BotMoveTargetState = {
   oldBotName: string
   sourceName: string
   package?: { sha256: string; key: string; bytes: number }
+  /** Its rows were being written when this was saved: a retry can't tell how far they got. */
+  importing?: true
   /** Unpacked, not yet started. */
   imported?: true
   done?: true
@@ -148,7 +150,7 @@ export async function answerBotMovePeer(
         }
         assertSource(state, device)
         // Imported is as good as running: the next unpack only starts it.
-        if (state.done || state.imported) {
+        if (state.done || state.imported || state.importing) {
           return { abandoned: false }
         }
         if (bot) {
@@ -180,10 +182,15 @@ export async function unpackBotMove(
     if (current.move?.step !== 'package' || !state.package) {
       throw new BotMoveStateError('The old bot hasn’t sent its package yet.')
     }
+    if (state.importing && !state.imported) {
+      throw new BotMoveError(
+        'An earlier unpack stopped while writing its items, so unpacking again could repeat them. Check the bot’s items, then delete it and start the move again, or finish by hand.'
+      )
+    }
     // Imported once: a retry after a failed start only starts the bot, never imports again.
     if (!state.imported) {
       await deps.unpack(current, { ...state, package: state.package })
-      await deps.writeState({ ...state, imported: true })
+      await deps.writeState({ ...state, importing: undefined, imported: true })
     }
     const started = await deps.update(current.id, (latest) => ({
       paused: false,
