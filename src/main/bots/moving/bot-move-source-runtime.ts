@@ -166,9 +166,12 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
         30_000
       )
     },
-    notReady: async (bot) => {
+    notReady: async (bot, options) => {
       const blockers: string[] = []
-      if (botChats(runtime, bot).some((record) => botTurns.running(record.sessionId))) {
+      if (
+        !options?.proposing &&
+        botChats(runtime, bot).some((record) => botTurns.running(record.sessionId))
+      ) {
         blockers.push(`${bot.name} is in the middle of a turn; try again once it ends.`)
       }
       const live = await runtime.botWork.moveStore().liveRows(bot.id)
@@ -197,10 +200,6 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
           if (waiting.length === 0) {
             continue
           }
-          db.markAsDelivered(
-            waiting.map((message) => message.id),
-            handle
-          )
           held.push(
             ...waiting.map((message) => ({
               handle,
@@ -214,8 +213,15 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
           )
         }
       }
+      // Written before any is marked: a failed write leaves all of it waiting, as it was.
       await mkdir(botMoveFolder(moveId), { recursive: true, mode: 0o700 })
       await writeFile(heldMailPath(moveId), JSON.stringify(held), { mode: 0o600 })
+      for (const handle of new Set(held.map((message) => message.handle))) {
+        db.markAsDelivered(
+          held.filter((message) => message.handle === handle).map((message) => message.id),
+          handle
+        )
+      }
     },
     releaseMail: async (bot, moveId) => {
       const held = await readHeldMail(moveId)

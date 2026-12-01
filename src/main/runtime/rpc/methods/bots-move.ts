@@ -105,7 +105,7 @@ export const BOT_MOVE_METHODS = [
       const server = await runtime.resolveOrchestrationWorkerServer(to).catch(() => {
         throw new InvalidArgumentError(`${to} isn’t a computer this one is paired to.`)
       })
-      const blockers = await botMoveSourceDeps(runtime).notReady(bot)
+      const blockers = await botMoveSourceDeps(runtime).notReady(bot, { proposing: true })
       if (blockers.length > 0) {
         throw new InvalidArgumentError(blockers.join(' '))
       }

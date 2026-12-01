@@ -18,8 +18,9 @@ export type BotMoveSourceDeps = {
   update(botId: string, edit: (bot: Bot) => BotMoveBotEdit): Promise<Bot>
   /** A method on the paired server `server`; throws when it can't be reached or refuses. */
   callPeer(server: string, method: string, params: unknown): Promise<unknown>
-  /** What can't move now, each in one sentence: a running turn, a running worker, unpushed work. */
-  notReady(bot: Bot): Promise<string[]>
+  /** What can't move now, each in one sentence: a running turn, a running worker, unpushed work.
+   *  `proposing`: a turn may be running (the bot may be proposing its own move); Move checks again. */
+  notReady(bot: Bot, options?: { proposing?: true }): Promise<string[]>
   /** Takes the mail waiting for the bot out of its chats, kept for the package; gives it back. */
   holdMail(bot: Bot, moveId: string): Promise<void>
   releaseMail(bot: Bot, moveId: string): Promise<void>
@@ -77,11 +78,23 @@ export async function startBotMove(
       ...(bot.itemsStale !== undefined ? { itemsStale: bot.itemsStale } : {})
     }
   }
-  const created = await deps.callPeer(input.server, 'bots.create', {
-    ...botMoveCreateSettings(bot),
-    fromMove
-  })
-  const newBotId = createdBotId(created)
+  const abandon = () =>
+    deps
+      .callPeer(input.server, 'bots.move.peer', {
+        action: 'abandon',
+        moveId
+      } satisfies BotMovePeerParams)
+      .catch(() => undefined)
+  let newBotId: string
+  try {
+    newBotId = createdBotId(
+      await deps.callPeer(input.server, 'bots.create', { ...botMoveCreateSettings(bot), fromMove })
+    )
+  } catch (error) {
+    // A lost answer may still have made the bot: the move id finds it there, and it never ran.
+    await abandon()
+    throw error
+  }
   try {
     const old = await deps.update(bot.id, (current) => ({
       name: oldName,
@@ -101,12 +114,7 @@ export async function startBotMove(
     return { bot: old, newBotId, moveId }
   } catch (error) {
     // The old bot may still be working: take the new one away so the two never both run.
-    await deps
-      .callPeer(input.server, 'bots.move.peer', {
-        action: 'abandon',
-        moveId
-      } satisfies BotMovePeerParams)
-      .catch(() => undefined)
+    await abandon()
     await restoreOldBot(deps, bot.id, moveId).catch(() => undefined)
     throw error
   }
@@ -144,17 +152,17 @@ async function restoreOldBot(deps: BotMoveSourceDeps, botId: string, moveId: str
     return bot
   }
   const before = bot.move.before
-  const restored = await deps.update(botId, (current) => ({
+  // Mail first, while the move is still recorded: a failure here leaves Cancel to press again.
+  await deps.releaseMail(bot, moveId)
+  return await deps.update(botId, (current) => ({
     ...(before ? { name: before.name, paused: before.paused } : {}),
     move: nextBotMove(current.move, { kind: 'cancelled' }) ?? null
   }))
-  await deps.releaseMail(restored, moveId)
-  return restored
 }
 
 /** Cancel: the new bot is deleted on the other computer first, and only then does the old bot get its
  *  name back and go back to work. Refused once the new bot runs there: that is a move back. `force`
- *  is for a target that is gone for good, and the owner's word that the new bot never ran. */
+ *  is for a target that is gone for good, and only before a package went out. */
 export async function cancelBotMove(
   deps: BotMoveSourceDeps,
   input: { botId: string; force?: boolean }
@@ -163,6 +171,12 @@ export async function cancelBotMove(
   const move = bot.move
   if (move?.role !== 'old') {
     throw new BotMoveError(`${bot.name} isn’t moving away.`)
+  }
+  // Once a package went out, only the new computer can prove the new bot won't start from it.
+  if (input.force && move.packedAt !== undefined) {
+    throw new BotMoveError(
+      `${move.before?.name ?? bot.name}'s package already went to ${move.peer}, so only ${move.peer} can cancel the move now. Try again once it is back.`
+    )
   }
   if (!input.force) {
     const answer = await deps

@@ -68,10 +68,16 @@ describe('moving a bot’s items', () => {
     const items = target
       .prepare("SELECT * FROM items WHERE owner_bot_id = 'new' ORDER BY number")
       .all()
-    expect(items.map((item) => [item.uid, item.number, item.chat_id])).toEqual([
-      ['a', 8, 'home-new'],
-      ['b', 9, 'home-new']
+    expect(items.map((item) => [item.number, item.chat_id])).toEqual([
+      [8, 'home-new'],
+      [9, 'home-new']
     ])
+    // Fresh uids, so the same rows can land on a computer that still holds them (a move back).
+    expect(items.map((item) => item.uid)).not.toContain('a')
+    importBotItemRows(target, rows, { ids: { old: 'new' }, fallbackChatId: 'home-new' })
+    expect(
+      target.prepare("SELECT COUNT(*) AS n FROM items WHERE owner_bot_id = 'new'").get()?.n
+    ).toBe(4)
     // Made by another bot: that bot stays named.
     expect(JSON.parse(String(items[0].made_by)).botId).toBe('other-bot')
     for (const item of items) {
@@ -101,14 +107,17 @@ describe('moving a bot’s items', () => {
     addItem(source, { uid: 'a', number: 1, owner: 'old', chat: 'h' })
     addItem(source, { uid: 'b', number: 2, owner: 'old', chat: 'h' })
     const target = itemsDb()
-    addItem(target, { uid: 'b', number: 1, owner: 'someone', chat: 'y' })
+    addItem(target, { uid: 'x', number: 1, owner: 'someone', chat: 'y' })
     const before = target.prepare('SELECT COUNT(*) AS n FROM item_events').get()?.n
+    const rows = exportBotItemRows(source, 'old')
+    // The last item names a column this computer doesn't have: every row before it goes too.
+    rows.items[1] = { ...rows.items[1], from_a_newer_orca: 1 }
     expect(() =>
-      importBotItemRows(target, exportBotItemRows(source, 'old'), {
+      importBotItemRows(target, rows, {
         ids: { old: 'new' },
         fallbackChatId: 'h'
       })
-    ).toThrow()
+    ).toThrow('bot-move-rows-schema')
     expect(
       target.prepare("SELECT COUNT(*) AS n FROM items WHERE owner_bot_id = 'new'").get()?.n
     ).toBe(0)

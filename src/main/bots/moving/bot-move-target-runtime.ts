@@ -41,6 +41,7 @@ const StateSchema = lazyZodSchema(() =>
     oldBotName: z.string(),
     sourceName: z.string(),
     package: z.object({ sha256: z.string(), key: z.string(), bytes: z.number() }).optional(),
+    imported: z.literal(true).optional(),
     done: z.literal(true).optional()
   })
 )
@@ -52,6 +53,9 @@ const MoveRecordSchema = lazyZodSchema(() =>
     avatarUpload: z.boolean()
   })
 )
+
+/** The new bot's note on its move: renumbered items, what to update, the mail held for it. */
+export const BOT_MOVE_NOTE_FILE = 'MOVED.md'
 
 export function botMoveInbox(moveId: string): string {
   return join(botMoveFolder(moveId), 'inbox')
@@ -152,17 +156,6 @@ async function unpack(
       await runtime.bots.setChatSession(bot.id, homeChat)
     }
     const fallbackChatId = homeChat ?? bot.chatSessionId ?? ''
-    const work = await readJson(join(staging, 'rows', 'work.json'), BotMoveRowsSchema)
-    const items = await readJson(join(staging, 'rows', 'items.json'), BotMoveItemRowsSchema)
-    const workStore = runtime.botWork.moveStore()
-    await workStore.importMoveRows(work, { ids, fallbackChatId })
-    let numbers: Record<number, number>
-    try {
-      numbers = await runtime.botItems.store().importMoveRows(items, { ids, fallbackChatId })
-    } catch (error) {
-      await workStore.dropMoveRows(bot.id)
-      throw error
-    }
     const latest = runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot
     await writeBotHome(localBotHomeFilesystem, home, latest)
     if (record.avatarUpload) {
@@ -178,14 +171,37 @@ async function unpack(
     const held = await readJson(join(staging, 'mail', 'held.json'), BotMoveHeldMailSchema).catch(
       () => []
     )
-    started.set(state.moveId, {
-      checklist: record.checklist,
-      numbers,
-      heldMail: held.map(
-        (mail) => `From ${mail.from} (${mail.type}, ${mail.at}): ${mail.subject}\n${mail.body}`
-      )
-    })
+    const work = await readJson(join(staging, 'rows', 'work.json'), BotMoveRowsSchema)
+    const items = await readJson(join(staging, 'rows', 'items.json'), BotMoveItemRowsSchema)
+    // The rows last: nothing after them can fail and leave them behind for a retry to repeat.
+    const workStore = runtime.botWork.moveStore()
+    await workStore.importMoveRows(work, { ids, fallbackChatId })
+    let numbers: Record<number, number>
+    try {
+      numbers = await runtime.botItems.store().importMoveRows(items, { ids, fallbackChatId })
+    } catch (error) {
+      await workStore.dropMoveRows(bot.id)
+      throw error
+    }
+    // Kept in the home, so the first turn's facts and the held mail survive a turn that can't start.
+    await writeFile(
+      join(home, BOT_MOVE_NOTE_FILE),
+      botMoveStartedTurn({
+        source: state.sourceName,
+        oldName: state.oldBotName,
+        numbers,
+        checklist: record.checklist,
+        heldMail: held.map(
+          (mail) => `From ${mail.from} (${mail.type}, ${mail.at}): ${mail.subject}\n${mail.body}`
+        )
+      })
+    ).catch((error: unknown) =>
+      console.warn('[bots] a moved bot’s move note wasn’t written:', error)
+    )
   } catch (error) {
+    if (bot.chatSessionId) {
+      await runtime.bots.setChatSession(bot.id, bot.chatSessionId).catch(() => undefined)
+    }
     for (const sessionId of chats) {
       await closeBotSession(runtime, sessionId).catch(() => undefined)
     }
@@ -199,12 +215,6 @@ async function unpack(
   }
 }
 
-// What the unpack learned, for the first turn sent once the bot is out of its moving state.
-const started = new Map<
-  string,
-  { checklist: string[]; numbers: Record<number, number>; heldMail: string[] }
->()
-
 export function botMoveTargetDeps(runtime: OrcaRuntimeService): BotMoveTargetDeps {
   return {
     bots: () => runtime.bots.list(),
@@ -217,11 +227,16 @@ export function botMoveTargetDeps(runtime: OrcaRuntimeService): BotMoveTargetDep
       await runtime.bots.delete({ botId, deleteFolder: true })
     },
     readState: async (moveId) => {
-      try {
-        return await readJson(statePath(moveId), StateSchema)
-      } catch {
-        return null
-      }
+      // Only a missing file means no move: an unreadable one must never read as abandoned.
+      const text = await readFile(statePath(moveId), 'utf8').catch(
+        (error: NodeJS.ErrnoException) => {
+          if (error.code === 'ENOENT') {
+            return null
+          }
+          throw error
+        }
+      )
+      return text === null ? null : StateSchema.parse(JSON.parse(text))
     },
     writeState: async (state) => {
       await mkdir(botMoveInbox(state.moveId), { recursive: true, mode: 0o700 })
@@ -229,20 +244,16 @@ export function botMoveTargetDeps(runtime: OrcaRuntimeService): BotMoveTargetDep
     },
     unpack: (bot, state) => unpack(runtime, bot, state),
     started: async (bot, state) => {
-      const learned = started.get(state.moveId)
-      started.delete(state.moveId)
       await rm(botMoveInbox(state.moveId), { recursive: true, force: true })
-      // The move is done either way; a turn that can't start is the bot's next message to retry.
+      const note = await readFile(join(botHomeFolder(bot), BOT_MOVE_NOTE_FILE), 'utf8').catch(
+        () =>
+          `You moved here from ${state.sourceName}; ${state.oldBotName} stays there for questions.`
+      )
+      // The move is done either way; the note stays in the home for a turn that can't start now.
       void runtimeBotChats(runtime)
         .sendToChat(
           bot.id,
-          botMoveStartedTurn({
-            source: state.sourceName,
-            oldName: state.oldBotName,
-            numbers: learned?.numbers ?? {},
-            checklist: learned?.checklist ?? [],
-            heldMail: learned?.heldMail ?? []
-          }),
+          `${note}\n\n(This is also in ${BOT_MOVE_NOTE_FILE} in your home.)`,
           'bot-created'
         )
         .catch((error: unknown) => console.warn('[bots] a moved bot’s first turn failed:', error))

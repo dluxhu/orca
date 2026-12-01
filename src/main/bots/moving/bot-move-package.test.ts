@@ -108,7 +108,8 @@ describe('bot move package', () => {
       'home//a',
       'secrets/a',
       'home',
-      'C:/home/a'
+      'C:/home/a',
+      'home/C:/Windows/x'
     ]) {
       expect(botMovePackageRoleOf(path)).toBeNull()
     }

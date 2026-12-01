@@ -151,8 +151,8 @@ export function oldBotReminderDue(move: BotMove | undefined, now: number): boole
   return now - quietSince >= BOT_MOVE_REMINDER_DAYS * DAY_MS
 }
 
-/** Who may still mail a bot in a move: the owner's own agents, and the bot on the other side, with a
- *  question. Everyone else is told where the bot went. */
+/** Who may still mail a bot in a move: the bot on the other side, with a question, and for the old
+ *  bot also its owner's own agents. Everyone else is told where the bot went. */
 export function botMoveMailAllowed(
   move: BotMove,
   mail: { type: string | undefined; senderBotId: string | null; pairedSenderBot: string | null }
@@ -163,7 +163,8 @@ export function botMoveMailAllowed(
   if (mail.pairedSenderBot !== null) {
     return mail.pairedSenderBot === move.peerBot
   }
-  return mail.senderBotId === null
+  // The new bot takes no mail but the old bot's until its package is in.
+  return move.role === 'old' && mail.senderBotId === null
 }
 
 export function botMovedRefusalText(name: string, move: BotMove): string {

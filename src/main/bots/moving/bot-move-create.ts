@@ -22,28 +22,39 @@ export async function createMovingBot(
   }
   const made = await runtime.bots.create(params)
   const { settings } = fromMove
-  await runtime.bots.update(made.id, {
-    ...(settings
-      ? {
-          members: settings.members,
-          notifications: settings.notifications,
-          ...(settings.itemsStale !== undefined ? { itemsStale: settings.itemsStale } : {})
-        }
-      : {}),
-    importedFrom: {
-      app: 'orca',
-      path: fromMove.sourceName,
-      agent: fromMove.oldBotId,
-      name: fromMove.oldBotName
-    }
-  })
-  // Its soul and memory come in the package, so first-run setup never runs.
-  await runtime.bots.endFirstRun(made.id)
-  const bot = await markNewBotMoving(
-    botMoveTargetDeps(runtime),
-    runtime.bots.list().find((entry) => entry.id === made.id) ?? made,
-    { ...fromMove, sourceDevice: pairedDeviceId, peer: fromMove.sourceName }
-  )
+  let bot: Bot
+  try {
+    // Paused and moving first, before anything else can fail and leave a working copy here.
+    bot = await markNewBotMoving(botMoveTargetDeps(runtime), made, {
+      ...fromMove,
+      sourceDevice: pairedDeviceId,
+      peer: fromMove.sourceName
+    })
+    bot = await runtime.bots.update(made.id, {
+      ...(settings
+        ? {
+            members: settings.members,
+            notifications: settings.notifications,
+            ...(settings.lookAround ? { lookAround: settings.lookAround } : {}),
+            ...(settings.tidyUp ? { tidyUp: settings.tidyUp } : {}),
+            ...(settings.itemsStale !== undefined ? { itemsStale: settings.itemsStale } : {})
+          }
+        : {}),
+      importedFrom: {
+        app: 'orca',
+        path: fromMove.sourceName,
+        agent: fromMove.oldBotId,
+        name: fromMove.oldBotName
+      }
+    })
+    // Its soul and memory come in the package, so first-run setup never runs.
+    await runtime.bots.endFirstRun(made.id)
+  } catch (error) {
+    await runtime.bots
+      .delete({ botId: made.id, deleteFolder: true })
+      .catch((cleanup: unknown) => console.warn('[bots] a half-made moving bot stayed:', cleanup))
+    throw error
+  }
   void runtimeBotChats(runtime)
     .sendToChat(
       bot.id,

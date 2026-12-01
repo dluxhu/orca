@@ -52,6 +52,27 @@ describe('the old bot', () => {
     ).toContain('--on host-b')
   })
 
+  it('while moving in, takes only the old bot’s questions', () => {
+    const target = {
+      id: 'n',
+      name: 'reviewer',
+      paused: true,
+      move: { ...old, role: 'moving' as const, peer: 'host-a', peerBot: 'reviewer (old)' }
+    }
+    const code = (senderBotId: string | null, pairedSenderBot: string | null) =>
+      botRequestRefusal({
+        enabled: true,
+        target,
+        senderBotId,
+        toOtherChat: false,
+        type: 'question',
+        pairedSenderBot
+      })?.code ?? null
+    expect(code(null, 'reviewer (old)')).toBeNull()
+    expect(code(null, null)).toBe('bot_moved')
+    expect(code('other-bot', null)).toBe('bot_moved')
+  })
+
   it('reminds its owner after 7 quiet days, then every 7 days, until kept', () => {
     expect(oldBotReminderDue(old, 7 * DAY - 1)).toBe(false)
     expect(oldBotReminderDue(old, 7 * DAY)).toBe(true)

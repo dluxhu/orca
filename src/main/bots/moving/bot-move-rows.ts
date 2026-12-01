@@ -2,6 +2,7 @@
 // computer and written on the new one in one transaction per store. The bot's own id and its chats'
 // ids are rewritten to the new ones; item numbers and event ids are given fresh, since the new
 // computer's other bots already hold theirs. Anything naming another bot stays as it was.
+import { randomUUID } from 'node:crypto'
 import type SyncDatabase from '../../sqlite/sync-database'
 import type { SqliteRow } from '../../sqlite/sqlite-statement'
 
@@ -116,6 +117,11 @@ export function importBotItemRows(
   rekey: BotMoveRekey
 ): Record<number, number> {
   return inTransaction(db, () => {
+    // Fresh uids: the computer may still hold this bot's items from before (a move back), and a uid
+    // is unique across all owners. Text naming an old uid in actor or data follows it.
+    const uids = Object.fromEntries(rows.items.map((item) => [String(item.uid), randomUUID()]))
+    const ids = { ...rekey.ids, ...uids }
+    const uidOf = (value: unknown): string => uids[String(value)] ?? String(value)
     const columns = {
       items: tableColumns(db, 'items'),
       links: tableColumns(db, 'item_links'),
@@ -129,8 +135,9 @@ export function importBotItemRows(
         'item_events',
         {
           ...rest,
-          actor: rekeyJsonText(rest.actor, rekey.ids),
-          data: rekeyJsonText(rest.data, rekey.ids),
+          item_uid: uidOf(rest.item_uid),
+          actor: rekeyJsonText(rest.actor, ids),
+          data: rekeyJsonText(rest.data, ids),
           // Mail it owed on the old computer was for chats that aren't here.
           mail: null,
           action: 0
@@ -159,10 +166,11 @@ export function importBotItemRows(
         'items',
         {
           ...item,
+          uid: uidOf(item.uid),
           number: next,
-          owner_bot_id: rekey.ids[String(item.owner_bot_id)] ?? item.owner_bot_id,
-          chat_id: rekey.ids[chat] ?? rekey.fallbackChatId,
-          made_by: rekeyJsonText(item.made_by, rekey.ids),
+          owner_bot_id: ids[String(item.owner_bot_id)] ?? item.owner_bot_id,
+          chat_id: ids[chat] ?? rekey.fallbackChatId,
+          made_by: rekeyJsonText(item.made_by, ids),
           question_event: mapEvent(item.question_event),
           wait_event: mapEvent(item.wait_event),
           last_event_id: mapEvent(item.last_event_id),
@@ -172,7 +180,12 @@ export function importBotItemRows(
       )
     }
     for (const link of rows.links) {
-      insert(db, 'item_links', { ...link, added_event: mapEvent(link.added_event) }, columns.links)
+      insert(
+        db,
+        'item_links',
+        { ...link, item_uid: uidOf(link.item_uid), added_event: mapEvent(link.added_event) },
+        columns.links
+      )
     }
     return numbers
   })
@@ -199,6 +212,8 @@ export function importBotWorkRows(
         'bot_work',
         {
           ...row,
+          // A fresh id, as items get: the computer may still hold this bot's rows from before.
+          id: randomUUID(),
           bot_id: rekey.ids[String(row.bot_id)] ?? row.bot_id,
           current: 0,
           closed_at: row.closed_at ?? row.created_at,

@@ -5,7 +5,8 @@
 import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { createInterface } from 'node:readline'
+import { Transform } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
 import * as z from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { encodeClaudeProjectPath } from '../../ai-vault/scanners/claude/claude-project-dir-encoding'
@@ -66,20 +67,26 @@ export async function rehomeClaudeTranscript(input: {
     throw new Error('bot-move-transcript-exists')
   }
   await mkdir(join(input.destinationPath, '..'), { recursive: true })
-  const out = createWriteStream(input.destinationPath, { flags: 'wx', mode: 0o600 })
-  const lines = createInterface({ input: createReadStream(input.sourcePath), crlfDelay: Infinity })
-  try {
-    for await (const line of lines) {
-      const ok = out.write(`${rehomeLine(line, input.oldHome, input.newHome)}\n`)
-      if (!ok) {
-        await new Promise<void>((resolve) => out.once('drain', () => resolve()))
-      }
+  let rest = ''
+  const rehome = (line: string) => rehomeLine(line, input.oldHome, input.newHome)
+  const lines = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      const parts = (rest + chunk.toString('utf8')).split('\n')
+      rest = parts.pop() ?? ''
+      callback(null, parts.map((line) => `${rehome(line)}\n`).join(''))
+    },
+    flush(callback) {
+      callback(null, rest ? `${rehome(rest)}\n` : '')
     }
-    await new Promise<void>((resolve, reject) =>
-      out.end((error?: Error | null) => (error ? reject(error) : resolve()))
+  })
+  try {
+    // One pipeline: a read, write or full-disk error rejects here instead of escaping as an event.
+    await pipeline(
+      createReadStream(input.sourcePath),
+      lines,
+      createWriteStream(input.destinationPath, { flags: 'wx', mode: 0o600 })
     )
   } catch (error) {
-    out.destroy()
     await rm(input.destinationPath, { force: true })
     throw error
   }

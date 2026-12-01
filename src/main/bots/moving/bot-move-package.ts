@@ -3,9 +3,9 @@
 // memory. The key and the sealed file's SHA-256 travel over the pairing channel, never with the file.
 import { createCipheriv, createHash, randomBytes } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, rename, rm, stat } from 'node:fs/promises'
+import { appendFile, mkdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { Readable, Transform, Writable } from 'node:stream'
+import { PassThrough, Readable, Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { createGzip } from 'node:zlib'
 import * as z from 'zod'
@@ -86,8 +86,10 @@ export function botMovePackageRoleOf(path: string): BotMovePackageRole | null {
     path.length > 1024 ||
     path.includes('\\') ||
     /\p{Cc}/u.test(path) ||
-    segments.some((segment) => segment === '' || segment === '.' || segment === '..') ||
-    /^[A-Za-z]:/.test(path)
+    // A colon names a drive or a stream on Windows, in any segment.
+    segments.some(
+      (segment) => segment === '' || segment === '.' || segment === '..' || segment.includes(':')
+    )
   ) {
     return null
   }
@@ -189,7 +191,11 @@ async function* plainStream(
       yield Buffer.from(entry.bytes)
       continue
     }
-    const chunks: AsyncIterable<Buffer> = createReadStream(entry.sourcePath).pipe(checkedTo(file))
+    // pipeline carries a read error (a file gone since it was hashed) into the pack's own failure.
+    const chunks = new PassThrough()
+    pipeline(createReadStream(entry.sourcePath), checkedTo(file), chunks).catch((error: unknown) =>
+      chunks.destroy(error instanceof Error ? error : new Error(String(error)))
+    )
     yield* chunks
   }
 }
@@ -230,34 +236,31 @@ export async function writeBotMovePackage(input: {
   const hash = createHash('sha256')
   const temporary = `${input.outputPath}.${randomBytes(6).toString('hex')}.tmp`
   await mkdir(dirname(input.outputPath), { recursive: true, mode: 0o700 })
-  const out = createWriteStream(temporary, { mode: 0o600 })
-  let bytes = 0
-  const write = (chunk: Buffer): Promise<void> =>
-    new Promise((done, fail) => {
+  const head = Buffer.concat([MAGIC, iv])
+  hash.update(head)
+  const hashed = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
       hash.update(chunk)
-      bytes += chunk.length
-      out.write(chunk, (error) => (error ? fail(error) : done()))
-    })
+      callback(null, chunk)
+    }
+  })
   try {
-    await write(Buffer.concat([MAGIC, iv]))
+    await writeFile(temporary, head, { mode: 0o600, flag: 'wx' })
+    // The file stream is the pipeline's last stage, so a full disk fails the pack like any other step.
     await pipeline(
       Readable.from(plainStream(manifest, input.entries)),
       createGzip(),
       cipher,
-      new Writable({
-        write: (chunk: Buffer, _encoding, callback) => {
-          write(chunk).then(() => callback(), callback)
-        }
-      })
+      hashed,
+      createWriteStream(temporary, { flags: 'a' })
     )
-    await write(cipher.getAuthTag())
-    await new Promise<void>((done, fail) =>
-      out.end((error?: Error | null) => (error ? fail(error) : done()))
-    )
+    const tag = cipher.getAuthTag()
+    hash.update(tag)
+    await appendFile(temporary, tag)
+    const { size: bytes } = await stat(temporary)
     await rename(temporary, input.outputPath)
     return { manifest, sha256: hash.digest('hex'), bytes, key }
   } catch (error) {
-    out.destroy()
     await rm(temporary, { force: true })
     throw error
   }

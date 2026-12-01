@@ -4,7 +4,7 @@
 import { createDecipheriv, createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, open, rm, stat } from 'node:fs/promises'
-import { dirname, relative, resolve, sep } from 'node:path'
+import { dirname, isAbsolute, relative, resolve, sep } from 'node:path'
 import { PassThrough } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { createGunzip } from 'node:zlib'
@@ -70,7 +70,14 @@ class ByteReader {
         const piece = this.buffered.subarray(0, Math.min(left, this.buffered.length))
         this.buffered = this.buffered.subarray(piece.length)
         hash.update(piece)
-        await out.write(piece)
+        // A short write would leave the file cut while its hash matched: write what is left.
+        for (let written = 0; written < piece.length;) {
+          const { bytesWritten } = await out.write(piece, written, piece.length - written)
+          if (bytesWritten <= 0) {
+            throw new BotMovePackageError('bot-move-package-unreadable')
+          }
+          written += bytesWritten
+        }
         left -= piece.length
       }
     } finally {
@@ -87,7 +94,7 @@ class ByteReader {
 function insideFolder(folder: string, path: string): string {
   const target = resolve(folder, ...path.split('/'))
   const back = relative(folder, target)
-  if (back === '' || back.startsWith('..') || back.split(sep).includes('..')) {
+  if (back === '' || isAbsolute(back) || back.split(sep).includes('..')) {
     throw new BotMovePackageError('bot-move-package-path')
   }
   return target

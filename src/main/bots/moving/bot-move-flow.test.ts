@@ -60,7 +60,11 @@ function world() {
   const targetDeps: BotMoveTargetDeps = {
     bots: () => [...target.values()],
     update: async (id, edit) => {
-      const next = apply(target.get(id)!, edit(target.get(id)!))
+      const change = edit(target.get(id)!)
+      if (change.paused === false) {
+        check('activate')
+      }
+      const next = apply(target.get(id)!, change)
       target.set(id, next)
       return next
     },
@@ -104,6 +108,7 @@ function world() {
           sourceDevice: 'device-a',
           peer: 'host-a'
         })
+        check('create-answer')
         return { bot: made }
       }
       return await answerBotMovePeer(targetDeps, BotMovePeer.parse(params), 'device-a')
@@ -240,5 +245,44 @@ describe('bot move flow', () => {
       answerBotMovePeer(w.targetDeps, { action: 'abandon', moveId: 'move-1' }, 'device-x')
     ).rejects.toThrow(/Only the computer/)
     expect(w.target.size).toBe(1)
+  })
+
+  it('a lost answer to the create still leaves no new bot behind', async () => {
+    const w = world()
+    w.fail.add('create-answer')
+    await expect(
+      startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    ).rejects.toThrow()
+    expect(w.target.size).toBe(0)
+    expect(w.working().map((entry) => entry.id)).toEqual(['old-id'])
+  })
+
+  it('refuses a forced cancel once the package went out', async () => {
+    const w = world()
+    await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    await confirmBotMoveChannel(w.targetDeps, { botId: newBotId(w), channel: 'SSH' })
+    await packBotMove(w.sourceDeps, { botId: 'old-id' })
+    w.setReachable(false)
+    await expect(cancelBotMove(w.sourceDeps, { botId: 'old-id', force: true })).rejects.toThrow(
+      /package already went/
+    )
+    w.setReachable(true)
+    await unpackBotMove(w.targetDeps, { botId: newBotId(w) })
+    expect(w.working().map((entry) => entry.id)).toEqual([newBotId(w)])
+  })
+
+  it('a start that fails after the import retries without importing again, and blocks cancel', async () => {
+    const w = world()
+    await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    await confirmBotMoveChannel(w.targetDeps, { botId: newBotId(w), channel: 'SSH' })
+    await packBotMove(w.sourceDeps, { botId: 'old-id' })
+    w.fail.add('activate')
+    await expect(unpackBotMove(w.targetDeps, { botId: newBotId(w) })).rejects.toThrow()
+    expect(w.working()).toEqual([])
+    await expect(cancelBotMove(w.sourceDeps, { botId: 'old-id' })).rejects.toThrow(/already runs/)
+    w.fail.delete('activate')
+    await unpackBotMove(w.targetDeps, { botId: newBotId(w) })
+    expect(w.log.filter((entry) => entry === 'unpacked')).toHaveLength(1)
+    expect(w.working().map((entry) => entry.id)).toEqual([newBotId(w)])
   })
 })

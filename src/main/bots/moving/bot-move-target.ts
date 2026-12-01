@@ -16,6 +16,8 @@ export type BotMoveTargetState = {
   oldBotName: string
   sourceName: string
   package?: { sha256: string; key: string; bytes: number }
+  /** Unpacked, not yet started. */
+  imported?: true
   done?: true
 }
 
@@ -137,7 +139,8 @@ export async function answerBotMovePeer(
         if (state) {
           assertSource(state, device)
         }
-        if (state?.done) {
+        // Imported is as good as running: the next unpack only starts it.
+        if (state?.done || state?.imported) {
           return { abandoned: false }
         }
         const bot = movingBot(deps, params.moveId)
@@ -170,14 +173,18 @@ export async function unpackBotMove(
     if (current.move?.step !== 'package' || !state.package) {
       throw new BotMoveStateError('The old bot hasn’t sent its package yet.')
     }
-    await deps.unpack(current, { ...state, package: state.package })
-    // The key goes with the package: nothing can open the carried file any more.
-    const { package: _opened, ...kept } = state
-    await deps.writeState({ ...kept, done: true })
+    // Imported once: a retry after a failed start only starts the bot, never imports again.
+    if (!state.imported) {
+      await deps.unpack(current, { ...state, package: state.package })
+      await deps.writeState({ ...state, imported: true })
+    }
     const started = await deps.update(current.id, (latest) => ({
       paused: false,
       move: nextBotMove(latest.move, { kind: 'unpacked' }) ?? null
     }))
+    // The key goes with the package: nothing can open the carried file any more.
+    const { package: _opened, imported: _done, ...kept } = state
+    await deps.writeState({ ...kept, done: true })
     await deps.started(started, state)
     return started
   })
