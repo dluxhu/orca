@@ -6,12 +6,11 @@ import {
   botMoveChatDestination,
   claudeTranscriptFileFor,
   publishBotMoveChat,
+  type BotMoveWrittenChat,
   rehomeClaudeTranscript,
   rehomeGrokSession,
   unpublishBotMoveChat
 } from './bot-move-chats'
-
-type Written = { temp: string; destination: string; ino?: number }
 
 let folder: string
 
@@ -116,67 +115,55 @@ describe('re-homing a Claude transcript', () => {
   it('publishes only where nothing is, and takes back only what it published', async () => {
     const source = join(folder, 'source.jsonl')
     await writeFile(source, `${JSON.stringify({ cwd: '/a' })}\n`)
+    const session = join(folder, 'session')
+    await mkdir(session, { recursive: true })
+    await writeFile(join(session, 'chat_history.jsonl'), 'x\n')
+    const publish = (agent: 'claude' | 'grok', written: BotMoveWrittenChat) =>
+      publishBotMoveChat({
+        agent,
+        source: agent === 'claude' ? source : session,
+        written,
+        oldHome: '/a',
+        newHome: '/b',
+        owned: async () => {}
+      })
     for (const agent of ['claude', 'grok'] as const) {
-      const from = agent === 'claude' ? source : join(folder, 'session')
-      if (agent === 'grok') {
-        await mkdir(from, { recursive: true })
-        await writeFile(join(from, 'chat_history.jsonl'), 'x\n')
-      }
       // An existing destination, even an empty one, is refused and left as it was.
       const taken = join(folder, `${agent}-taken`)
       await (agent === 'claude' ? writeFile(taken, '') : mkdir(taken))
-      const refused: Written = { temp: `${taken}.orca-move-m`, destination: taken }
-      await expect(
-        publishBotMoveChat({
-          agent,
-          source: from,
-          temp: refused.temp,
-          destination: taken,
-          oldHome: '/a',
-          newHome: '/b',
-          owned: async (ino) => {
-            refused.ino = ino
-          }
-        })
-      ).rejects.toThrow('bot-move-transcript-exists')
+      const refused: BotMoveWrittenChat = { temp: `${taken}.orca-move-m`, destination: taken }
+      await expect(publish(agent, refused)).rejects.toThrow('bot-move-transcript-exists')
       await unpublishBotMoveChat(refused)
-      expect((await stat(taken)).isFile() || (await stat(taken)).isDirectory()).toBe(true)
+      expect(await stat(taken)).toBeTruthy()
       await expect(stat(refused.temp)).rejects.toThrow()
 
-      // Published, then replaced by someone else: that one stays.
+      // Published and still the move's own: taken back whole.
       const free = join(folder, `${agent}-free`)
-      const mine: Written = { temp: `${free}.orca-move-m`, destination: free }
-      await publishBotMoveChat({
-        agent,
-        source: from,
-        temp: mine.temp,
-        destination: free,
-        oldHome: '/a',
-        newHome: '/b',
-        owned: async (ino) => {
-          mine.ino = ino
-        }
-      })
-      await rm(free, { recursive: true })
-      await (agent === 'claude' ? writeFile(free, 'theirs') : mkdir(free))
-      await unpublishBotMoveChat(mine)
-      expect((await stat(free)).isFile() || (await stat(free)).isDirectory()).toBe(true)
-
-      // Published and still ours: taken back.
-      await rm(free, { recursive: true })
-      await publishBotMoveChat({
-        agent,
-        source: from,
-        temp: mine.temp,
-        destination: free,
-        oldHome: '/a',
-        newHome: '/b',
-        owned: async (ino) => {
-          mine.ino = ino
-        }
-      })
+      const mine: BotMoveWrittenChat = { temp: `${free}.orca-move-m`, destination: free }
+      await publish(agent, mine)
       await unpublishBotMoveChat(mine)
       await expect(stat(free)).rejects.toThrow()
     }
+
+    // A transcript replaced after publishing is someone else's: it stays.
+    const replaced = join(folder, 'claude-replaced')
+    const claudeChat: BotMoveWrittenChat = {
+      temp: `${replaced}.orca-move-m`,
+      destination: replaced
+    }
+    await publish('claude', claudeChat)
+    await rm(replaced)
+    await writeFile(replaced, 'theirs')
+    await unpublishBotMoveChat(claudeChat)
+    expect(await readFile(replaced, 'utf8')).toBe('theirs')
+
+    // A file another adds to the published session folder stays, and so does the folder.
+    const shared = join(folder, 'grok-shared')
+    const grokChat: BotMoveWrittenChat = { temp: `${shared}.orca-move-m`, destination: shared }
+    await publish('grok', grokChat)
+    await writeFile(join(shared, 'theirs.txt'), 'theirs')
+    await unpublishBotMoveChat(grokChat)
+    expect(await readFile(join(shared, 'theirs.txt'), 'utf8')).toBe('theirs')
+    await expect(stat(join(shared, 'chat_history.jsonl'))).rejects.toThrow()
   })
 })

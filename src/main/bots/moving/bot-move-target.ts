@@ -5,6 +5,7 @@ import type { Bot } from '../../../shared/bot-types'
 import { type BotMove, BotMoveStateError, nextBotMove } from '../../../shared/bots/bot-move'
 import type { BotMoveFromParams, BotMovePeerParams } from '../../../shared/bots/bot-move-params'
 import { BotMoveError, type BotMoveBotEdit } from './bot-move-flow'
+import type { BotMoveWrittenChat } from './bot-move-chats'
 
 /** What the target keeps about a move outside the bot record: who started it and the package's key. */
 export type BotMoveTargetState = {
@@ -34,7 +35,7 @@ export type BotMoveUnpacking = {
   chats: string[]
   /** Conversations written: the move-named temp always ours, the destination only while it has
    *  the inode recorded here. */
-  written: { temp: string; destination: string; ino?: number }[]
+  written: BotMoveWrittenChat[]
   itemUids: string[]
   workIds: string[]
 }

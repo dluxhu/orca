@@ -13,6 +13,7 @@ import {
   readFile,
   rename,
   rm,
+  rmdir,
   stat,
   writeFile
 } from 'node:fs/promises'
@@ -211,55 +212,118 @@ function rehomeLine(line: string, oldHome: string, newHome: string): string {
   return line
 }
 
-/** Writes a conversation under a name only this move uses (`temp`), reports that name's inode,
- *  then publishes it at `destination` only if nothing is there: a transcript by a hard link, which
- *  fails on any existing file, a session folder by a rename after a check (a rename never replaces a
- *  folder with content). The inode is the proof, kept in the undo list, that a destination is this
- *  move's to remove. */
+export type BotMoveWrittenChat = {
+  /** Named for this move only: always the move's to remove. */
+  temp: string
+  destination: string
+  /** The destination's inode once this move made it: the proof it is the move's. */
+  ino?: number
+  /** A session folder's files, as this move placed them inside its own new folder. */
+  files?: string[]
+}
+
+async function filesUnder(folder: string, prefix = ''): Promise<string[]> {
+  const out: string[] = []
+  for (const entry of await readdir(folder, { withFileTypes: true })) {
+    const relative = prefix ? `${prefix}/${entry.name}` : entry.name
+    out.push(
+      ...(entry.isDirectory() ? await filesUnder(join(folder, entry.name), relative) : [relative])
+    )
+  }
+  return out
+}
+
+/** Writes a conversation under a name only this move uses (`temp`), then publishes it where nothing
+ *  is, never replacing anything: a transcript by a hard link, which fails on any existing file; a
+ *  session folder by making the folder exclusively and moving the files into it. `owned` records
+ *  what the move made (its inode, the folder's files) before anything is placed there. */
 export async function publishBotMoveChat(input: {
   agent: BotMoveChatAgent
   source: string
-  temp: string
-  destination: string
+  written: BotMoveWrittenChat
   oldHome: string
   newHome: string
-  owned: (ino: number) => Promise<void>
+  owned: () => Promise<void>
 }): Promise<void> {
+  const { temp, destination } = input.written
   const homes = { oldHome: input.oldHome, newHome: input.newHome }
-  await (input.agent === 'claude'
-    ? rehomeClaudeTranscript({ sourcePath: input.source, destinationPath: input.temp, ...homes })
-    : rehomeGrokSession({ sourceFolder: input.source, destination: input.temp, ...homes }))
-  await input.owned((await stat(input.temp)).ino)
   if (input.agent === 'claude') {
-    await link(input.temp, input.destination).catch((error: unknown) => {
+    await rehomeClaudeTranscript({ sourcePath: input.source, destinationPath: temp, ...homes })
+    input.written.ino = (await stat(temp)).ino
+    await input.owned()
+    await link(temp, destination).catch((error: unknown) => {
       throw isExists(error) ? new Error('bot-move-transcript-exists') : error
     })
-    await rm(input.temp, { force: true })
+    await rm(temp, { force: true })
     return
   }
-  if (
-    await lstat(input.destination).then(
-      () => true,
-      () => false
-    )
-  ) {
-    throw new Error('bot-move-transcript-exists')
+  await rehomeGrokSession({ sourceFolder: input.source, destination: temp, ...homes })
+  const files = await filesUnder(temp)
+  await mkdir(dirname(destination), { recursive: true })
+  await mkdir(destination).catch((error: unknown) => {
+    throw isExists(error) ? new Error('bot-move-transcript-exists') : error
+  })
+  input.written.ino = (await stat(destination)).ino
+  input.written.files = files
+  await input.owned()
+  for (const file of files) {
+    const to = join(destination, ...file.split('/'))
+    await mkdir(dirname(to), { recursive: true })
+    await rename(join(temp, ...file.split('/')), to)
   }
-  await rename(input.temp, input.destination)
+  await rm(temp, { recursive: true, force: true })
 }
 
-/** Takes back one `publishBotMoveChat`: its temp name always, its destination only while it is
- *  still the same file or folder this move made. */
-export async function unpublishBotMoveChat(written: {
-  temp: string
-  destination: string
-  ino?: number
-}): Promise<void> {
+/** Takes back one `publishBotMoveChat`, never anything another put there: the move-named temp
+ *  always; a transcript only while it is still the file the move linked (checked after moving it
+ *  aside, and put back otherwise); a session folder only by the files the move placed, then the
+ *  folder only if that leaves it empty. */
+export async function unpublishBotMoveChat(written: BotMoveWrittenChat): Promise<void> {
   await rm(written.temp, { recursive: true, force: true })
-  const info = await lstat(written.destination).catch(() => null)
-  if (written.ino !== undefined && info?.ino === written.ino) {
-    await rm(written.destination, { recursive: true, force: true })
+  if (written.ino === undefined) {
+    return
   }
+  if (written.files) {
+    if ((await lstat(written.destination).catch(() => null))?.ino !== written.ino) {
+      return
+    }
+    for (const file of written.files) {
+      await rm(join(written.destination, ...file.split('/')), { force: true })
+    }
+    const folders = [...new Set(written.files.flatMap((file) => parentsOf(file)))].sort(
+      (left, right) => right.length - left.length
+    )
+    for (const folder of [
+      ...folders.map((relative) => join(written.destination, ...relative.split('/'))),
+      written.destination
+    ]) {
+      // Not recursive: a folder another wrote into stays, with what it holds.
+      await rmdir(folder).catch(() => undefined)
+    }
+    return
+  }
+  const aside = `${written.temp}.undo`
+  const moved = await rename(written.destination, aside).then(
+    () => true,
+    () => false
+  )
+  if (!moved) {
+    return
+  }
+  if ((await lstat(aside)).ino === written.ino) {
+    await rm(aside, { force: true })
+    return
+  }
+  // Someone else's file: back where it was, unless something new took its place meanwhile.
+  await link(aside, written.destination).then(
+    () => rm(aside, { force: true }),
+    () => undefined
+  )
+}
+
+function parentsOf(file: string): string[] {
+  const parts = file.split('/').slice(0, -1)
+  return parts.map((_part, index) => parts.slice(0, index + 1).join('/'))
 }
 
 function isExists(error: unknown): boolean {

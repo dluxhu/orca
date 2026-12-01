@@ -187,7 +187,7 @@ async function unpack(
       const temp = `${destination}.orca-move-${state.moveId}`
       const entry: BotMoveUnpacking['written'][number] = { temp, destination }
       // Listed before anything is made: the temp name is this move's alone, so undo may always
-      // remove it; the destination only once it carries the inode recorded here.
+      // remove it; the destination only by what the move records it made there.
       await record({ written: [...done.written, entry] })
       await publishBotMoveChat({
         agent: chat.agent,
@@ -198,14 +198,10 @@ async function unpack(
             : botMoveGrokSessionPath(chat)
           ).split('/')
         ),
-        temp,
-        destination,
+        written: entry,
         oldHome: carried.oldHome,
         newHome: home,
-        owned: async (ino) => {
-          entry.ino = ino
-          await record({ written: [...done.written] })
-        }
+        owned: () => record({ written: [...done.written] })
       })
       const sessionId = randomUUID()
       await record({ chats: [...done.chats, sessionId] })

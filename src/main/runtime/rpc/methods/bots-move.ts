@@ -157,14 +157,17 @@ export const BOT_MOVE_METHODS = [
         case 'unpack':
           return { bot: await unpackBotMove(botMoveTargetDeps(runtime), params) }
         case 'keep-old': {
-          const kept = await runtime.bots.update(params.botId, (bot) => ({
-            move: nextBotMove(bot.move, { kind: 'keep' }) ?? null
-          }))
-          // Only once the new bot is unpacked: until then its package may still be on the way.
-          if (kept.move && (await botMovePeerStep(runtime, kept)) === 'done') {
-            await forgetSentPackage(kept.move.id)
+          const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
+          // Cleanup first, and only once the new bot is unpacked (until then its package may still be
+          // on the way): a failed cleanup leaves Keep to press again.
+          if (bot?.move?.role === 'old' && (await botMovePeerStep(runtime, bot)) === 'done') {
+            await forgetSentPackage(bot.move.id)
           }
-          return { bot: kept }
+          return {
+            bot: await runtime.bots.update(params.botId, (current) => ({
+              move: nextBotMove(current.move, { kind: 'keep' }) ?? null
+            }))
+          }
         }
       }
     }
