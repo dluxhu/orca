@@ -40,17 +40,6 @@ function unavailable(message: string): BotItemError {
   )
 }
 
-const BOTS_DB_NO_ANSWER = "The bots DB worker didn't answer"
-
-/** Whether a failed call is known to have changed nothing: the worker answered with its store's
- *  refusal, whose transaction rolled back. A call it never answered may have landed. */
-export function botsDbRolledBack(error: unknown): boolean {
-  if (error instanceof BotItemError) {
-    return error.code !== 'items_unavailable'
-  }
-  return error instanceof Error && !error.message.startsWith(BOTS_DB_NO_ANSWER)
-}
-
 function isItemErrorCode(code: string | undefined): code is BotItemErrorCode {
   return code === 'invalid_argument' || BOT_ITEM_ERROR_CODES.some((entry) => entry === code)
 }
@@ -90,7 +79,7 @@ export class BotsDbWorkerClient {
       const message = error instanceof Error ? error.message : String(error)
       if (store !== 'items') {
         // Items' retry advice names an items write; any other store's failure says only what failed.
-        throw new Error(`${BOTS_DB_NO_ANSWER} ${store}.${op}: ${message}`)
+        throw new Error(`The bots DB worker didn't answer ${store}.${op}: ${message}`)
       }
       throw error instanceof BotItemError ? error : unavailable(message)
     }

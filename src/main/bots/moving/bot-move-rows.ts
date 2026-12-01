@@ -4,6 +4,7 @@
 // computer's other bots already hold theirs. Anything naming another bot stays as it was.
 import { randomUUID } from 'node:crypto'
 import type SyncDatabase from '../../sqlite/sync-database'
+import { botMoveNewRowIds } from './bot-move-row-ids'
 import type { SqliteRow } from '../../sqlite/sqlite-statement'
 
 export type BotMoveRow = Record<string, unknown>
@@ -15,6 +16,9 @@ export type BotMoveRekey = {
   ids: Readonly<Record<string, string>>
   /** Where an item whose chat wasn't carried lands: the new bot's Home chat. */
   fallbackChatId: string
+  /** The ids the rows get here, old → new, chosen and recorded before the import so an import whose
+   *  answer was lost can be taken back exactly. Fresh ones when absent. */
+  newIds?: Readonly<Record<string, string>>
 }
 
 function plain(row: SqliteRow): BotMoveRow {
@@ -120,7 +124,7 @@ export function importBotItemRows(
   return inTransaction(db, () => {
     // Fresh uids: the computer may still hold this bot's items from before (a move back), and a uid
     // is unique across all owners. Text naming an old uid in actor or data follows it.
-    const uids = Object.fromEntries(rows.items.map((item) => [String(item.uid), randomUUID()]))
+    const uids = rekey.newIds ?? botMoveNewRowIds(rows.items, [])
     const ids = { ...rekey.ids, ...uids }
     const uidOf = (value: unknown): string => uids[String(value)] ?? String(value)
     const columns = {
@@ -214,7 +218,7 @@ export function importBotWorkRows(
         {
           ...row,
           // A fresh id, as items get: the computer may still hold this bot's rows from before.
-          id: randomUUID(),
+          id: rekey.newIds?.[String(row.id)] ?? randomUUID(),
           bot_id: rekey.ids[String(row.bot_id)] ?? row.bot_id,
           current: 0,
           closed_at: row.closed_at ?? row.created_at,
@@ -222,6 +226,26 @@ export function importBotWorkRows(
         },
         columns
       )
+    }
+  })
+}
+
+/** Takes back a move's imported items (with their links and events) by their new uids. */
+export function dropBotItemRows(db: SyncDatabase, uids: readonly string[]): void {
+  inTransaction(db, () => {
+    for (const uid of uids) {
+      db.prepare('DELETE FROM item_links WHERE item_uid = ?').run(uid)
+      db.prepare('DELETE FROM item_events WHERE item_uid = ?').run(uid)
+      db.prepare('DELETE FROM items WHERE uid = ?').run(uid)
+    }
+  })
+}
+
+/** Takes back a move's imported work rows by their new ids. */
+export function dropBotWorkRows(db: SyncDatabase, ids: readonly string[]): void {
+  inTransaction(db, () => {
+    for (const id of ids) {
+      db.prepare('DELETE FROM bot_work WHERE id = ?').run(id)
     }
   })
 }

@@ -13,7 +13,7 @@ import {
 import {
   answerBotMovePeer,
   confirmBotMoveChannel,
-  importBotMoveRowsOnce,
+  EMPTY_BOT_MOVE_UNPACKING,
   markNewBotMoving,
   unpackBotMove,
   type BotMoveTargetDeps,
@@ -81,6 +81,9 @@ function world() {
     unpack: async () => {
       check('unpack')
       log.push('unpacked')
+    },
+    undoUnpack: async () => {
+      log.push('undone')
     },
     started: async () => {
       log.push('started')
@@ -316,77 +319,33 @@ describe('bot move flow', () => {
     expect(w.working().map((entry) => entry.id)).toEqual([newBotId(w)])
   })
 
-  it('an unpack that stopped partway through its rows is never repeated', async () => {
+  it('an unpack that stopped partway is taken back, then runs clean', async () => {
+    const w = world()
+    await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    await confirmBotMoveChannel(w.targetDeps, { botId: newBotId(w), channel: 'SSH' })
+    await packBotMove(w.sourceDeps, { botId: 'old-id' })
+    // As a crash leaves it: the undo record of an unpack that never finished.
+    const state = w.states.get('move-1')!
+    w.states.set('move-1', {
+      ...state,
+      unpacking: { ...EMPTY_BOT_MOVE_UNPACKING, itemUids: ['x'] }
+    })
+    await unpackBotMove(w.targetDeps, { botId: newBotId(w) })
+    expect(w.log.slice(-3)).toEqual(['undone', 'unpacked', 'started'])
+    expect(w.states.get('move-1')?.unpacking).toBeUndefined()
+    expect(w.working().map((entry) => entry.id)).toEqual([newBotId(w)])
+  })
+
+  it('cancel takes back a stopped unpack before deleting the new bot', async () => {
     const w = world()
     await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
     await confirmBotMoveChannel(w.targetDeps, { botId: newBotId(w), channel: 'SSH' })
     await packBotMove(w.sourceDeps, { botId: 'old-id' })
     const state = w.states.get('move-1')!
-    w.states.set('move-1', { ...state, importing: true })
-    await expect(unpackBotMove(w.targetDeps, { botId: newBotId(w) })).rejects.toThrow(
-      /partway|stopped/
-    )
-    expect(w.log).not.toContain('unpacked')
-    await expect(cancelBotMove(w.sourceDeps, { botId: 'old-id' })).rejects.toThrow(/already runs/)
-    expect(w.working()).toEqual([])
-  })
-})
-
-describe('the target’s row import', () => {
-  const state: BotMoveTargetState = {
-    moveId: 'm',
-    botId: 'b',
-    sourceDevice: 'd',
-    oldBotId: 'o',
-    oldBotName: 'o (old)',
-    sourceName: 'host-a'
-  }
-  const run = async (failure: { at: 'work' | 'items'; rolledBack: boolean }) => {
-    let saved: BotMoveTargetState = state
-    let dropped = false
-    const lost = new Error('no answer')
-    await importBotMoveRowsOnce({
-      state,
-      writeState: async (next) => {
-        saved = next
-      },
-      importWork: async () => {
-        if (failure.at === 'work') {
-          throw lost
-        }
-      },
-      importItems: async () => {
-        if (failure.at === 'items') {
-          throw lost
-        }
-      },
-      dropWork: async () => {
-        dropped = true
-      },
-      rolledBack: () => failure.rolledBack
-    }).catch(() => undefined)
-    return { importing: saved.importing === true, dropped }
-  }
-
-  it('keeps its mark when a store’s answer was lost, since the write may have landed', async () => {
-    expect(await run({ at: 'items', rolledBack: false })).toEqual({
-      importing: true,
-      dropped: false
-    })
-    expect(await run({ at: 'work', rolledBack: false })).toEqual({
-      importing: true,
-      dropped: false
-    })
-  })
-
-  it('takes the mark back when the store refused and rolled back', async () => {
-    expect(await run({ at: 'items', rolledBack: true })).toEqual({
-      importing: false,
-      dropped: true
-    })
-    expect(await run({ at: 'work', rolledBack: true })).toEqual({
-      importing: false,
-      dropped: false
-    })
+    w.states.set('move-1', { ...state, unpacking: EMPTY_BOT_MOVE_UNPACKING })
+    await cancelBotMove(w.sourceDeps, { botId: 'old-id' })
+    expect(w.log).toContain('undone')
+    expect(w.target.size).toBe(0)
+    expect(w.working().map((entry) => entry.id)).toEqual(['old-id'])
   })
 })

@@ -4,20 +4,12 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import SyncDatabase from '../../sqlite/sync-database'
 import { inProcessWorker } from '../../worker-threads/in-process-worker.test-fixture'
-import { BotsDbWorkerClient, botsDbRolledBack } from '../db-worker/bots-db-worker-client'
+import { BotsDbWorkerClient } from '../db-worker/bots-db-worker-client'
 import { closeBotsDbStores, handleBotsDbRequest } from '../db-worker/bots-db-worker-entry'
 import type { BotsDbWorkerRequest } from '../db-worker/bots-db-worker-protocol'
-import { importBotMoveRowsOnce, type BotMoveTargetState } from './bot-move-target'
+import { botMoveNewRowIds } from './bot-move-row-ids'
 import type { BotMoveItemRows } from './bot-move-rows'
 
-const STATE: BotMoveTargetState = {
-  moveId: 'm',
-  botId: 'new',
-  sourceDevice: 'd',
-  oldBotId: 'old',
-  oldBotName: 'old (old)',
-  sourceName: 'host-a'
-}
 const REKEY = { ids: { old: 'new' }, fallbackChatId: 'chat' }
 
 function rows(extra: Record<string, unknown> = {}): BotMoveItemRows {
@@ -82,41 +74,25 @@ function worker() {
   }
 }
 
-async function importOnce(w: ReturnType<typeof worker>, itemRows: BotMoveItemRows) {
-  let saved = STATE
-  const error = await importBotMoveRowsOnce({
-    state: STATE,
-    writeState: async (next) => {
-      saved = next
-    },
-    importWork: () => w.work.importMoveRows([], REKEY),
-    importItems: () => w.items.importMoveRows(itemRows, REKEY),
-    dropWork: () => w.work.dropMoveRows('new'),
-    rolledBack: botsDbRolledBack
-  }).then(
-    () => null,
-    (caught: unknown) => caught
-  )
-  return { error, importing: saved.importing === true }
-}
-
 describe('a move’s row import through the bots DB worker', () => {
-  it('keeps its mark when the worker’s answer is lost after the items landed', async () => {
+  it('takes back an import whose answer was lost after it landed, by its recorded ids', async () => {
     const w = worker()
+    const itemRows = rows()
+    const newIds = botMoveNewRowIds(itemRows.items, [])
+    const rekey = { ...REKEY, newIds }
     w.control.lose = true
-    const outcome = await importOnce(w, rows())
-    expect(outcome.error).not.toBeNull()
-    expect(botsDbRolledBack(outcome.error)).toBe(false)
-    expect(outcome.importing).toBe(true)
-    // The write did land: repeating the import would have doubled it.
+    await expect(w.items.importMoveRows(itemRows, rekey)).rejects.toThrow()
+    // It did land: a plain retry would have doubled it.
     expect(w.movedItems()).toBe(1)
-  })
-
-  it('takes its mark back when the worker answers with a refusal that rolled back', async () => {
-    const w = worker()
-    const outcome = await importOnce(w, rows({ from_a_newer_orca: 1 }))
-    expect(botsDbRolledBack(outcome.error)).toBe(true)
-    expect(outcome.importing).toBe(false)
+    w.control.lose = false
+    await w.items.dropMoveRows(Object.values(newIds))
     expect(w.movedItems()).toBe(0)
+    // Taking back twice is harmless, and the import then runs clean.
+    await w.items.dropMoveRows(Object.values(newIds))
+    await w.items.importMoveRows(itemRows, {
+      ...REKEY,
+      newIds: botMoveNewRowIds(itemRows.items, [])
+    })
+    expect(w.movedItems()).toBe(1)
   })
 })

@@ -16,11 +16,29 @@ export type BotMoveTargetState = {
   oldBotName: string
   sourceName: string
   package?: { sha256: string; key: string; bytes: number }
-  /** Its rows were being written when this was saved: a retry can't tell how far they got. */
-  importing?: true
+  /** What an unpack under way has changed so far, saved before each change: one that stopped
+   *  (a crash, a lost answer) is taken back exactly before anything else happens to the move. */
+  unpacking?: BotMoveUnpacking
   /** Unpacked, not yet started. */
   imported?: true
   done?: true
+}
+
+export type BotMoveUnpacking = {
+  /** The Home chat before the unpack, put back when it is undone. */
+  homeChat: string | null
+  chats: string[]
+  transcripts: string[]
+  itemUids: string[]
+  workIds: string[]
+}
+
+export const EMPTY_BOT_MOVE_UNPACKING: BotMoveUnpacking = {
+  homeChat: null,
+  chats: [],
+  transcripts: [],
+  itemUids: [],
+  workIds: []
 }
 
 export type BotMoveTargetDeps = {
@@ -34,6 +52,8 @@ export type BotMoveTargetDeps = {
     bot: Bot,
     state: BotMoveTargetState & { package: NonNullable<BotMoveTargetState['package']> }
   ): Promise<void>
+  /** Takes back everything `unpacking` lists and puts the home back as made; safe to repeat. */
+  undoUnpack(bot: Bot, unpacking: BotMoveUnpacking): Promise<void>
   /** The new bot's first turn once it runs. */
   started(bot: Bot, state: BotMoveTargetState): Promise<void>
   now(): number
@@ -150,10 +170,14 @@ export async function answerBotMovePeer(
         }
         assertSource(state, device)
         // Imported is as good as running: the next unpack only starts it.
-        if (state.done || state.imported || state.importing) {
+        if (state.done || state.imported) {
           return { abandoned: false }
         }
         if (bot) {
+          // Rows a stopped unpack wrote aren't the bot's folder: take them back before it goes.
+          if (state.unpacking) {
+            await deps.undoUnpack(bot, state.unpacking)
+          }
           await deps.delete(bot.id)
         }
         return { abandoned: true }
@@ -182,55 +206,24 @@ export async function unpackBotMove(
     if (current.move?.step !== 'package' || !state.package) {
       throw new BotMoveStateError('The old bot hasn’t sent its package yet.')
     }
-    if (state.importing && !state.imported) {
-      throw new BotMoveError(
-        'An earlier unpack stopped while writing its items, so unpacking again could repeat them. Check the bot’s items, then delete it and start the move again, or finish by hand.'
-      )
-    }
     // Imported once: a retry after a failed start only starts the bot, never imports again.
     if (!state.imported) {
-      await deps.unpack(current, { ...state, package: state.package })
-      await deps.writeState({ ...state, importing: undefined, imported: true })
+      // An unpack that stopped partway is taken back first, then this one starts clean.
+      if (state.unpacking) {
+        await deps.undoUnpack(current, state.unpacking)
+        await deps.writeState({ ...state, unpacking: undefined })
+      }
+      await deps.unpack(current, { ...state, unpacking: undefined, package: state.package })
+      await deps.writeState({ ...state, unpacking: undefined, imported: true })
     }
     const started = await deps.update(current.id, (latest) => ({
       paused: false,
       move: nextBotMove(latest.move, { kind: 'unpacked' }) ?? null
     }))
     // The key goes with the package: nothing can open the carried file any more.
-    const { package: _opened, imported: _done, ...kept } = state
+    const { package: _opened, imported: _done, unpacking: _undo, ...kept } = state
     await deps.writeState({ ...kept, done: true })
     await deps.started(started, state)
     return started
   })
-}
-
-/** The rows' import, marked before it starts so an import whose end is never recorded is never
- *  repeated. The mark is taken back only when every write is known to have rolled back: a lost
- *  answer from the store may hide one that landed. */
-export async function importBotMoveRowsOnce<T>(input: {
-  state: BotMoveTargetState
-  writeState: (state: BotMoveTargetState) => Promise<void>
-  importWork: () => Promise<void>
-  importItems: () => Promise<T>
-  dropWork: () => Promise<void>
-  rolledBack: (error: unknown) => boolean
-}): Promise<T> {
-  await input.writeState({ ...input.state, importing: true })
-  try {
-    await input.importWork()
-  } catch (error) {
-    if (input.rolledBack(error)) {
-      await input.writeState(input.state)
-    }
-    throw error
-  }
-  try {
-    return await input.importItems()
-  } catch (error) {
-    if (input.rolledBack(error)) {
-      await input.dropWork()
-      await input.writeState(input.state)
-    }
-    throw error
-  }
 }

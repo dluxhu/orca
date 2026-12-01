@@ -1,8 +1,13 @@
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { claudeTranscriptFileFor, rehomeClaudeTranscript } from './bot-move-chats'
+import {
+  botMoveChatDestination,
+  claudeTranscriptFileFor,
+  rehomeClaudeTranscript,
+  rehomeGrokSession
+} from './bot-move-chats'
 
 let folder: string
 
@@ -69,5 +74,38 @@ describe('re-homing a Claude transcript', () => {
       newHome: '/y'
     })
     expect(await readFile(destination, 'utf8')).toBe(text)
+  })
+
+  it('files a Grok session under the new home, its summary pointing there, the rest as it was', async () => {
+    const oldHome = '/Users/a/.orca/bots/reviewer'
+    const newHome = '/home/b/.orca/bots/reviewer'
+    const source = join(folder, 'session')
+    await mkdir(join(source, 'notes'), { recursive: true })
+    const history = `${JSON.stringify({ role: 'user', text: `look in ${oldHome}` })}\n`
+    await writeFile(join(source, 'chat_history.jsonl'), history)
+    await writeFile(
+      join(source, 'summary.json'),
+      JSON.stringify({ info: { id: 's1', cwd: oldHome } })
+    )
+    await writeFile(join(source, 'notes', 'todo.md'), '- pack\n')
+    const destination = botMoveChatDestination(
+      { agent: 'grok', providerSessionId: 's1' },
+      newHome,
+      {
+        claudeProjects: join(folder, 'claude'),
+        grokSessions: join(folder, 'grok')
+      }
+    )!
+    expect(destination).toBe(join(folder, 'grok', encodeURIComponent(newHome), 's1'))
+    await rehomeGrokSession({ sourceFolder: source, destination, oldHome, newHome })
+    expect(JSON.parse(await readFile(join(destination, 'summary.json'), 'utf8')).info).toEqual({
+      id: 's1',
+      cwd: newHome
+    })
+    expect(await readFile(join(destination, 'chat_history.jsonl'), 'utf8')).toBe(history)
+    expect(await readFile(join(destination, 'notes', 'todo.md'), 'utf8')).toBe('- pack\n')
+    await expect(
+      rehomeGrokSession({ sourceFolder: source, destination, oldHome, newHome })
+    ).rejects.toThrow('bot-move-transcript-exists')
   })
 })

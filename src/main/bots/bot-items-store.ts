@@ -11,6 +11,7 @@ import { ownerCommentAttachmentBody } from './bot-item-comment-attachment-body'
 import { agentSessionAttachmentReferences } from '../native-chat/agent-session-attachments/agent-session-attachment-references'
 import { eventRecordOf } from './bot-items-rows'
 import {
+  dropBotItemRows,
   exportBotItemRows,
   importBotItemRows,
   type BotMoveItemRows,
@@ -78,6 +79,17 @@ export class BotItemsStore extends BotItemsOwner {
       )
     }
     return importBotItemRows(this.db, rows, rekey)
+  }
+
+  /** Takes back what importMoveRows wrote, by the uids it gave the items. */
+  dropMoveRows(uids: string[]): void {
+    if (this.readOnly) {
+      throw new BotItemError(
+        'items_read_only',
+        'Items were updated by a newer Orca; update Orca to change them.'
+      )
+    }
+    dropBotItemRows(this.db, uids)
   }
 
   shrinkMemory(): void {

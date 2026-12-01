@@ -15,18 +15,22 @@ import { closeBotSession, runtimeBotChats, startBotSession } from '../bot-chat-s
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import { BOT_AVATAR_FILE } from '../../../shared/bot-avatar'
 import {
-  importBotMoveRowsOnce,
+  EMPTY_BOT_MOVE_UNPACKING,
   type BotMoveTargetDeps,
-  type BotMoveTargetState
+  type BotMoveTargetState,
+  type BotMoveUnpacking
 } from './bot-move-target'
-import { botsDbRolledBack } from '../db-worker/bots-db-worker-client'
+import { botMoveNewRowIds } from './bot-move-row-ids'
 import { readBotMovePackage } from './bot-move-package-read'
 import {
   BotMoveChatsSchema,
+  botMoveChatDestination,
+  botMoveGrokSessionPath,
   botMoveTranscriptPath,
-  claudeTranscriptFileFor,
-  rehomeClaudeTranscript
+  rehomeClaudeTranscript,
+  rehomeGrokSession
 } from './bot-move-chats'
+import { resolveGrokSessionsDir } from '../../../shared/agent-hook-listener/providers/grok/grok-session-paths'
 import { BOT_MOVE_GENERATED_HOME_FILES } from './bot-move-home'
 import { BotMoveHeldMailSchema, botMoveFolder, botMoveRowSchemas } from './bot-move-source-runtime'
 import { botMoveStartedTurn } from './bot-move-texts'
@@ -46,7 +50,15 @@ const StateSchema = lazyZodSchema(() =>
     oldBotName: z.string(),
     sourceName: z.string(),
     package: z.object({ sha256: z.string(), key: z.string(), bytes: z.number() }).optional(),
-    importing: z.literal(true).optional(),
+    unpacking: z
+      .object({
+        homeChat: z.string().nullable(),
+        chats: z.array(z.string()),
+        transcripts: z.array(z.string()),
+        itemUids: z.array(z.string()),
+        workIds: z.array(z.string())
+      })
+      .optional(),
     imported: z.literal(true).optional(),
     done: z.literal(true).optional()
   })
@@ -104,6 +116,33 @@ async function resetHome(bot: Bot, home: string): Promise<void> {
   await writeBotHome(localBotHomeFilesystem, home, bot)
 }
 
+/** Takes back what an unpack did, in the order it did it backwards; each step is safe to repeat. */
+async function undoUnpack(
+  runtime: OrcaRuntimeService,
+  bot: Bot,
+  done: BotMoveUnpacking
+): Promise<void> {
+  if (done.homeChat) {
+    await runtime.bots.setChatSession(bot.id, done.homeChat)
+  }
+  if (done.itemUids.length > 0) {
+    await runtime.botItems.store().dropMoveRows(done.itemUids)
+  }
+  if (done.workIds.length > 0) {
+    await runtime.botWork.moveStore().dropMoveRows(done.workIds)
+  }
+  for (const sessionId of done.chats) {
+    await closeBotSession(runtime, sessionId).catch(() => undefined)
+  }
+  for (const path of done.transcripts) {
+    await rm(path, { recursive: true, force: true })
+  }
+  await resetHome(
+    runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot,
+    botHomeFolder(bot)
+  )
+}
+
 async function unpack(
   runtime: OrcaRuntimeService,
   bot: Bot,
@@ -125,10 +164,15 @@ async function unpack(
     throw error
   }
   const home = botHomeFolder(bot)
-  const transcripts: string[] = []
-  const chats: string[] = []
+  // Saved before each change, so a crash or a lost answer leaves an exact list to take back.
+  const done: BotMoveUnpacking = { ...EMPTY_BOT_MOVE_UNPACKING, homeChat: bot.chatSessionId }
+  const record = async (change: Partial<BotMoveUnpacking>) => {
+    Object.assign(done, change)
+    await writeMoveState({ ...state, unpacking: done })
+  }
   try {
-    const record = await readJson(join(staging, 'record', 'move.json'), MoveRecordSchema)
+    await record({})
+    const moveRecord = await readJson(join(staging, 'record', 'move.json'), MoveRecordSchema)
     const carried = await readJson(join(staging, 'record', 'chats.json'), BotMoveChatsSchema)
     await copyPath(join(staging, 'home'), home, { recursive: true, force: true }).catch(
       (error: NodeJS.ErrnoException) => {
@@ -137,27 +181,40 @@ async function unpack(
         }
       }
     )
-    const ids: Record<string, string> = { [record.botId]: bot.id }
-    const projects = claudeProjectsHostDirs()[0]!
+    const ids: Record<string, string> = { [moveRecord.botId]: bot.id }
     let homeChat: string | null = null
-    for (const chat of bot.agent === 'claude' ? carried.chats : []) {
-      const destination = claudeTranscriptFileFor(projects, home, chat.providerSessionId)
+    const roots = {
+      claudeProjects: claudeProjectsHostDirs()[0]!,
+      grokSessions: resolveGrokSessionsDir()
+    }
+    // A chat on another agent than the bot's can't be adopted as the bot's: it starts fresh.
+    for (const chat of carried.chats.filter((entry) => entry.agent === bot.agent)) {
+      const destination = botMoveChatDestination(chat, home, roots)
       if (!destination) {
         continue
       }
-      await rehomeClaudeTranscript({
-        sourcePath: join(staging, ...botMoveTranscriptPath(chat).split('/')),
-        destinationPath: destination,
-        oldHome: carried.oldHome,
-        newHome: home
-      })
-      transcripts.push(destination)
-      const sessionId = await startBotSession(runtime, bot, {
-        sessionId: randomUUID(),
+      await record({ transcripts: [...done.transcripts, destination] })
+      const from = (path: string) => join(staging, ...path.split('/'))
+      await (chat.agent === 'claude'
+        ? rehomeClaudeTranscript({
+            sourcePath: from(botMoveTranscriptPath(chat)),
+            destinationPath: destination,
+            oldHome: carried.oldHome,
+            newHome: home
+          })
+        : rehomeGrokSession({
+            sourceFolder: from(botMoveGrokSessionPath(chat)),
+            destination,
+            oldHome: carried.oldHome,
+            newHome: home
+          }))
+      const sessionId = randomUUID()
+      await record({ chats: [...done.chats, sessionId] })
+      await startBotSession(runtime, bot, {
+        sessionId,
         actsFor: { actsFor: [...OWNER_ACTS_FOR] },
         resumeFrom: { providerSessionId: chat.providerSessionId }
       })
-      chats.push(sessionId)
       ids[chat.sessionId] = sessionId
       if (chat.home) {
         homeChat = sessionId
@@ -169,7 +226,7 @@ async function unpack(
     const fallbackChatId = homeChat ?? bot.chatSessionId ?? ''
     const latest = runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot
     await writeBotHome(localBotHomeFilesystem, home, latest)
-    if (record.avatarUpload) {
+    if (moveRecord.avatarUpload) {
       const png = await readFile(join(home, BOT_AVATAR_FILE)).catch(() => null)
       if (png) {
         await runtime.bots
@@ -184,16 +241,15 @@ async function unpack(
     )
     const work = await readJson(join(staging, 'rows', 'work.json'), BotMoveRowsSchema)
     const items = await readJson(join(staging, 'rows', 'items.json'), BotMoveItemRowsSchema)
-    // The rows last: nothing after them can fail and leave them behind for a retry to repeat.
-    const workStore = runtime.botWork.moveStore()
-    const numbers = await importBotMoveRowsOnce({
-      state,
-      writeState: writeMoveState,
-      importWork: () => workStore.importMoveRows(work, { ids, fallbackChatId }),
-      importItems: () => runtime.botItems.store().importMoveRows(items, { ids, fallbackChatId }),
-      dropWork: () => workStore.dropMoveRows(bot.id),
-      rolledBack: botsDbRolledBack
+    // The rows' new ids are recorded before they are written, so they can be taken back exactly.
+    const newIds = botMoveNewRowIds(items.items, work)
+    await record({
+      itemUids: items.items.map((item) => newIds[String(item.uid)]!),
+      workIds: work.map((row) => newIds[String(row.id)]!)
     })
+    const rekey = { ids, fallbackChatId, newIds }
+    await runtime.botWork.moveStore().importMoveRows(work, rekey)
+    const numbers = await runtime.botItems.store().importMoveRows(items, rekey)
     // Kept in the home, so the first turn's facts and the held mail survive a turn that can't start.
     await writeFile(
       join(home, BOT_MOVE_NOTE_FILE),
@@ -201,7 +257,7 @@ async function unpack(
         source: state.sourceName,
         oldName: state.oldBotName,
         numbers,
-        checklist: record.checklist,
+        checklist: moveRecord.checklist,
         heldMail: held.map(
           (mail) => `From ${mail.from} (${mail.type}, ${mail.at}): ${mail.subject}\n${mail.body}`
         )
@@ -210,16 +266,10 @@ async function unpack(
       console.warn('[bots] a moved bot’s move note wasn’t written:', error)
     )
   } catch (error) {
-    if (bot.chatSessionId) {
-      await runtime.bots.setChatSession(bot.id, bot.chatSessionId).catch(() => undefined)
-    }
-    for (const sessionId of chats) {
-      await closeBotSession(runtime, sessionId).catch(() => undefined)
-    }
-    for (const path of transcripts) {
-      await rm(path, { force: true })
-    }
-    await resetHome(bot, home).catch(() => undefined)
+    // Taken back now; if that fails too, the saved list is taken back before the next unpack.
+    await undoUnpack(runtime, bot, done)
+      .then(() => writeMoveState({ ...state, unpacking: undefined }))
+      .catch((undo: unknown) => console.warn('[bots] a failed unpack wasn’t taken back yet:', undo))
     throw error
   } finally {
     await rm(staging, { recursive: true, force: true }).catch((error: unknown) =>
@@ -253,6 +303,7 @@ export function botMoveTargetDeps(runtime: OrcaRuntimeService): BotMoveTargetDep
     },
     writeState: writeMoveState,
     unpack: (bot, state) => unpack(runtime, bot, state),
+    undoUnpack: (bot, unpacking) => undoUnpack(runtime, bot, unpacking),
     started: async (bot, state) => {
       await rm(botMoveInbox(state.moveId), { recursive: true, force: true })
       const note = await readFile(join(botHomeFolder(bot), BOT_MOVE_NOTE_FILE), 'utf8').catch(
