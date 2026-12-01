@@ -34,5 +34,13 @@ export const LAZY_HOST_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
     [],
     async () => (await import('./sidebar-inputs/sidebar-repo-icons')).SIDEBAR_REPO_ICON_METHODS,
     { exactNames: ['sidebarInputs.repoIcons'] }
+  ),
+  // Before the 'nativeChat.' prefix group, which loads only NATIVE_CHAT_METHODS.
+  prefixRpcMethodGroup(
+    [],
+    async () =>
+      (await import('./native-chat/native-chat-mention-sessions'))
+        .NATIVE_CHAT_MENTION_SESSION_METHODS,
+    { exactNames: ['nativeChat.mentionSessions'] }
   )
 ]
