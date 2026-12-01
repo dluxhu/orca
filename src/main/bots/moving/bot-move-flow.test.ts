@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest'
+import type { Bot } from '../../../shared/bot-types'
+import { botTakesWork } from '../../../shared/bots/bot-move'
+import type { BotMovePeerParams } from '../../../shared/bots/bot-move-params'
+import {
+  cancelBotMove,
+  packBotMove,
+  startBotMove,
+  type BotMoveBotEdit,
+  type BotMoveSourceDeps
+} from './bot-move-flow'
+import {
+  answerBotMovePeer,
+  confirmBotMoveChannel,
+  markNewBotMoving,
+  unpackBotMove,
+  type BotMoveTargetDeps,
+  type BotMoveTargetState
+} from './bot-move-target'
+
+function bot(id: string, name: string): Bot {
+  return { id, name, paused: false, agent: 'claude', avatar: null } as unknown as Bot
+}
+
+function apply(current: Bot, edit: BotMoveBotEdit): Bot {
+  const { move, ...rest } = edit
+  const next: Bot = { ...current, ...rest }
+  if (move === null) {
+    delete next.move
+  } else if (move !== undefined) {
+    next.move = move
+  }
+  return next
+}
+
+/** Two computers in memory, with switches to make any step fail. */
+function world() {
+  const source = new Map<string, Bot>([['old-id', bot('old-id', 'reviewer')]])
+  const target = new Map<string, Bot>()
+  const states = new Map<string, BotMoveTargetState>()
+  const fail = new Set<string>()
+  const log: string[] = []
+  let reachable = true
+  let ids = 0
+  const check = (step: string) => {
+    if (fail.has(step)) {
+      throw new Error(`failed: ${step}`)
+    }
+  }
+  const targetDeps: BotMoveTargetDeps = {
+    bots: () => [...target.values()],
+    update: async (id, edit) => {
+      const next = apply(target.get(id)!, edit(target.get(id)!))
+      target.set(id, next)
+      return next
+    },
+    delete: async (id) => {
+      check('target-delete')
+      target.delete(id)
+    },
+    readState: async (moveId) => states.get(moveId) ?? null,
+    writeState: async (state) => {
+      states.set(state.moveId, state)
+    },
+    unpack: async () => {
+      check('unpack')
+      log.push('unpacked')
+    },
+    started: async () => {
+      log.push('started')
+    },
+    now: () => 1
+  }
+  const sourceDeps: BotMoveSourceDeps = {
+    bot: (id) => source.get(id),
+    update: async (id, edit) => {
+      check('source-update')
+      const next = apply(source.get(id)!, edit(source.get(id)!))
+      source.set(id, next)
+      return next
+    },
+    callPeer: async (_server, method, params) => {
+      if (!reachable) {
+        throw new Error('unreachable')
+      }
+      if (method === 'bots.create') {
+        check('create')
+        const made = bot(`new-${++ids}`, (params as { name: string }).name)
+        target.set(made.id, made)
+        const from = (params as { fromMove: Parameters<typeof markNewBotMoving>[2] }).fromMove
+        await markNewBotMoving(targetDeps, made, {
+          ...from,
+          sourceDevice: 'device-a',
+          peer: 'host-a'
+        })
+        return { bot: made }
+      }
+      return await answerBotMovePeer(targetDeps, params as BotMovePeerParams, 'device-a')
+    },
+    notReady: async () => [],
+    holdMail: async () => {
+      check('hold-mail')
+      log.push('held')
+    },
+    releaseMail: async () => {
+      log.push('released')
+    },
+    allowPeerAsks: async () => {},
+    pack: async () => {
+      check('pack')
+      return { path: '/outbox/p', sha256: 'a'.repeat(64), key: 'k'.repeat(43), bytes: 10 }
+    },
+    newId: () => 'move-1',
+    now: () => 1
+  }
+  const working = () =>
+    [...source.values(), ...target.values()].filter((entry) => botTakesWork(entry))
+  return {
+    source,
+    target,
+    fail,
+    log,
+    sourceDeps,
+    targetDeps,
+    working,
+    setReachable: (value: boolean) => {
+      reachable = value
+    }
+  }
+}
+
+const newBotId = (w: ReturnType<typeof world>) => [...w.target.keys()][0]!
+
+describe('bot move flow', () => {
+  it('runs a whole move with exactly one bot working at every step', async () => {
+    const w = world()
+    expect(w.working().map((entry) => entry.id)).toEqual(['old-id'])
+    await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    expect(w.working()).toEqual([])
+    expect(w.source.get('old-id')).toMatchObject({ name: 'reviewer (old)', paused: true })
+    expect(w.target.get(newBotId(w))).toMatchObject({ name: 'reviewer', paused: true })
+
+    await expect(packBotMove(w.sourceDeps, { botId: 'old-id' })).rejects.toThrow(
+      /confirmed a channel/
+    )
+    await expect(unpackBotMove(w.targetDeps, { botId: newBotId(w) })).rejects.toThrow(/package/)
+    await confirmBotMoveChannel(w.targetDeps, { botId: newBotId(w), channel: 'SSH' })
+    await packBotMove(w.sourceDeps, { botId: 'old-id' })
+    expect(w.working()).toEqual([])
+
+    await unpackBotMove(w.targetDeps, { botId: newBotId(w) })
+    expect(w.working().map((entry) => entry.id)).toEqual([newBotId(w)])
+    expect(w.target.get(newBotId(w))?.move).toBeUndefined()
+    expect(w.source.get('old-id')?.move).toMatchObject({ role: 'old', packedAt: 1 })
+    expect(w.log).toEqual(['held', 'unpacked', 'started'])
+
+    // Once the new bot runs, Cancel is refused: the old bot stays question-only.
+    await expect(cancelBotMove(w.sourceDeps, { botId: 'old-id' })).rejects.toThrow(/already runs/)
+    expect(w.working().map((entry) => entry.id)).toEqual([newBotId(w)])
+  })
+
+  it('rolls back by deleting the new bot first, then resuming the old one', async () => {
+    const w = world()
+    await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    await confirmBotMoveChannel(w.targetDeps, { botId: newBotId(w), channel: 'SSH' })
+    await packBotMove(w.sourceDeps, { botId: 'old-id' })
+
+    w.setReachable(false)
+    await expect(cancelBotMove(w.sourceDeps, { botId: 'old-id' })).rejects.toThrow(/Can’t reach/)
+    expect(w.working()).toEqual([])
+
+    w.setReachable(true)
+    w.fail.add('target-delete')
+    await expect(cancelBotMove(w.sourceDeps, { botId: 'old-id' })).rejects.toThrow()
+    expect(w.working()).toEqual([])
+
+    w.fail.delete('target-delete')
+    const restored = await cancelBotMove(w.sourceDeps, { botId: 'old-id' })
+    expect(restored).toMatchObject({ name: 'reviewer', paused: false })
+    expect(restored.move).toBeUndefined()
+    expect(w.target.size).toBe(0)
+    expect(w.working().map((entry) => entry.id)).toEqual(['old-id'])
+    expect(w.log).toEqual(['held', 'released'])
+  })
+
+  it('a failed unpack leaves the new bot moving, to be carried again', async () => {
+    const w = world()
+    await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    await confirmBotMoveChannel(w.targetDeps, { botId: newBotId(w), channel: 'SSH' })
+    await packBotMove(w.sourceDeps, { botId: 'old-id' })
+    w.fail.add('unpack')
+    await expect(unpackBotMove(w.targetDeps, { botId: newBotId(w) })).rejects.toThrow()
+    expect(w.working()).toEqual([])
+    w.fail.delete('unpack')
+    await unpackBotMove(w.targetDeps, { botId: newBotId(w) })
+    expect(w.working().map((entry) => entry.id)).toEqual([newBotId(w)])
+  })
+
+  it('a start that fails on either side leaves only the old bot, working as before', async () => {
+    for (const step of ['create', 'source-update', 'hold-mail']) {
+      const w = world()
+      w.fail.add(step)
+      await expect(
+        startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+      ).rejects.toThrow()
+      w.fail.delete(step)
+      expect(w.target.size).toBe(0)
+      expect(w.source.get('old-id')).toMatchObject({ name: 'reviewer', paused: false })
+      expect(w.working().map((entry) => entry.id)).toEqual(['old-id'])
+    }
+  })
+
+  it('a forced cancel can never let the leftover new bot start', async () => {
+    const w = world()
+    await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    await confirmBotMoveChannel(w.targetDeps, { botId: newBotId(w), channel: 'SSH' })
+    w.setReachable(false)
+    await cancelBotMove(w.sourceDeps, { botId: 'old-id', force: true })
+    w.setReachable(true)
+    await expect(packBotMove(w.sourceDeps, { botId: 'old-id' })).rejects.toThrow(/isn’t moving/)
+    await expect(unpackBotMove(w.targetDeps, { botId: newBotId(w) })).rejects.toThrow()
+    expect(w.working().map((entry) => entry.id)).toEqual(['old-id'])
+  })
+
+  it('only the computer that started the move may send its package or abandon it', async () => {
+    const w = world()
+    await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    await expect(
+      answerBotMovePeer(w.targetDeps, { action: 'abandon', moveId: 'move-1' }, 'device-x')
+    ).rejects.toThrow(/Only the computer/)
+    expect(w.target.size).toBe(1)
+  })
+})

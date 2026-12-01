@@ -1,0 +1,218 @@
+// The order a move's steps run in on each computer, so the bot never works on both: the new bot is
+// made (paused, moving) before the old one is renamed and paused; the new bot takes work only after
+// a package the old side sent once it was paused; the old bot goes back to work only once the new
+// bot is gone. Everything a computer does is behind the deps, so a test can run both sides.
+import type { Bot } from '../../../shared/bot-types'
+import { BOT_NAME_MAX_LENGTH } from '../../../shared/bot-types'
+import { type BotMove, nextBotMove, oldBotName } from '../../../shared/bots/bot-move'
+import type { BotMovePeerParams, BotMoveFromParams } from '../../../shared/bots/bot-move-params'
+
+export type BotMoveBotEdit = Partial<Pick<Bot, 'name' | 'paused'>> & { move?: BotMove | null }
+
+export type BotMoveSourceDeps = {
+  bot(botId: string): Bot | undefined
+  /** Saves the edit on the bot as it is now; `move: null` clears it. */
+  update(botId: string, edit: (bot: Bot) => BotMoveBotEdit): Promise<Bot>
+  /** A method on the paired server `server`; throws when it can't be reached or refuses. */
+  callPeer(server: string, method: string, params: unknown): Promise<unknown>
+  /** What can't move now, each in one sentence: a running turn, a running worker, unpushed work. */
+  notReady(bot: Bot): Promise<string[]>
+  /** Takes the mail waiting for the bot out of its chats, kept for the package; gives it back. */
+  holdMail(bot: Bot, moveId: string): Promise<void>
+  releaseMail(bot: Bot, moveId: string): Promise<void>
+  /** Lets the new bot ask the old one through the pairing without a card each time. */
+  allowPeerAsks(bot: Bot, server: string): Promise<void>
+  /** Packs the old bot into its outbox. */
+  pack(
+    bot: Bot,
+    moveId: string
+  ): Promise<{ path: string; sha256: string; key: string; bytes: number }>
+  newId(): string
+  now(): number
+}
+
+export class BotMoveError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'BotMoveError'
+  }
+}
+
+function requireBot(deps: Pick<BotMoveSourceDeps, 'bot'>, botId: string): Bot {
+  const bot = deps.bot(botId)
+  if (!bot) {
+    throw new BotMoveError('That bot is gone.')
+  }
+  return bot
+}
+
+/** Step 1 on the source: the new bot on `server`, then this one as `<name> (old)`. */
+export async function startBotMove(
+  deps: BotMoveSourceDeps,
+  input: { botId: string; server: string; sourceName: string }
+): Promise<{ bot: Bot; newBotId: string; moveId: string }> {
+  const bot = requireBot(deps, input.botId)
+  if (bot.move) {
+    throw new BotMoveError(`${bot.name} is already in a move.`)
+  }
+  const blockers = await deps.notReady(bot)
+  if (blockers.length > 0) {
+    throw new BotMoveError(blockers.join(' '))
+  }
+  const moveId = deps.newId()
+  const oldName = oldBotName(bot.name, BOT_NAME_MAX_LENGTH)
+  const fromMove: BotMoveFromParams = {
+    moveId,
+    sourceName: input.sourceName,
+    oldBotName: oldName,
+    oldBotId: bot.id
+  }
+  const created = await deps.callPeer(input.server, 'bots.create', {
+    ...botMoveCreateSettings(bot),
+    fromMove
+  })
+  const newBotId = createdBotId(created)
+  try {
+    const old = await deps.update(bot.id, (current) => ({
+      name: oldName,
+      paused: true,
+      move: nextBotMove(current.move, {
+        kind: 'start',
+        id: moveId,
+        peer: input.server,
+        peerBot: bot.name,
+        name: current.name,
+        paused: current.paused,
+        at: deps.now()
+      })
+    }))
+    await deps.holdMail(old, moveId)
+    await deps.allowPeerAsks(old, input.server)
+    return { bot: old, newBotId, moveId }
+  } catch (error) {
+    // The old bot may still be working: take the new one away so the two never both run.
+    await deps
+      .callPeer(input.server, 'bots.move.peer', {
+        action: 'abandon',
+        moveId
+      } satisfies BotMovePeerParams)
+      .catch(() => undefined)
+    await restoreOldBot(deps, bot.id, moveId).catch(() => undefined)
+    throw error
+  }
+}
+
+function createdBotId(answer: unknown): string {
+  const id =
+    typeof answer === 'object' && answer !== null && 'bot' in answer
+      ? (answer as { bot?: { id?: unknown } }).bot?.id
+      : undefined
+  if (typeof id !== 'string' || !id) {
+    throw new BotMoveError('The other computer didn’t make the new bot.')
+  }
+  return id
+}
+
+/** What the new bot is made with: the settings its record carries, applied by bots.create. */
+export function botMoveCreateSettings(bot: Bot) {
+  return {
+    name: bot.name,
+    agent: bot.agent,
+    ...(bot.launch ? { launch: bot.launch } : {}),
+    ...(bot.permissionMode ? { permissionMode: bot.permissionMode } : {}),
+    avatar: bot.avatar,
+    ...(bot.avatarColor ? { avatarColor: bot.avatarColor } : {}),
+    ...(bot.avatarOutfit ? { avatarOutfit: bot.avatarOutfit } : {})
+  }
+}
+
+async function restoreOldBot(deps: BotMoveSourceDeps, botId: string, moveId: string): Promise<Bot> {
+  const bot = requireBot(deps, botId)
+  if (bot.move?.id !== moveId || bot.move.role !== 'old') {
+    return bot
+  }
+  const before = bot.move.before
+  const restored = await deps.update(botId, (current) => ({
+    ...(before ? { name: before.name, paused: before.paused } : {}),
+    move: nextBotMove(current.move, { kind: 'cancelled' }) ?? null
+  }))
+  await deps.releaseMail(restored, moveId)
+  return restored
+}
+
+/** Cancel: the new bot is deleted on the other computer first, and only then does the old bot get its
+ *  name back and go back to work. Refused once the new bot runs there: that is a move back. `force`
+ *  is for a target that is gone for good, and the owner's word that the new bot never ran. */
+export async function cancelBotMove(
+  deps: BotMoveSourceDeps,
+  input: { botId: string; force?: boolean }
+): Promise<Bot> {
+  const bot = requireBot(deps, input.botId)
+  const move = bot.move
+  if (move?.role !== 'old') {
+    throw new BotMoveError(`${bot.name} isn’t moving away.`)
+  }
+  if (!input.force) {
+    const answer = await deps
+      .callPeer(move.peer, 'bots.move.peer', {
+        action: 'abandon',
+        moveId: move.id
+      } satisfies BotMovePeerParams)
+      .catch(() => {
+        throw new BotMoveError(
+          `Can’t reach ${move.peer} to delete the new bot, so ${move.before?.name ?? bot.name} stays as it is. Try again once ${move.peer} is back.`
+        )
+      })
+    if (!isAbandoned(answer)) {
+      throw new BotMoveError(
+        `The new bot already runs on ${move.peer}. To bring it back, move it from there to this computer.`
+      )
+    }
+  }
+  return await restoreOldBot(deps, bot.id, move.id)
+}
+
+function isAbandoned(answer: unknown): boolean {
+  return (
+    typeof answer === 'object' &&
+    answer !== null &&
+    (answer as { abandoned?: unknown }).abandoned === true
+  )
+}
+
+/** Packs the old bot once the owner confirmed a channel on the new bot's side, and hands the key and
+ *  hash to the new bot's computer. Returns the outbox file for the bots to carry. */
+export async function packBotMove(
+  deps: BotMoveSourceDeps,
+  input: { botId: string }
+): Promise<{ path: string; bytes: number }> {
+  const bot = requireBot(deps, input.botId)
+  const move = bot.move
+  if (move?.role !== 'old') {
+    throw new BotMoveError(`${bot.name} isn’t moving away.`)
+  }
+  const state = await deps.callPeer(move.peer, 'bots.move.peer', {
+    action: 'state',
+    moveId: move.id
+  } satisfies BotMovePeerParams)
+  const step =
+    typeof state === 'object' && state !== null ? (state as { step?: unknown }).step : undefined
+  if (step === 'channel') {
+    throw new BotMoveError('The owner hasn’t confirmed a channel on the new bot’s side yet.')
+  }
+  if (step !== 'carry' && step !== 'package') {
+    throw new BotMoveError(`The new bot on ${move.peer} isn’t waiting for a package.`)
+  }
+  const packed = await deps.pack(bot, move.id)
+  await deps.callPeer(move.peer, 'bots.move.peer', {
+    action: 'package',
+    moveId: move.id,
+    sha256: packed.sha256,
+    key: packed.key,
+    bytes: packed.bytes
+  } satisfies BotMovePeerParams)
+  await deps.update(bot.id, (current) => ({
+    move: nextBotMove(current.move, { kind: 'packed', at: deps.now() }) ?? null
+  }))
+  return { path: packed.path, bytes: packed.bytes }
+}
