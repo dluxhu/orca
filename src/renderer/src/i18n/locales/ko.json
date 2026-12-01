@@ -13285,7 +13285,6 @@
           "devChannelUnsupportedAria": "{{value0}}({{value1}}만 해당)",
           "devChannelUnsupported": "‘{{value0}}’ 채널의 버전은 {{value1}}용으로만 제공됩니다. Linux에서는 {{stable}} 또는 {{rc}} 채널을 사용하세요.",
           "downloadInstaller": "설치 프로그램 다운로드",
-          "manualInstallHint": "‘{{value0}}’ 채널의 버전은 Windows에서 서명되지 않았으므로 앱 내 업데이트 기능으로는 서명된 버전 위에 설치할 수 없습니다. 다운로드한 설치 프로그램을 한 번 실행하세요. Windows에서 알 수 없는 게시자 경고가 표시됩니다. 이후에는 ‘{{stable}}’ 채널로 돌아가는 경우를 포함해 여기서 버전을 전환할 수 있습니다.",
           "stableLabel": "안정판",
           "stableDescription": "일반 사용자를 위한 안정 버전입니다.",
           "rcLabel": "RC",
