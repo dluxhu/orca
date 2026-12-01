@@ -15,6 +15,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { TranslationScopeProvider } from '@/i18n/translation-scope-provider'
 import { showChatOpenUnavailable } from '@/lib/agent-session/open/chat-open-failure-toast'
 import { MessageRow } from './NativeChatMessageRow'
+import { NativeChatMentionNamesContext } from '../../native-chat-markdown-mentions'
 import { serializeNativeChatAgentReferences } from '../../composer/pickers/native-chat-agent-reference-send'
 import { AgentReferencePillContent } from '../../composer/editor/native-chat-agent-reference'
 import { agentReferenceNote } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
@@ -309,4 +310,57 @@ it('opens the terminal of a plain shell mention', async () => {
     { kind: 'local' },
     expect.anything()
   )
+})
+
+it('keeps a longer name that starts with a mention as text', () => {
+  const shown = bubble(
+    send(['ask ', { label: 'Ann', kind: 'terminal', address: 'term_a1' }, ', not @Annette'])
+  )
+  expect(shown.querySelectorAll('[data-slot="badge"]')).toHaveLength(1)
+  expect(shown.textContent).toContain(', not @Annette')
+})
+
+it('keeps a mention in code as it was typed', () => {
+  const shown = bubble(
+    send([
+      'ask ',
+      { label: 'Build_terminal', kind: 'terminal', address: 'term_b1' },
+      ', see `@Build_terminal`'
+    ])
+  )
+  expect(shown.querySelector('code')).toHaveTextContent(/^@Build_terminal$/)
+})
+
+const ROOM_NAMES = ['Ann']
+
+it('gives a mention its open chip when a room member has the same name', () => {
+  render(
+    <TooltipProvider>
+      <NativeChatMentionNamesContext.Provider value={ROOM_NAMES}>
+        <NativeChatVisualOwnerContext.Provider value={LOCAL_CHAT}>
+          <MessageRow
+            message={{
+              id: 'sent',
+              role: 'user',
+              timestamp: 0,
+              source: 'transcript',
+              blocks: [
+                {
+                  type: 'text',
+                  text: send([
+                    'ask ',
+                    { label: 'Ann', kind: 'chat', address: 'orca_session_id:chat_aaaaaaaa' }
+                  ])
+                }
+              ]
+            }}
+            expandSignal={false}
+            onScrollMessageToTop={vi.fn()}
+          />
+        </NativeChatVisualOwnerContext.Provider>
+      </NativeChatMentionNamesContext.Provider>
+    </TooltipProvider>,
+    { wrapper: TranslationScopeProvider }
+  )
+  expect(screen.getByRole('button', { name: 'Open Ann' })).toBeInTheDocument()
 })
