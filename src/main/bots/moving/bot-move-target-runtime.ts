@@ -14,7 +14,12 @@ import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from '../bot-home
 import { closeBotSession, runtimeBotChats, startBotSession } from '../bot-chat-session'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
 import { BOT_AVATAR_FILE } from '../../../shared/bot-avatar'
-import type { BotMoveTargetDeps, BotMoveTargetState } from './bot-move-target'
+import {
+  importBotMoveRowsOnce,
+  type BotMoveTargetDeps,
+  type BotMoveTargetState
+} from './bot-move-target'
+import { botsDbRolledBack } from '../db-worker/bots-db-worker-client'
 import { readBotMovePackage } from './bot-move-package-read'
 import {
   BotMoveChatsSchema,
@@ -181,17 +186,14 @@ async function unpack(
     const items = await readJson(join(staging, 'rows', 'items.json'), BotMoveItemRowsSchema)
     // The rows last: nothing after them can fail and leave them behind for a retry to repeat.
     const workStore = runtime.botWork.moveStore()
-    // Marked first: if the end of this import is never recorded, no retry imports the rows twice.
-    await writeMoveState({ ...state, importing: true })
-    await workStore.importMoveRows(work, { ids, fallbackChatId })
-    let numbers: Record<number, number>
-    try {
-      numbers = await runtime.botItems.store().importMoveRows(items, { ids, fallbackChatId })
-    } catch (error) {
-      await workStore.dropMoveRows(bot.id)
-      await writeMoveState(state)
-      throw error
-    }
+    const numbers = await importBotMoveRowsOnce({
+      state,
+      writeState: writeMoveState,
+      importWork: () => workStore.importMoveRows(work, { ids, fallbackChatId }),
+      importItems: () => runtime.botItems.store().importMoveRows(items, { ids, fallbackChatId }),
+      dropWork: () => workStore.dropMoveRows(bot.id),
+      rolledBack: botsDbRolledBack
+    })
     // Kept in the home, so the first turn's facts and the held mail survive a turn that can't start.
     await writeFile(
       join(home, BOT_MOVE_NOTE_FILE),

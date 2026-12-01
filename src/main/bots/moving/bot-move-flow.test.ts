@@ -13,6 +13,7 @@ import {
 import {
   answerBotMovePeer,
   confirmBotMoveChannel,
+  importBotMoveRowsOnce,
   markNewBotMoving,
   unpackBotMove,
   type BotMoveTargetDeps,
@@ -328,5 +329,64 @@ describe('bot move flow', () => {
     expect(w.log).not.toContain('unpacked')
     await expect(cancelBotMove(w.sourceDeps, { botId: 'old-id' })).rejects.toThrow(/already runs/)
     expect(w.working()).toEqual([])
+  })
+})
+
+describe('the target’s row import', () => {
+  const state: BotMoveTargetState = {
+    moveId: 'm',
+    botId: 'b',
+    sourceDevice: 'd',
+    oldBotId: 'o',
+    oldBotName: 'o (old)',
+    sourceName: 'host-a'
+  }
+  const run = async (failure: { at: 'work' | 'items'; rolledBack: boolean }) => {
+    let saved: BotMoveTargetState = state
+    let dropped = false
+    const lost = new Error('no answer')
+    await importBotMoveRowsOnce({
+      state,
+      writeState: async (next) => {
+        saved = next
+      },
+      importWork: async () => {
+        if (failure.at === 'work') {
+          throw lost
+        }
+      },
+      importItems: async () => {
+        if (failure.at === 'items') {
+          throw lost
+        }
+      },
+      dropWork: async () => {
+        dropped = true
+      },
+      rolledBack: () => failure.rolledBack
+    }).catch(() => undefined)
+    return { importing: saved.importing === true, dropped }
+  }
+
+  it('keeps its mark when a store’s answer was lost, since the write may have landed', async () => {
+    expect(await run({ at: 'items', rolledBack: false })).toEqual({
+      importing: true,
+      dropped: false
+    })
+    expect(await run({ at: 'work', rolledBack: false })).toEqual({
+      importing: true,
+      dropped: false
+    })
+  })
+
+  it('takes the mark back when the store refused and rolled back', async () => {
+    expect(await run({ at: 'items', rolledBack: true })).toEqual({
+      importing: false,
+      dropped: true
+    })
+    expect(await run({ at: 'work', rolledBack: true })).toEqual({
+      importing: false,
+      dropped: false
+    })
   })
 })

@@ -203,3 +203,34 @@ export async function unpackBotMove(
     return started
   })
 }
+
+/** The rows' import, marked before it starts so an import whose end is never recorded is never
+ *  repeated. The mark is taken back only when every write is known to have rolled back: a lost
+ *  answer from the store may hide one that landed. */
+export async function importBotMoveRowsOnce<T>(input: {
+  state: BotMoveTargetState
+  writeState: (state: BotMoveTargetState) => Promise<void>
+  importWork: () => Promise<void>
+  importItems: () => Promise<T>
+  dropWork: () => Promise<void>
+  rolledBack: (error: unknown) => boolean
+}): Promise<T> {
+  await input.writeState({ ...input.state, importing: true })
+  try {
+    await input.importWork()
+  } catch (error) {
+    if (input.rolledBack(error)) {
+      await input.writeState(input.state)
+    }
+    throw error
+  }
+  try {
+    return await input.importItems()
+  } catch (error) {
+    if (input.rolledBack(error)) {
+      await input.dropWork()
+      await input.writeState(input.state)
+    }
+    throw error
+  }
+}
