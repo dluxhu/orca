@@ -68,7 +68,8 @@ export function botNameFromExportFolder(path: string): string | null {
 
 /** Orca's first turn to a bot made from another app's bot: setup becomes the import. */
 export function botImportKickoff(from: BotImportedFrom, botName: string): string {
-  const app = BOT_IMPORT_APP_LABELS[from.app]
+  // A bot moved from another computer runs no first-run setup; named for completeness.
+  const app = from.app === 'orca' ? 'Orca on another computer' : BOT_IMPORT_APP_LABELS[from.app]
   const where =
     from.app === 'export'
       ? [
