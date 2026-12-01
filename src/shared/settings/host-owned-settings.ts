@@ -1,6 +1,9 @@
 import * as z from 'zod'
 import type { GlobalSettings } from './global-settings-types'
-import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
+import {
+  DEFAULT_NATIVE_CHAT_BACKGROUND_IDLE_STOP_MINUTES,
+  DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES
+} from '../native-chat/settings/native-chat-idle-stop'
 
 /** Settings a host reads for its own work, so Settings edits them on the host its picker names. */
 const HostOwnedSettingsSchema = z.object({
@@ -15,6 +18,7 @@ const HostOwnedSettingsSchema = z.object({
   deleteAgentTranscriptsWithWorkspace: z.boolean(),
   nativeChatAutoContinueAfterUsageLimit: z.boolean(),
   nativeChatIdleStopMinutes: z.number().min(0),
+  nativeChatBackgroundIdleStopMinutes: z.number().min(0),
   nativeChatInheritShellEnvironment: z.boolean(),
   // Names are filtered when a chat starts (normalizeNativeChatShellEnvironmentVariables).
   nativeChatShellEnvironmentVariables: z.array(z.string()),
@@ -41,6 +45,7 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   deleteAgentTranscriptsWithWorkspace: false,
   nativeChatAutoContinueAfterUsageLimit: false,
   nativeChatIdleStopMinutes: DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES,
+  nativeChatBackgroundIdleStopMinutes: DEFAULT_NATIVE_CHAT_BACKGROUND_IDLE_STOP_MINUTES,
   nativeChatInheritShellEnvironment: true,
   nativeChatShellEnvironmentVariables: [],
   agentDefaultSurface: 'terminal',
