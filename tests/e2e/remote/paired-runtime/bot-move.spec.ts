@@ -112,6 +112,7 @@ async function startServer(root: string, stub: string): Promise<Server> {
 
 /** A call on this desktop's own runtime, as its windows make it: the owner's. */
 async function local<T>(page: Page, method: string, params: unknown): Promise<T> {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each caller names the method whose result it reads, as the CLI's typed calls do.
   return page.evaluate(
     async ({ method, params }) => {
       const response = await window.api.runtime.call({ method, params })
@@ -131,6 +132,7 @@ async function onB<T>(
   method: string,
   params: unknown
 ): Promise<T> {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: each caller names the method whose result it reads, as the CLI's typed calls do.
   return page.evaluate(
     async ({ environmentId, method, params }) => {
       const response = await window.api.runtimeEnvironments.call({
@@ -155,6 +157,7 @@ async function openBotChat(page: Page, name: string): Promise<void> {
 test('a bot moves to a paired computer by its cards, and a second move is cancelled from its card', async ({
   orcaPage: page
 }) => {
+  // Two Orcas start, pair and move two bots: well past the default per-test timeout.
   test.setTimeout(300_000)
   const root = mkdtempSync(path.join(os.tmpdir(), 'orca-bot-move-'))
   const stubFolder = path.join(root, 'stub')

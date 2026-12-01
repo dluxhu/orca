@@ -163,7 +163,9 @@ function ChannelSetup({ bot, setup }: { bot: Bot; setup: readonly string[] }): R
           'components.native-chat.botMove.howToFolder',
           'Shared folder: mount the same folder on both computers.'
         )
-      default:
+      case 'google':
+      case 'connector':
+      case 'other':
         return null
     }
   }

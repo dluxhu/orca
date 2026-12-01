@@ -46,19 +46,23 @@ function useMoveStatus(bot: Bot): BotMoveStatus | null {
   return status
 }
 
+/** One owner press on the bot's host; a refusal shows as a toast. */
+function pressMove(hostId: Bot['hostId'], params: BotMoveOwnerActionParams): Promise<void> {
+  return callBotRpc({ hostId }, 'bots.move.owner', params).then(
+    () => undefined,
+    (error: unknown) => {
+      toast.error(botErrorMessage(error))
+    }
+  )
+}
+
 export function BotMoveSection({ bot }: { bot: Bot }): React.JSX.Element | null {
   const status = useMoveStatus(bot)
   const [busy, setBusy] = useState(false)
   const press = useCallback(
-    async (params: BotMoveOwnerActionParams): Promise<void> => {
+    (params: BotMoveOwnerActionParams): Promise<void> => {
       setBusy(true)
-      try {
-        await callBotRpc({ hostId: bot.hostId }, 'bots.move.owner', params)
-      } catch (error) {
-        toast.error(botErrorMessage(error))
-      } finally {
-        setBusy(false)
-      }
+      return pressMove(bot.hostId, params).then(() => setBusy(false))
     },
     [bot.hostId]
   )
