@@ -74,7 +74,7 @@ async function startServer(root: string, stub: string): Promise<Server> {
   void _unused
   const isolation = createElectronHomeIsolation({
     inheritedEnv: cleanEnv,
-    launchEnv: { NODE_ENV: 'development', ORCA_E2E_HEADLESS: '1' },
+    launchEnv: { NODE_ENV: 'development', ORCA_E2E_HEADLESS: '1', ORCA_BACKGROUND_LAUNCH: '1' },
     extraEnv: {},
     userDataDir
   })
@@ -94,20 +94,26 @@ async function startServer(root: string, stub: string): Promise<Server> {
       )
     )
   })
-  const stdout = app.process().stdout!
-  let text = ''
-  const pairingUrl = await new Promise<string>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`host-b not ready: ${text}`)), 120_000)
-    stdout.on('data', (chunk: Buffer) => {
-      text += chunk.toString('utf8')
-      const match = /"url"\s*:\s*"(orca:\/\/[^"]+)"/.exec(text)
-      if (match) {
-        clearTimeout(timer)
-        resolve(match[1]!)
-      }
+  // A server that never says it is ready is stopped here, since the caller never gets it back.
+  try {
+    const stdout = app.process().stdout!
+    let text = ''
+    const pairingUrl = await new Promise<string>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`host-b not ready: ${text}`)), 120_000)
+      stdout.on('data', (chunk: Buffer) => {
+        text += chunk.toString('utf8')
+        const match = /"url"\s*:\s*"(orca:\/\/[^"]+)"/.exec(text)
+        if (match) {
+          clearTimeout(timer)
+          resolve(match[1]!)
+        }
+      })
     })
-  })
-  return { app, userDataDir, env: isolation.env, pairingUrl }
+    return { app, userDataDir, env: isolation.env, pairingUrl }
+  } catch (error) {
+    await stopServeElectronAppForE2E(app).catch(() => undefined)
+    throw error
+  }
 }
 
 /** A call on this desktop's own runtime, as its windows make it: the owner's. */
@@ -195,6 +201,7 @@ test('a bot moves to a paired computer by its cards, and a second move is cancel
     // The owner presses Move on the card in the bot's chat.
     await openBotChat(page, 'mover')
     await page.getByRole('button', { name: 'Move to host-b' }).click()
+    await expect(page.getByText('Moving to host-b').first()).toBeVisible()
     await expect
       .poll(async () => (await botsOn('a')).find((bot) => bot.id === mover.id)?.name)
       .toBe('mover (old)')
@@ -237,6 +244,7 @@ test('a bot moves to a paired computer by its cards, and a second move is cancel
     // The owner presses the channel card, in the new bot's chat on host-b, in this window.
     await openBotChat(page, 'mover')
     await page.getByRole('button', { name: 'Use a local copy' }).click()
+    await expect(page.getByText('Confirmed: a local copy')).toBeVisible()
     await expect
       .poll(async () => (await botsOn('b')).find((bot) => bot.id === newBot.id)?.move?.step)
       .toBe('carry')
@@ -272,6 +280,8 @@ test('a bot moves to a paired computer by its cards, and a second move is cancel
       .poll(async () => (await botsOn('b')).some((bot) => bot.name === 'stayer'))
       .toBe(true)
     await page.getByRole('button', { name: 'Cancel move' }).click()
+    // The card offers the move again: the bot is back as it was.
+    await expect(page.getByRole('button', { name: 'Move to host-b' })).toBeVisible()
     await expect
       .poll(async () => (await botsOn('b')).some((bot) => bot.name === 'stayer'))
       .toBe(false)
@@ -289,6 +299,7 @@ test('a bot moves to a paired computer by its cards, and a second move is cancel
     await page.locator('[data-settings-page="computer"]').first().click()
     await expect(page.getByText('Moved', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Keep, no reminders' }).click()
+    await expect(page.getByText('Kept', { exact: true })).toBeVisible()
     await expect
       .poll(async () => (await botsOn('a')).find((bot) => bot.id === mover.id)?.move)
       .toMatchObject({ keep: true })

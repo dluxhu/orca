@@ -9,5 +9,7 @@ describe('a channel one setup step away', () => {
     expect(botMoveSetupKind('Tailscale file sending is off')).toBe('tailscale')
     expect(botMoveSetupKind('a shared folder both mount')).toBe('folder')
     expect(botMoveSetupKind('USB stick')).toBe('other')
+    expect(botMoveSetupKind('Copy using a USB drive')).toBe('other')
+    expect(botMoveSetupKind('Mount a network drive')).toBe('folder')
   })
 })

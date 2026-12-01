@@ -63,7 +63,7 @@ export type BotMoveSetupKind = 'google' | 'connector' | 'ssh' | 'tailscale' | 'f
 
 export function botMoveSetupKind(entry: string): BotMoveSetupKind {
   const text = entry.toLowerCase()
-  if (/google|drive/.test(text)) {
+  if (/google|gdrive/.test(text)) {
     return 'google'
   }
   if (/slack|linear|github|connector|composio/.test(text)) {
@@ -75,5 +75,5 @@ export function botMoveSetupKind(entry: string): BotMoveSetupKind {
   if (/tailscale|taildrop/.test(text)) {
     return 'tailscale'
   }
-  return /shared folder|network folder|smb|nfs|mount/.test(text) ? 'folder' : 'other'
+  return /shared folder|network (folder|drive|share)|smb|nfs|mount/.test(text) ? 'folder' : 'other'
 }

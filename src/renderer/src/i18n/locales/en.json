@@ -31234,7 +31234,9 @@
       "pack": "Pack",
       "unpack": "Unpack",
       "keep": "Keep, no reminders",
-      "cancel": "Cancel move"
+      "cancel": "Cancel move",
+      "checkAgain": "Check again",
+      "kept": "Kept"
     }
   },
   "plugins": {

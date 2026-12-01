@@ -59,6 +59,9 @@ export async function readBotMoveHome(home: string): Promise<BotMoveHome> {
               out.secrets.push(`home/${inPackage}:${flag.line}`)
             }
           }
+          // The bytes that passed the scan are the ones packed: an edit after it can't slip in.
+          out.entries.push({ path: `home/${inPackage}`, bytes })
+          continue
         }
       }
       out.entries.push({ path: `home/${inPackage}`, sourcePath: path })

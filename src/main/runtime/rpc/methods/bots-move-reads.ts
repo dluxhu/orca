@@ -88,6 +88,7 @@ async function botMoveStatus(runtime: OrcaRuntimeService, bot: Bot): Promise<Bot
     peerStep: await peerStep(runtime, bot),
     channel: move.channel ?? null,
     packed: move.packedAt !== undefined,
+    kept: move.keep === true,
     folder: move.role === 'old' ? join(botMoveFolder(move.id), 'outbox') : botMoveInbox(move.id)
   }
 }

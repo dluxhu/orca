@@ -70,7 +70,7 @@ export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: B
     const files =
       agent === 'claude'
         ? [{ path: botMoveTranscriptPath(chat), sourcePath: path }]
-        : await folderEntries(dirname(path), botMoveGrokSessionPath(chat)).catch(() => [])
+        : await folderEntries(dirname(path), botMoveGrokSessionPath(chat))
     if (files.length > 0) {
       found.push({ ...chat, files })
     }

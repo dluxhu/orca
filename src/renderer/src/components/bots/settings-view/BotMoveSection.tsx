@@ -1,7 +1,7 @@
 // Move to another computer, on the bot's Computer page: pick a paired computer, see what goes and
 // what to update after, and press Move; during a move, where it stands, with Pack, Unpack and
 // Cancel for a package the owner carries by hand. Every press is an owner-only call on the bot's host.
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRightLeft, Copy, FolderOpen, ListChecks } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -96,7 +96,10 @@ function StartMove({
       .then((answer) => setServers(answer.servers))
       .catch(() => setServers([]))
   }, [bot.hostId])
+  // The computer last asked about: a slower answer for one picked before is dropped.
+  const asked = useRef<string | null>(null)
   const choose = (next: string): void => {
+    asked.current = next
     setTo(next)
     setPreview(null)
     void callBotRpc<BotMovePreview>({ hostId: bot.hostId }, 'bots.move.read', {
@@ -104,7 +107,11 @@ function StartMove({
       botId: bot.id,
       to: next
     })
-      .then(setPreview)
+      .then((answer) => {
+        if (asked.current === next) {
+          setPreview(answer)
+        }
+      })
       .catch((error: unknown) => toast.error(botErrorMessage(error)))
   }
   const target = servers?.find((server) => server.to === to)
@@ -163,14 +170,20 @@ function StartMove({
           wrapDetail
           wrapEnd
           end={
-            <Button
-              type="button"
-              size="sm"
-              disabled={busy || preview.blockers.length > 0}
-              onClick={() => void press({ action: 'start', botId: bot.id, to })}
-            >
-              {t('bots.move.move', 'Move to {{computer}}', { computer: target?.name ?? to })}
-            </Button>
+            preview.blockers.length > 0 ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => choose(to)}>
+                {t('bots.move.checkAgain', 'Check again')}
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                disabled={busy}
+                onClick={() => void press({ action: 'start', botId: bot.id, to })}
+              >
+                {t('bots.move.move', 'Move to {{computer}}', { computer: target?.name ?? to })}
+              </Button>
+            )
           }
         />
       ) : null}
@@ -295,7 +308,9 @@ function MoveUnderWay({
                 {t('bots.move.unpack', 'Unpack')}
               </Button>
             ) : null}
-            {moved ? (
+            {moved && status.kept ? (
+              <span className="text-xs text-muted-foreground">{t('bots.move.kept', 'Kept')}</span>
+            ) : moved ? (
               <Button
                 type="button"
                 variant="outline"

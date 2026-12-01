@@ -123,4 +123,24 @@ describe('moving a bot’s items', () => {
     ).toBe(0)
     expect(target.prepare('SELECT COUNT(*) AS n FROM item_events').get()?.n).toBe(before)
   })
+
+  it('refuses rows that aren’t the moving bot’s own', () => {
+    const source = itemsDb()
+    addItem(source, { uid: 'a', number: 1, owner: 'old', chat: 'h' })
+    const rows = exportBotItemRows(source, 'old')
+    const target = itemsDb()
+    const rekey = { ids: { old: 'new' }, fallbackChatId: 'h', ownerBotId: 'old' }
+    expect(() =>
+      importBotItemRows(
+        target,
+        { ...rows, items: [{ ...rows.items[0], owner_bot_id: 'someone' }] },
+        rekey
+      )
+    ).toThrow('bot-move-rows-scope')
+    expect(() =>
+      importBotItemRows(target, { ...rows, events: [{ ...rows.events[0], item_uid: 'x' }] }, rekey)
+    ).toThrow('bot-move-rows-scope')
+    expect(target.prepare('SELECT COUNT(*) AS n FROM items').get()?.n).toBe(0)
+    expect(importBotItemRows(target, rows, rekey)).toEqual({ 1: 1 })
+  })
 })

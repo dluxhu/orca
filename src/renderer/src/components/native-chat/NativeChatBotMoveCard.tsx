@@ -175,8 +175,10 @@ function ChannelSetup({ bot, setup }: { bot: Bot; setup: readonly string[] }): R
         const kind = botMoveSetupKind(entry)
         return (
           <div key={entry} className="flex min-w-0 items-center justify-between gap-3 text-xs">
+            {/* The bot's own words first: they can name a port or a rule the general advice can't. */}
             <span className="min-w-0 text-muted-foreground [overflow-wrap:anywhere]">
-              {howTo(entry) ?? entry}
+              {entry}
+              {howTo(entry) ? <span className="block">{howTo(entry)}</span> : null}
             </span>
             {kind === 'google' || kind === 'connector' ? (
               <Button

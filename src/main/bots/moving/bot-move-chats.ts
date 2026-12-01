@@ -4,8 +4,8 @@
 // its summary. Only that one path is rewritten; anything else naming the old home stays as history.
 // Native chat then adopts the re-homed conversation, which rebuilds Orca's view of it.
 import { createReadStream, createWriteStream } from 'node:fs'
-import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { mkdir, open, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { Transform } from 'node:stream'
 import { StringDecoder } from 'node:string_decoder'
 import { pipeline } from 'node:stream/promises'
@@ -79,22 +79,21 @@ export async function rehomeGrokSession(input: {
   destination: string
   oldHome: string
   newHome: string
+  /** Already made, empty, by the caller (`reserveBotMoveChat`): filled, never removed here. */
+  reserved?: true
 }): Promise<void> {
-  if (
-    await stat(input.destination).then(
-      () => true,
-      () => false
-    )
-  ) {
-    throw new Error('bot-move-transcript-exists')
+  if (!input.reserved) {
+    await reserveBotMoveChat('grok', input.destination)
   }
-  await mkdir(join(input.destination, '..'), { recursive: true })
   try {
-    await copyPath(input.sourceFolder, input.destination, {
-      recursive: true,
-      errorOnExist: true,
-      force: false
-    })
+    // Into the folder made for it, entry by entry: fs.cp refuses an existing destination folder.
+    for (const name of await readdir(input.sourceFolder)) {
+      await copyPath(join(input.sourceFolder, name), join(input.destination, name), {
+        recursive: true,
+        errorOnExist: true,
+        force: false
+      })
+    }
     const summaryPath = join(input.destination, 'summary.json')
     const text = await readFile(summaryPath, 'utf8').catch(() => null)
     if (text !== null) {
@@ -110,8 +109,27 @@ export async function rehomeGrokSession(input: {
       }
     }
   } catch (error) {
+    // Ours either way: made by this call or reserved by the caller, never someone else's.
     await rm(input.destination, { recursive: true, force: true })
     throw error
+  }
+}
+
+/** Makes the conversation's destination, empty, failing when anything is already there: only what
+ *  this makes is ever the move's to take back. */
+export async function reserveBotMoveChat(
+  agent: BotMoveChatAgent,
+  destination: string
+): Promise<void> {
+  await mkdir(dirname(destination), { recursive: true })
+  try {
+    await (agent === 'claude'
+      ? open(destination, 'wx', 0o600).then((handle) => handle.close())
+      : mkdir(destination))
+  } catch (error) {
+    throw error instanceof Error && 'code' in error && error.code === 'EEXIST'
+      ? new Error('bot-move-transcript-exists')
+      : error
   }
 }
 
@@ -134,16 +152,12 @@ export async function rehomeClaudeTranscript(input: {
   destinationPath: string
   oldHome: string
   newHome: string
+  /** Already made, empty, by the caller (`reserveBotMoveChat`): written into, never removed here. */
+  reserved?: true
 }): Promise<void> {
-  if (
-    await stat(input.destinationPath).then(
-      () => true,
-      () => false
-    )
-  ) {
-    throw new Error('bot-move-transcript-exists')
+  if (!input.reserved) {
+    await reserveBotMoveChat('claude', input.destinationPath)
   }
-  await mkdir(join(input.destinationPath, '..'), { recursive: true })
   let rest = ''
   // A character split across two reads is joined, not turned into two replacement marks.
   const decoder = new StringDecoder('utf8')
@@ -164,9 +178,10 @@ export async function rehomeClaudeTranscript(input: {
     await pipeline(
       createReadStream(input.sourcePath),
       lines,
-      createWriteStream(input.destinationPath, { flags: 'wx', mode: 0o600 })
+      createWriteStream(input.destinationPath, { flags: 'w', mode: 0o600 })
     )
   } catch (error) {
+    // Ours either way: made by this call or reserved by the caller, never someone else's.
     await rm(input.destinationPath, { force: true })
     throw error
   }

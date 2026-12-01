@@ -12,6 +12,7 @@ import {
   BOT_MOVE_PACKAGE_HEADER,
   BOT_MOVE_PACKAGE_IV_BYTES,
   BOT_MOVE_PACKAGE_MAGIC,
+  BOT_MOVE_PACKAGE_MAX_MANIFEST_BYTES as MAX_MANIFEST_BYTES,
   BOT_MOVE_PACKAGE_TAG_BYTES,
   BotMovePackageError,
   botMovePackageKeyBytes,
@@ -20,7 +21,6 @@ import {
   type BotMovePackageManifest
 } from './bot-move-package'
 
-const MAX_MANIFEST_BYTES = 16 * 1024 * 1024
 const MAGIC = BOT_MOVE_PACKAGE_MAGIC
 const HEADER = BOT_MOVE_PACKAGE_HEADER
 const IV_BYTES = BOT_MOVE_PACKAGE_IV_BYTES
@@ -33,24 +33,40 @@ class ByteReader {
 
   constructor(private readonly source: AsyncIterator<Buffer>) {}
 
-  private async fill(): Promise<boolean> {
+  private async next(): Promise<Buffer | null> {
     if (this.done) {
-      return false
+      return null
     }
     const next = await this.source.next()
     if (next.done) {
       this.done = true
-      return false
+      return null
     }
-    this.buffered = Buffer.concat([this.buffered, next.value])
-    return true
+    return next.value
+  }
+
+  private async fill(): Promise<boolean> {
+    const next = await this.next()
+    if (next) {
+      this.buffered = Buffer.concat([this.buffered, next])
+    }
+    return next !== null
   }
 
   async readExact(count: number): Promise<Buffer> {
-    while (this.buffered.length < count) {
-      if (!(await this.fill())) {
-        throw new BotMovePackageError('bot-move-package-unreadable')
+    // Gathered and joined once: a large manifest is never copied again per chunk.
+    if (this.buffered.length < count) {
+      const parts = [this.buffered]
+      let have = this.buffered.length
+      while (have < count) {
+        const next = await this.next()
+        if (!next) {
+          throw new BotMovePackageError('bot-move-package-unreadable')
+        }
+        parts.push(next)
+        have += next.length
       }
+      this.buffered = Buffer.concat(parts, have)
     }
     const out = this.buffered.subarray(0, count)
     this.buffered = this.buffered.subarray(count)

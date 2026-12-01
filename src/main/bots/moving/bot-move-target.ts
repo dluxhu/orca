@@ -2,7 +2,7 @@
 // only the starting computer may hand over, and the unpack after which the new bot works. One step
 // at a time per move, so an abandon never runs beside an unpack.
 import type { Bot } from '../../../shared/bot-types'
-import { BotMoveStateError, nextBotMove } from '../../../shared/bots/bot-move'
+import { type BotMove, BotMoveStateError, nextBotMove } from '../../../shared/bots/bot-move'
 import type { BotMoveFromParams, BotMovePeerParams } from '../../../shared/bots/bot-move-params'
 import { BotMoveError, type BotMoveBotEdit } from './bot-move-flow'
 
@@ -27,6 +27,8 @@ export type BotMoveTargetState = {
 export type BotMoveUnpacking = {
   /** The Home chat before the unpack, put back when it is undone. */
   homeChat: string | null
+  /** The package's home files were being copied in: undo puts the home back as made. */
+  homeCopied?: boolean
   chats: string[]
   transcripts: string[]
   itemUids: string[]
@@ -77,30 +79,41 @@ function movingBot(deps: BotMoveTargetDeps, moveId: string): Bot | undefined {
   return deps.bots().find((bot) => bot.move?.id === moveId && bot.move.role === 'moving')
 }
 
-/** The new bot, just made by bots.create: paused and moving until its package is unpacked. */
-export async function markNewBotMoving(
+/** The new bot for a move, made by `make` already paused and moving, so no request can reach it
+ *  before its package is in. A move id this computer already knows is refused: a second create must
+ *  never replace the record (and the device) the first one trusts. */
+export async function registerMovingBot(
   deps: BotMoveTargetDeps,
-  bot: Bot,
-  from: BotMoveFromParams & { sourceDevice: string | null; peer: string }
+  from: BotMoveFromParams & { sourceDevice: string | null; peer: string },
+  make: (move: BotMove) => Promise<Bot>
 ): Promise<Bot> {
-  await deps.writeState({
-    moveId: from.moveId,
-    botId: bot.id,
-    sourceDevice: from.sourceDevice,
-    oldBotId: from.oldBotId,
-    oldBotName: from.oldBotName,
-    sourceName: from.sourceName
-  })
-  return await deps.update(bot.id, (current) => ({
-    paused: true,
-    move: nextBotMove(current.move, {
+  return await inMoveQueue(from.moveId, async () => {
+    if (await deps.readState(from.moveId)) {
+      throw new BotMoveError('This move is already known on this computer.')
+    }
+    const move = nextBotMove(undefined, {
       kind: 'created',
       id: from.moveId,
       peer: from.peer,
       peerBot: from.oldBotName,
       at: deps.now()
-    })
-  }))
+    })!
+    const bot = await make(move)
+    try {
+      await deps.writeState({
+        moveId: from.moveId,
+        botId: bot.id,
+        sourceDevice: from.sourceDevice,
+        oldBotId: from.oldBotId,
+        oldBotName: from.oldBotName,
+        sourceName: from.sourceName
+      })
+    } catch (error) {
+      await deps.delete(bot.id).catch(() => undefined)
+      throw error
+    }
+    return bot
+  })
 }
 
 /** The owner pressed the channel card's confirm. */
@@ -203,26 +216,28 @@ export async function unpackBotMove(
     if (!current || !state) {
       throw new BotMoveError('The move was cancelled.')
     }
-    if (current.move?.step !== 'package' || !state.package) {
-      throw new BotMoveStateError('The old bot hasn’t sent its package yet.')
-    }
-    // Imported once: a retry after a failed start only starts the bot, never imports again.
-    if (!state.imported) {
-      // An unpack that stopped partway is taken back first, then this one starts clean.
-      if (state.unpacking) {
-        await deps.undoUnpack(current, state.unpacking)
-        await deps.writeState({ ...state, unpacking: undefined })
+    // Done but not started (the start failed): only the start is left to do.
+    if (!state.done) {
+      if (current.move?.step !== 'package' || !state.package) {
+        throw new BotMoveStateError('The old bot hasn’t sent its package yet.')
       }
-      await deps.unpack(current, { ...state, unpacking: undefined, package: state.package })
-      await deps.writeState({ ...state, unpacking: undefined, imported: true })
+      if (!state.imported) {
+        // An unpack that stopped partway is taken back first, then this one starts clean.
+        if (state.unpacking) {
+          await deps.undoUnpack(current, state.unpacking)
+          await deps.writeState({ ...state, unpacking: undefined })
+        }
+        await deps.unpack(current, { ...state, unpacking: undefined, package: state.package })
+      }
+      // The key goes with the package: nothing can open the carried file any more. Recorded before
+      // the start, so a start that fails is retried without importing again.
+      const { package: _opened, imported: _imported, unpacking: _undo, ...kept } = state
+      await deps.writeState({ ...kept, done: true })
     }
     const started = await deps.update(current.id, (latest) => ({
       paused: false,
       move: nextBotMove(latest.move, { kind: 'unpacked' }) ?? null
     }))
-    // The key goes with the package: nothing can open the carried file any more.
-    const { package: _opened, imported: _done, unpacking: _undo, ...kept } = state
-    await deps.writeState({ ...kept, done: true })
     await deps.started(started, state)
     return started
   })

@@ -19,6 +19,28 @@ export type BotMoveRekey = {
   /** The ids the rows get here, old → new, chosen and recorded before the import so an import whose
    *  answer was lost can be taken back exactly. Fresh ones when absent. */
   newIds?: Readonly<Record<string, string>>
+  /** The old bot's id: every row must be its own, or its own items', or the import is refused. */
+  ownerBotId?: string
+}
+
+/** The package is checked whole, but its rows are still the old computer's word: a row that isn't
+ *  the moving bot's own, or that hangs off another item, never lands under someone else here. */
+function assertOwnRows(
+  rows: BotMoveItemRows,
+  work: readonly BotMoveRow[],
+  owner: string | undefined
+): void {
+  if (owner === undefined) {
+    return
+  }
+  const uids = new Set(rows.items.map((item) => String(item.uid)))
+  if (
+    rows.items.some((item) => item.owner_bot_id !== owner) ||
+    [...rows.links, ...rows.events].some((row) => !uids.has(String(row.item_uid))) ||
+    work.some((row) => row.bot_id !== owner)
+  ) {
+    throw new Error('bot-move-rows-scope')
+  }
 }
 
 function plain(row: SqliteRow): BotMoveRow {
@@ -121,6 +143,7 @@ export function importBotItemRows(
   rows: BotMoveItemRows,
   rekey: BotMoveRekey
 ): Record<number, number> {
+  assertOwnRows(rows, [], rekey.ownerBotId)
   return inTransaction(db, () => {
     // Fresh uids: the computer may still hold this bot's items from before (a move back), and a uid
     // is unique across all owners. Text naming an old uid in actor or data follows it.
@@ -209,6 +232,7 @@ export function importBotWorkRows(
   rows: readonly BotMoveRow[],
   rekey: BotMoveRekey
 ): void {
+  assertOwnRows({ items: [], links: [], events: [] }, rows, rekey.ownerBotId)
   inTransaction(db, () => {
     const columns = tableColumns(db, 'bot_work')
     for (const row of rows) {

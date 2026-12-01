@@ -14,7 +14,7 @@ import {
   answerBotMovePeer,
   confirmBotMoveChannel,
   EMPTY_BOT_MOVE_UNPACKING,
-  markNewBotMoving,
+  registerMovingBot,
   unpackBotMove,
   type BotMoveTargetDeps,
   type BotMoveTargetState
@@ -106,13 +106,16 @@ function world() {
         check('create')
         // The real call's parameters: what bots.create would accept.
         const create = BotCreate.parse(params)
-        const made = bot(`new-${++ids}`, create.name)
-        target.set(made.id, made)
-        await markNewBotMoving(targetDeps, made, {
-          ...create.fromMove!,
-          sourceDevice: 'device-a',
-          peer: 'host-a'
-        })
+        const made = await registerMovingBot(
+          targetDeps,
+          { ...create.fromMove!, sourceDevice: 'device-a', peer: 'host-a' },
+          async (move) => {
+            // Born paused and moving, as bots.create makes it.
+            const born = { ...bot(`new-${++ids}`, create.name), paused: true, move }
+            target.set(born.id, born)
+            return born
+          }
+        )
         check('create-answer')
         return { bot: made }
       }
@@ -133,6 +136,9 @@ function world() {
       log.push('released')
     },
     allowPeerAsks: async () => {},
+    disallowPeerAsks: async () => {
+      log.push('disallowed')
+    },
     pack: async () => {
       await gate
       check('pack')
@@ -212,7 +218,7 @@ describe('bot move flow', () => {
     expect(restored.move).toBeUndefined()
     expect(w.target.size).toBe(0)
     expect(w.working().map((entry) => entry.id)).toEqual(['old-id'])
-    expect(w.log).toEqual(['held', 'released'])
+    expect(w.log).toEqual(['held', 'released', 'disallowed'])
   })
 
   it('a failed unpack leaves the new bot moving, to be carried again', async () => {
@@ -261,6 +267,29 @@ describe('bot move flow', () => {
       answerBotMovePeer(w.targetDeps, { action: 'abandon', moveId: 'move-1' }, 'device-x')
     ).rejects.toThrow(/Only the computer/)
     expect(w.target.size).toBe(1)
+  })
+
+  it('a second create for a move this computer knows is refused, never replacing its record', async () => {
+    const w = world()
+    await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    const known = w.states.get('move-1')
+    await expect(
+      registerMovingBot(
+        w.targetDeps,
+        {
+          moveId: 'move-1',
+          sourceName: 'x',
+          oldBotName: 'x (old)',
+          oldBotId: 'x',
+          sourceDevice: 'device-x',
+          peer: 'x'
+        },
+        async () => {
+          throw new Error('never made')
+        }
+      )
+    ).rejects.toThrow(/already known/)
+    expect(w.states.get('move-1')).toEqual(known)
   })
 
   it('a lost answer to the create still leaves no new bot behind', async () => {

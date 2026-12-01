@@ -23,6 +23,8 @@ const KEY_BYTES = 32
 /** Refused in v1: a typical bot is a few MiB, mostly transcripts. */
 export const BOT_MOVE_PACKAGE_MAX_BYTES = 2 * 1024 * 1024 * 1024
 export const BOT_MOVE_PACKAGE_MAX_FILES = 100_000
+/** The manifest's JSON, on both sides: a pack that the reader would refuse never seals. */
+export const BOT_MOVE_PACKAGE_MAX_MANIFEST_BYTES = 16 * 1024 * 1024
 
 /** What each path carries; the first segment of a path names its role. */
 export const BOT_MOVE_PACKAGE_ROLES = ['record', 'home', 'rows', 'chat', 'mail'] as const
@@ -182,6 +184,9 @@ async function* plainStream(
   entries: readonly BotMovePackageEntry[]
 ): AsyncGenerator<Buffer> {
   const manifestBytes = Buffer.from(JSON.stringify(manifest), 'utf8')
+  if (manifestBytes.length > BOT_MOVE_PACKAGE_MAX_MANIFEST_BYTES) {
+    throw new BotMovePackageError('bot-move-package-size-limit')
+  }
   const length = Buffer.alloc(4)
   length.writeUInt32BE(manifestBytes.length)
   yield Buffer.concat([HEADER, length, manifestBytes])

@@ -25,6 +25,8 @@ export type BotMoveStatus =
       peerStep: string | null
       channel: string | null
       packed: boolean
+      /** The old bot's owner chose to keep it: no more reminders. */
+      kept: boolean
       /** Where the package is written (old side) or must be put (new side). */
       folder: string
     }

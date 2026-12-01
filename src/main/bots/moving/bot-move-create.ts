@@ -6,7 +6,7 @@ import type { BotMoveFromParams } from '../../../shared/bots/bot-move-params'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
 import { runtimeBotChats } from '../bot-chat-session'
-import { markNewBotMoving } from './bot-move-target'
+import { registerMovingBot } from './bot-move-target'
 import { botMoveInbox, botMoveTargetDeps } from './bot-move-target-runtime'
 import { botMoveNewTurn } from './bot-move-texts'
 
@@ -20,41 +20,40 @@ export async function createMovingBot(
   if (!pairedDeviceId) {
     throw new InvalidArgumentError('A moving bot is made by the computer it moves from.')
   }
-  const made = await runtime.bots.create(params)
   const { settings } = fromMove
-  let bot: Bot
-  try {
-    // Paused and moving first, before anything else can fail and leave a working copy here.
-    bot = await markNewBotMoving(botMoveTargetDeps(runtime), made, {
-      ...fromMove,
-      sourceDevice: pairedDeviceId,
-      peer: fromMove.sourceName
-    })
-    bot = await runtime.bots.update(made.id, {
-      ...(settings
-        ? {
-            members: settings.members,
-            notifications: settings.notifications,
-            ...(settings.lookAround ? { lookAround: settings.lookAround } : {}),
-            ...(settings.tidyUp ? { tidyUp: settings.tidyUp } : {}),
-            ...(settings.itemsStale !== undefined ? { itemsStale: settings.itemsStale } : {})
-          }
-        : {}),
-      importedFrom: {
-        app: 'orca',
-        path: fromMove.sourceName,
-        agent: fromMove.oldBotId,
-        name: fromMove.oldBotName
+  const bot = await registerMovingBot(
+    botMoveTargetDeps(runtime),
+    { ...fromMove, sourceDevice: pairedDeviceId, peer: fromMove.sourceName },
+    async (move) => {
+      const made = await runtime.bots.create(params, {
+        paused: true,
+        move,
+        // Its soul and memory come in the package, so first-run setup never runs.
+        firstRun: undefined,
+        importedFrom: {
+          app: 'orca',
+          path: fromMove.sourceName,
+          agent: fromMove.oldBotId,
+          name: fromMove.oldBotName
+        }
+      })
+      if (!settings) {
+        return made
       }
-    })
-    // Its soul and memory come in the package, so first-run setup never runs.
-    await runtime.bots.endFirstRun(made.id)
-  } catch (error) {
-    await runtime.bots
-      .delete({ botId: made.id, deleteFolder: true })
-      .catch((cleanup: unknown) => console.warn('[bots] a half-made moving bot stayed:', cleanup))
-    throw error
-  }
+      try {
+        return await runtime.bots.update(made.id, {
+          members: settings.members,
+          notifications: settings.notifications,
+          ...(settings.lookAround ? { lookAround: settings.lookAround } : {}),
+          ...(settings.tidyUp ? { tidyUp: settings.tidyUp } : {}),
+          ...(settings.itemsStale !== undefined ? { itemsStale: settings.itemsStale } : {})
+        })
+      } catch (error) {
+        await runtime.bots.delete({ botId: made.id, deleteFolder: true }).catch(() => undefined)
+        throw error
+      }
+    }
+  )
   void runtimeBotChats(runtime)
     .sendToChat(
       bot.id,

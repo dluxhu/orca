@@ -10,14 +10,18 @@ import { gitExecFileAsync } from '../../git/command-runner/git-exec-file'
 import type { Bot } from '../../../shared/bot-types'
 import { botLinearWorkspaces, botSlackApps } from '../../../shared/bot-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { getProfileUserDataPath } from '../../orca-profiles/profile-storage-paths'
 import { structuredSessionIdleEdgeMailboxes } from '../../runtime/orchestration/mailbox/routing/structured-session-mail-target'
-import { allowServer } from '../../runtime/orchestration/db/federation/paired-server-asks-store'
+import {
+  allowServer,
+  removeServerAllowance
+} from '../../runtime/orchestration/db/federation/paired-server-asks-store'
 import { botHomeFolder } from '../bot-home'
 import { botTurns } from '../bot-automation-sessions'
 import { BOT_ITEMS_MIGRATIONS } from '../bot-items-schema'
 import type { BotMoveSourceDeps } from './bot-move-flow'
 import { readBotMoveHome } from './bot-move-home'
+import { botMoveFolder } from './bot-move-folders'
+import { readSentPackage, writeSentPackage } from './bot-move-sent-package'
 import { botMoveBotChats, readBotMoveTranscripts } from './bot-move-source-chats'
 import { writeBotMovePackage, type BotMovePackageEntry } from './bot-move-package'
 import type { BotMoveChats } from './bot-move-chats'
@@ -28,9 +32,7 @@ export function botMoveRowSchemas(): Record<string, number> {
   return { items: BOT_ITEMS_MIGRATIONS.length, work: 1 }
 }
 
-export function botMoveFolder(moveId: string): string {
-  return join(getProfileUserDataPath(), 'bot-moves', moveId)
-}
+export { botMoveFolder } from './bot-move-folders'
 
 export function botMoveSourceName(): string {
   return hostname().replace(/\.local$/, '') || 'another computer'
@@ -69,8 +71,10 @@ export async function readBotMoveFacts(
 /** Home files and transcripts, without hashing: what the owner's card shows before they confirm. */
 export async function estimateBotMoveBytes(runtime: OrcaRuntimeService, bot: Bot): Promise<number> {
   const home = await readBotMoveHome(botHomeFolder(bot))
+  const inMemory = home.entries.reduce((total, entry) => total + (entry.bytes?.length ?? 0), 0)
   const files = home.entries.flatMap((entry) => entry.sourcePath ?? [])
-  for (const chat of await readBotMoveTranscripts(runtime, bot)) {
+  // A size estimate: a chat it can't read now counts as nothing, and Pack says why.
+  for (const chat of await readBotMoveTranscripts(runtime, bot).catch(() => [])) {
     files.push(...chat.files.flatMap((file) => file.sourcePath ?? []))
   }
   const sizes = await Promise.all(
@@ -81,7 +85,7 @@ export async function estimateBotMoveBytes(runtime: OrcaRuntimeService, bot: Bot
       )
     )
   )
-  return sizes.reduce((total, size) => total + size, 0)
+  return sizes.reduce((total, size) => total + size, inMemory)
 }
 
 /** Mail that waited for the old bot when its move started, as the package carries it. */
@@ -199,6 +203,10 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
       const { releaseHeldBotMail } = await import('../bot-paused-mail')
       releaseHeldBotMail(runtime, bot)
     },
+    disallowPeerAsks: async (bot, server) => {
+      const resolved = await runtime.resolveOrchestrationWorkerServer(server)
+      removeServerAllowance(runtime.getOrchestrationDb(), resolved.peerFingerprint, bot.id)
+    },
     allowPeerAsks: async (bot, server) => {
       const resolved = await runtime.resolveOrchestrationWorkerServer(server)
       allowServer(runtime.getOrchestrationDb(), {
@@ -208,6 +216,11 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
       })
     },
     pack: async (bot, moveId) => {
+      // Already sent: offered again as it was, so a copy on its way still opens on arrival.
+      const sent = await readSentPackage(moveId)
+      if (sent) {
+        return sent
+      }
       const homePath = botHomeFolder(bot)
       const home = await readBotMoveHome(homePath)
       if (home.secrets.length > 0) {
@@ -256,12 +269,14 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
         rowSchemas: botMoveRowSchemas(),
         entries
       })
-      return {
+      const package_ = {
         path: join(botMoveFolder(moveId), 'outbox', `${name}.orcamove`),
         sha256: written.sha256,
         key: written.key,
         bytes: written.bytes
       }
+      await writeSentPackage(moveId, package_)
+      return package_
     },
     newId: () => randomUUID(),
     now: () => Date.now()
