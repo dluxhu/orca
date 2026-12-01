@@ -217,12 +217,11 @@ export type BotMoveWrittenChat = {
   /** Named for this move only: always the move's to remove. */
   temp: string
   destination: string
-  /** What the move placed, by SHA-256: a transcript's own (`.`), a session folder's by relative
-   *  path. Undo removes a file only while it still holds those bytes: an inode can be reused once a
-   *  file is deleted, its content can't be mistaken. */
+  /** What the move placed, by SHA-256, each recorded only once placed: a transcript's own (`.`), a
+   *  session folder's by relative path. Undo removes a file only while it still holds those bytes
+   *  (an inode can be reused once a file is deleted). */
   placed?: Record<string, string>
-  /** Grok: the move is making (or made) the session folder itself. Set before the folder is made, so
-   *  a stop right after leaves undo to remove it while it is empty; taken back when it was there. */
+  /** Grok: the move made the session folder itself (recorded once it did). */
   folderMade?: boolean
 }
 
@@ -255,9 +254,11 @@ async function placeNew(from: string, to: string): Promise<void> {
   await rm(from, { force: true })
 }
 
-/** Writes a conversation under a name only this move uses (`temp`), records what it placed, then
- *  publishes it where nothing is, never replacing anything: a transcript by a hard link; a session
- *  folder by making the folder exclusively and linking each file into it. */
+/** Writes a conversation under a name only this move uses (`temp`), then publishes it where nothing
+ *  is, never replacing anything: a transcript by a hard link; a session folder by making the folder
+ *  exclusively and linking each file into it. Each file, and the folder, is recorded as the move's
+ *  only after it was placed: a stop in between leaves a file undo won't touch (the next unpack then
+ *  refuses its place, to be cleared by hand), never one undo takes from someone else. */
 export async function publishBotMoveChat(input: {
   source: string
   written: BotMoveWrittenChat
@@ -267,77 +268,46 @@ export async function publishBotMoveChat(input: {
 }): Promise<void> {
   const { agent, temp, destination } = input.written
   const homes = { oldHome: input.oldHome, newHome: input.newHome }
+  const placed: Record<string, string> = {}
+  input.written.placed = placed
   if (agent === 'claude') {
     await rehomeClaudeTranscript({ sourcePath: input.source, destinationPath: temp, ...homes })
-    input.written.placed = { '.': (await sha256Of(temp)) ?? '' }
-    await input.owned()
+    const sha256 = (await sha256Of(temp)) ?? ''
     await placeNew(temp, destination)
+    placed['.'] = sha256
+    await input.owned()
     return
   }
   await rehomeGrokSession({ sourceFolder: input.source, destination: temp, ...homes })
-  const files = await filesUnder(temp)
-  const placed: Record<string, string> = {}
-  for (const file of files) {
-    placed[file] = (await sha256Of(join(temp, ...file.split('/')))) ?? ''
-  }
-  input.written.placed = placed
+  await mkdir(dirname(destination), { recursive: true })
+  await mkdir(destination).catch((error: unknown) => {
+    throw isExists(error) ? new Error('bot-move-transcript-exists') : error
+  })
   input.written.folderMade = true
   await input.owned()
-  await mkdir(dirname(destination), { recursive: true })
-  await mkdir(destination).catch(async (error: unknown) => {
-    if (!isExists(error)) {
-      throw error
-    }
-    input.written.folderMade = false
-    await input.owned()
-    throw new Error('bot-move-transcript-exists')
-  })
-  for (const file of files) {
+  for (const file of await filesUnder(temp)) {
+    const from = join(temp, ...file.split('/'))
     const to = join(destination, ...file.split('/'))
+    const sha256 = (await sha256Of(from)) ?? ''
     await mkdir(dirname(to), { recursive: true })
-    await placeNew(join(temp, ...file.split('/')), to)
+    await placeNew(from, to)
+    placed[file] = sha256
+    await input.owned()
   }
   await rm(temp, { recursive: true, force: true })
 }
 
-/** Takes back one `publishBotMoveChat`, never anything another put there. The move-named temp goes
- *  always. A transcript goes only while it holds the bytes the move wrote: it is moved aside first,
- *  checked, and put back if it is someone else's; if something new took its place meanwhile, this
- *  fails with the aside file named, so nothing is lost and undo can be pressed again. A session
- *  folder loses only the files still holding the move's bytes, then each folder only if empty. */
-export async function unpublishBotMoveChat(written: BotMoveWrittenChat): Promise<void> {
-  await rm(written.temp, { recursive: true, force: true })
-  if (written.agent === 'grok') {
-    for (const [file, sha256] of Object.entries(written.placed ?? {})) {
-      const path = join(written.destination, ...file.split('/'))
-      if ((await sha256Of(path)) === sha256) {
-        await rm(path, { force: true })
-      }
-    }
-    const folders = [...new Set(Object.keys(written.placed ?? {}).flatMap(parentsOf))].sort(
-      (left, right) => right.length - left.length
-    )
-    for (const folder of [
-      ...folders.map((relative) => join(written.destination, ...relative.split('/'))),
-      ...(written.folderMade ? [written.destination] : [])
-    ]) {
-      // Not recursive: a folder that isn't empty (another wrote into it) stays, with what it holds.
-      await rmdir(folder).catch(() => undefined)
-    }
-    return
-  }
-  const mine = written.placed?.['.']
-  if (!mine) {
-    return
-  }
-  const aside = `${written.temp}.undo`
-  // A move aside left by an earlier undo is put back (or found to be ours) first.
+/** Takes one placed file back: moved aside first (an atomic step nothing can slip into), checked
+ *  there, and removed only if it holds the move's bytes; anything else goes back where it was. If
+ *  something new took its place meanwhile, this fails naming the aside file, so nothing is lost and
+ *  undo can run again (an aside file left by an earlier run is checked first). */
+async function takeBackFile(path: string, sha256: string, aside: string): Promise<void> {
   const pending = await lstat(aside).then(
     () => true,
     () => false
   )
   if (!pending) {
-    const moved = await rename(written.destination, aside).then(
+    const moved = await rename(path, aside).then(
       () => true,
       () => false
     )
@@ -345,16 +315,41 @@ export async function unpublishBotMoveChat(written: BotMoveWrittenChat): Promise
       return
     }
   }
-  if ((await sha256Of(aside)) === mine) {
+  if ((await sha256Of(aside)) === sha256) {
     await rm(aside, { force: true })
     return
   }
-  await link(aside, written.destination).catch((error: unknown) => {
+  await link(aside, path).catch((error: unknown) => {
     throw isExists(error)
-      ? new Error(`bot-move-undo-conflict: someone else's transcript waits at ${aside}`)
+      ? new Error(`bot-move-undo-conflict: another file waits at ${aside}`)
       : error
   })
   await rm(aside, { force: true })
+}
+
+/** Takes back one `publishBotMoveChat`, never anything another put there: the move-named temp
+ *  always; each file the move recorded placing, by `takeBackFile`; a session folder the move made,
+ *  only if that leaves it empty. */
+export async function unpublishBotMoveChat(written: BotMoveWrittenChat): Promise<void> {
+  await rm(written.temp, { recursive: true, force: true })
+  const placed = Object.entries(written.placed ?? {})
+  for (const [index, [file, sha256]] of placed.entries()) {
+    const path = file === '.' ? written.destination : join(written.destination, ...file.split('/'))
+    await takeBackFile(path, sha256, `${written.temp}.undo-${index}`)
+  }
+  if (written.agent !== 'grok') {
+    return
+  }
+  const folders = [...new Set(placed.flatMap(([file]) => parentsOf(file)))].sort(
+    (left, right) => right.length - left.length
+  )
+  for (const folder of [
+    ...folders.map((relative) => join(written.destination, ...relative.split('/'))),
+    ...(written.folderMade ? [written.destination] : [])
+  ]) {
+    // Not recursive: a folder that isn't empty (another wrote into it) stays, with what it holds.
+    await rmdir(folder).catch(() => undefined)
+  }
 }
 
 function parentsOf(file: string): string[] {

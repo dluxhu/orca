@@ -149,6 +149,14 @@ describe('re-homing a Claude transcript', () => {
       await expect(stat(free)).rejects.toThrow()
     }
 
+    // An existing transcript with the very bytes the move would write is still not the move's.
+    const twin = join(folder, 'claude-twin')
+    await writeFile(twin, `${JSON.stringify({ cwd: '/b' })}\n`)
+    const twinChat = chat('claude', twin)
+    await expect(publish(twinChat)).rejects.toThrow('bot-move-transcript-exists')
+    await unpublishBotMoveChat(twinChat)
+    expect(await readFile(twin, 'utf8')).toBe(`${JSON.stringify({ cwd: '/b' })}\n`)
+
     // A transcript replaced after publishing (its inode may even be reused) is someone else's.
     const replaced = join(folder, 'claude-replaced')
     const claudeChat = chat('claude', replaced)
