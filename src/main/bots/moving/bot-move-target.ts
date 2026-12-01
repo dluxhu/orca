@@ -136,14 +136,21 @@ export async function answerBotMovePeer(
         return { ok: true }
       }
       case 'abandon': {
-        if (state) {
-          assertSource(state, device)
+        const bot = movingBot(deps, params.moveId)
+        // A moving bot without its record is never deleted on an unchecked word.
+        if (!state) {
+          if (bot) {
+            throw new BotMoveError(
+              'This move’s record is missing here; delete the new bot by hand.'
+            )
+          }
+          return { abandoned: true }
         }
+        assertSource(state, device)
         // Imported is as good as running: the next unpack only starts it.
-        if (state?.done || state?.imported) {
+        if (state.done || state.imported) {
           return { abandoned: false }
         }
-        const bot = movingBot(deps, params.moveId)
         if (bot) {
           await deps.delete(bot.id)
         }

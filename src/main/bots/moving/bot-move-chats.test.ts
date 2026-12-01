@@ -55,4 +55,19 @@ describe('re-homing a Claude transcript', () => {
       rehomeClaudeTranscript({ sourcePath: source, destinationPath: destination, oldHome, newHome })
     ).rejects.toThrow('bot-move-transcript-exists')
   })
+
+  it('keeps a character split across two reads whole', async () => {
+    const source = join(folder, 'wide.jsonl')
+    // The default read size is 64 KiB: the two bytes of "é" land on both sides of it.
+    const text = `${'a'.repeat(64 * 1024 - 1)}é\n`
+    await writeFile(source, text)
+    const destination = join(folder, 'out', 'wide.jsonl')
+    await rehomeClaudeTranscript({
+      sourcePath: source,
+      destinationPath: destination,
+      oldHome: '/x',
+      newHome: '/y'
+    })
+    expect(await readFile(destination, 'utf8')).toBe(text)
+  })
 })

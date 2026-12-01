@@ -6,6 +6,7 @@ import { createReadStream, createWriteStream } from 'node:fs'
 import { mkdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Transform } from 'node:stream'
+import { StringDecoder } from 'node:string_decoder'
 import { pipeline } from 'node:stream/promises'
 import * as z from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
@@ -68,15 +69,18 @@ export async function rehomeClaudeTranscript(input: {
   }
   await mkdir(join(input.destinationPath, '..'), { recursive: true })
   let rest = ''
+  // A character split across two reads is joined, not turned into two replacement marks.
+  const decoder = new StringDecoder('utf8')
   const rehome = (line: string) => rehomeLine(line, input.oldHome, input.newHome)
   const lines = new Transform({
     transform(chunk: Buffer, _encoding, callback) {
-      const parts = (rest + chunk.toString('utf8')).split('\n')
+      const parts = (rest + decoder.write(chunk)).split('\n')
       rest = parts.pop() ?? ''
       callback(null, parts.map((line) => `${rehome(line)}\n`).join(''))
     },
     flush(callback) {
-      callback(null, rest ? `${rehome(rest)}\n` : '')
+      const last = rest + decoder.end()
+      callback(null, last ? `${rehome(last)}\n` : '')
     }
   })
   try {

@@ -59,10 +59,6 @@ export async function startBotMove(
   if (bot.move) {
     throw new BotMoveError(`${bot.name} is already in a move.`)
   }
-  const blockers = await deps.notReady(bot)
-  if (blockers.length > 0) {
-    throw new BotMoveError(blockers.join(' '))
-  }
   const moveId = deps.newId()
   const oldName = oldBotName(bot.name, BOT_NAME_MAX_LENGTH)
   const fromMove: BotMoveFromParams = {
@@ -85,35 +81,34 @@ export async function startBotMove(
         moveId
       } satisfies BotMovePeerParams)
       .catch(() => undefined)
-  let newBotId: string
+  // Paused first, then checked: a turn can't start between the check and the pause. Neither bot
+  // works until the new one is unpacked.
+  const old = await deps.update(bot.id, (current) => ({
+    name: oldName,
+    paused: true,
+    move: nextBotMove(current.move, {
+      kind: 'start',
+      id: moveId,
+      peer: input.server,
+      peerBot: bot.name,
+      name: current.name,
+      paused: current.paused,
+      at: deps.now()
+    })
+  }))
   try {
-    newBotId = createdBotId(
+    const blockers = await deps.notReady({ ...old, name: bot.name })
+    if (blockers.length > 0) {
+      throw new BotMoveError(blockers.join(' '))
+    }
+    const newBotId = createdBotId(
       await deps.callPeer(input.server, 'bots.create', { ...botMoveCreateSettings(bot), fromMove })
     )
-  } catch (error) {
-    // A lost answer may still have made the bot: the move id finds it there, and it never ran.
-    await abandon()
-    throw error
-  }
-  try {
-    const old = await deps.update(bot.id, (current) => ({
-      name: oldName,
-      paused: true,
-      move: nextBotMove(current.move, {
-        kind: 'start',
-        id: moveId,
-        peer: input.server,
-        peerBot: bot.name,
-        name: current.name,
-        paused: current.paused,
-        at: deps.now()
-      })
-    }))
     await deps.holdMail(old, moveId)
     await deps.allowPeerAsks(old, input.server)
     return { bot: old, newBotId, moveId }
   } catch (error) {
-    // The old bot may still be working: take the new one away so the two never both run.
+    // A lost answer may still have made the new bot: the move id finds it there, and it never ran.
     await abandon()
     await restoreOldBot(deps, bot.id, moveId).catch(() => undefined)
     throw error
@@ -225,6 +220,10 @@ export async function packBotMove(
     throw new BotMoveError(`The new bot on ${move.peer} isn’t waiting for a package.`)
   }
   const packed = await deps.pack(bot, move.id)
+  // Recorded before the offer: once it may have reached the target, a forced cancel is refused.
+  await deps.update(bot.id, (current) => ({
+    move: nextBotMove(current.move, { kind: 'packed', at: deps.now() }) ?? null
+  }))
   await deps.callPeer(move.peer, 'bots.move.peer', {
     action: 'package',
     moveId: move.id,
@@ -232,8 +231,5 @@ export async function packBotMove(
     key: packed.key,
     bytes: packed.bytes
   } satisfies BotMovePeerParams)
-  await deps.update(bot.id, (current) => ({
-    move: nextBotMove(current.move, { kind: 'packed', at: deps.now() }) ?? null
-  }))
   return { path: packed.path, bytes: packed.bytes }
 }

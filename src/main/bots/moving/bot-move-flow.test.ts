@@ -111,7 +111,13 @@ function world() {
         check('create-answer')
         return { bot: made }
       }
-      return await answerBotMovePeer(targetDeps, BotMovePeer.parse(params), 'device-a')
+      const peer = BotMovePeer.parse(params)
+      const answer = await answerBotMovePeer(targetDeps, peer, 'device-a')
+      if (peer.action === 'package') {
+        // The target took the package, but its answer may never come back.
+        check('package-answer')
+      }
+      return answer
     },
     notReady: async () => [],
     holdMail: async () => {
@@ -261,7 +267,9 @@ describe('bot move flow', () => {
     const w = world()
     await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
     await confirmBotMoveChannel(w.targetDeps, { botId: newBotId(w), channel: 'SSH' })
-    await packBotMove(w.sourceDeps, { botId: 'old-id' })
+    w.fail.add('package-answer')
+    await expect(packBotMove(w.sourceDeps, { botId: 'old-id' })).rejects.toThrow()
+    w.fail.delete('package-answer')
     w.setReachable(false)
     await expect(cancelBotMove(w.sourceDeps, { botId: 'old-id', force: true })).rejects.toThrow(
       /package already went/

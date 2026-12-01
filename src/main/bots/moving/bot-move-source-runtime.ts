@@ -141,12 +141,17 @@ function heldMailPath(moveId: string): string {
   return join(botMoveFolder(moveId), 'held-mail.json')
 }
 
+/** None when the move held none; an unreadable file fails, so mail marked delivered is never lost. */
 async function readHeldMail(moveId: string): Promise<HeldMail[]> {
-  try {
-    return BotMoveHeldMailSchema.parse(JSON.parse(await readFile(heldMailPath(moveId), 'utf8')))
-  } catch {
-    return []
-  }
+  const text = await readFile(heldMailPath(moveId), 'utf8').catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code === 'ENOENT') {
+        return null
+      }
+      throw error
+    }
+  )
+  return text === null ? [] : BotMoveHeldMailSchema.parse(JSON.parse(text))
 }
 
 export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDeps {
