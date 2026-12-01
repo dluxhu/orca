@@ -1,6 +1,6 @@
 # Moving a bot between paired machines (design)
 
-Status: draft for the owner's approval, third revision (the owner's answers to the open questions
+Status: draft for the owner's approval, fourth revision (the owner's answers to the open questions
 are folded in). No code until approved. Refs dluxhu/orca#60.
 
 ## Goal
@@ -16,10 +16,11 @@ Examples use a bot `reviewer`, a source `host-a` and a target `host-b`.
 1. The owner starts **Move to another computer** on `reviewer` and picks `host-b`. Orca right away
    creates a **new bot** `reviewer` on `host-b` with its own `bots.create`, and turns the old one into
    **`reviewer (old)`**: it stops taking work and only answers questions.
-2. The two bots **compare the channels both computers have** (SSH between them, the same Google Drive,
-   ...) and recommend one. The owner confirms it.
-3. The old bot packs everything into one hash-checked package and **publishes** it on that channel;
-   the new bot **fetches** it and unpacks it into its own home, items and chats, then starts.
+2. The two bots **discuss every way both sides have to move a file** (connectors, plugins, SSH,
+   Tailscale, the owner copying it by hand, ...) and propose one mechanism. The owner confirms it.
+3. Orca packs everything into one encrypted, hash-checked package; the bots carry it across by the
+   agreed mechanism; Orca on the target checks it, and the new bot unpacks it into its own home,
+   items and chats, then starts.
 4. Mail, webhooks, automations and connector links don't follow: they register again on `host-b`, and
    Orca gives the owner a list of what to update.
 5. `reviewer (old)` stays, so the new bot can ask it about anything the package didn't explain. After
@@ -103,45 +104,50 @@ old id to the new one at unpack.
    asks need no approval card. They write to each other with the usual `--on`: the new bot with
    `--on host-a --to "bot:reviewer (old)"`, the old one with `--on host-b --to bot:reviewer`.
 
-### 2. Choose the channel (negotiation)
+### 2. Choose how to carry the package (discussion and proposal)
 
-Orca, not the model, gathers the facts; the bots exchange and explain them.
+There is no fixed list of transfer methods in Orca. A *channel* is any way to get one file from
+`host-a` to `host-b`; the bots work out which ones exist on both sides and propose one. Orca's part
+is only the two ends: it writes the package into an **outbox** folder on `host-a`, takes it from an
+**inbox** folder on `host-b`, and checks it there (step 5). How the file crosses is up to the bots and
+the owner.
 
-1. Each side runs `orca bot move channels`, which prints what this computer has, read from Orca's own
-   state: SSH reach to the other computer (a paired server's recorded SSH access link,
-   `src/shared/remote-runtime/host-store/runtime-environment-ssh-access-operations.ts`, then a test
-   connection), Google accounts signed in and whether Drive is allowed
-   (`LocalSignIns` in `src/shared/bots/bot-connectors-view.ts`, `src/shared/google/google-scopes.ts`),
-   and any other channel a later version adds.
-2. **The new bot proposes** (it is the one that fetches): it sends its list to the old bot, the old
-   bot answers with its own, and the new bot picks the best channel both have, in this order:
-   1. **SSH** between the two computers (scp or rsync): direct, encrypted, no third party, no size cap.
-   2. **Google Drive**, when both are signed in to the **same Google account**.
-   3. Others as they are added (a shared folder both mount, object storage).
-3. **The old bot confirms** that it can publish there (a test write), and **the owner confirms** on a
-   card in the new bot's chat: *"Move reviewer through SSH (both computers reach each other). Other
-   options: Google Drive. [Use SSH] [Pick another]"*.
-4. **Nothing in common:** the card says what's missing and how to fix it, for example *"Connect the
-   same Google account on both computers, or set up SSH from host-b to host-a"*, with the connect
-   buttons Orca already shows for Google. The move waits; nothing has been packed yet.
+1. **Each bot lists what it has**, from facts, not guesses. It runs the commands its computer already
+   offers and adds what its agent can see:
+   - Orca connectors and apps the bot may use (`orca bot connectors`, `src/cli/bots/bot-connectors.ts`;
+     Google accounts and Drive access in `LocalSignIns`, `src/shared/bots/bot-connectors-view.ts`;
+     Composio apps, `src/main/runtime/rpc/methods/bots-composio.ts`).
+   - MCP servers and plugins its agent has, its own or the host's (`hostMcpServers` on the bot record,
+     `src/main/mcp-servers/bot-host-mcp-access.ts`), for example a plugin installed from Claude.
+   - Command-line tools on the host and what they reach: `ssh`/`scp`/`rsync` to the other computer
+     (a paired server may already record an SSH access link,
+     `src/shared/remote-runtime/host-store/runtime-environment-ssh-access-operations.ts`), the
+     Tailscale CLI and whether its file sending works between the two, a folder both computers mount.
+   - Always: **the owner copies the file by hand** (a USB stick, AirDrop, any file share they like).
+   - Things that are *one setup step away*, marked as such (for example "Tailscale is installed on
+     both but file sending is off", "Google Drive is connected on host-a only").
+2. **They compare.** The new bot sends its list to the old bot; the old bot answers with its own and
+   which of the new bot's entries it can use from its side. A channel counts only when both ends work:
+   the old bot can put the file there and the new bot can take it from there.
+3. **They test.** For each channel both think works, the old bot sends a small test file and the new
+   bot fetches it and reports its hash back. Only channels that pass are proposed as ready.
+4. **The new bot proposes** (it is the one that must receive). When several are ready, the default
+   order is **SSH first, then Google Drive**, then the rest by speed and how few third parties see the
+   file; this is a hint, not a limit, and a bot may explain why another fits better (size, one side
+   offline, a channel the owner already uses).
+5. **The owner confirms** on a card in the new bot's chat: the proposal with its reason, the other
+   ready options, and the one-step-away options with what each needs. For example: *"Carry reviewer
+   (12 MB) over SSH: both computers reach each other. Also ready: Google Drive (same account on both).
+   Needs setup: Tailscale file sending. Or copy it yourself. [Use SSH] [Pick another]"*.
+6. **Nothing ready:** the card lists the one-step-away options (connect the same Google account on
+   both, turn on Tailscale file sending, set up SSH, ...) and the by-hand copy, which always works.
+   The move waits; nothing has been packed yet.
 
-Each channel implements four calls: `check()` (reachable and allowed, for the negotiation),
-`publish(file) → location` and `fetch(location, destination)` (both resumable and streamed to disk),
-and `remove(location)` (after a successful move).
+**Size:** packages over 2 GiB are refused in v1, and the size is shown on the card. A typical bot is a
+few MiB, mostly transcripts. A chosen channel may have its own lower limit (for example a connector's
+upload cap); the bots check it while comparing.
 
-- **SSH** uses the system `ssh`/`rsync` with the owner's existing SSH setup; Orca doesn't install keys.
-  rsync resumes a dropped copy (`--partial`).
-- **Google Drive** uses Orca's Google sign-in, which already has the full `drive` scope
-  (`src/shared/google/google-scopes.ts`), keeps tokens in this computer's encrypted credential files
-  (`src/main/google/google-credential-store.ts`) and has an API client
-  (`src/main/google/google-api-client.ts`). Today's `orca drive` commands are sized for chat use:
-  one-request uploads below 1 MiB (`DRIVE_UPLOAD_MAX_BYTES`, `src/shared/rpc-contract/google-files-params.ts`),
-  reads capped at 10 MiB (`src/main/google/google-drive-read.ts`), and no delete. The move needs
-  Drive's resumable upload, ranged streamed download, and delete of the one file Orca made.
-- **Size:** packages over 2 GiB are refused in v1; the size is shown before the owner confirms. A
-  typical bot is a few MiB, mostly transcripts.
-
-### 3. Package and publish (old bot, `host-a`)
+### 3. Package (Orca on `host-a`)
 
 1. **Quiesce.** Wait until its chats have no turn in flight and every item write has committed. Open
    asks the bot sent to others are listed; their replies come back to `reviewer (old)`, which the new
@@ -152,24 +158,30 @@ and `remove(location)` (after a successful move).
    files. New roles: `home:*`, `rows:<store>` (JSON lines per store, with the store's schema version),
    `chat:*` (transcripts and journal export) and `mail:held`. The packer refuses anything secret (see
    Secrets) and runs the existing secret scan over text files.
-3. **Publish.** On a third-party channel (Google Drive), the archive is first encrypted with a fresh
-   random key. Orca passes the key, the location and the archive's SHA-256 to `host-b` in the move
-   record over the pairing channel, never in chat text and never in the shared place. Over SSH the
-   connection is already encrypted, so only the location and SHA-256 are passed.
+3. **Encrypt** the archive with a fresh random key, always, since the channel may be anything. Orca
+   puts the encrypted file in the outbox and passes the key and the file's SHA-256 to `host-b` in the
+   move record over the pairing channel, never in chat text and never with the file.
 
-### 4. Fetch, unpack, start (new bot, `host-b`)
+### 4. Carry (the bots, or the owner)
 
-1. **Fetch** the package to a staging folder, resuming if the copy drops.
-2. **Verify.** Check the SHA-256, decrypt if needed, then check every file against the manifest
-   (`verifyExtracted` already refuses a missing, extra or changed file) and the row schema versions
-   against this build.
-3. **Unpack into its own home and stores.** Write the home files, import the rows in one transaction
+The old bot puts the file on the agreed channel and tells the new bot where; the new bot fetches it
+into the inbox. If the owner copies it by hand, the card shows where the outbox file is and where to
+drop it on `host-b` (or offers a file picker there). A dropped copy is simply retried; the file is
+checked whole at the end, so a channel needs no integrity of its own.
+
+### 5. Verify, unpack, start (Orca and the new bot on `host-b`)
+
+1. **Verify.** Check the SHA-256 from the move record, decrypt, then check every file against the
+   manifest (`verifyExtracted` already refuses a missing, extra or changed file) and the row schema
+   versions against this build. A file that fails is deleted and the bots carry it again.
+2. **Unpack into its own home and stores.** Write the home files, import the rows in one transaction
    per store with the ids re-keyed, re-attach the chats, queue the held mail. All writes are scoped to
    the new bot. A failure here empties the new bot back to its state after creation and the move can
    be retried; nothing on `host-a` was removed.
-4. **Start.** Regenerate `AGENTS.md`/`CLAUDE.md`/`bot.json`, leave the moving state, remove the
-   package from the shared place, and send the first turn: *you moved here from host-a; reviewer
-   (old) is there for questions; here is what changed* (the checklist below), followed by the held mail.
+3. **Start.** Regenerate `AGENTS.md`/`CLAUDE.md`/`bot.json`, leave the moving state, ask the old bot
+   to remove the file from the channel and the outbox, and send the first turn: *you moved here from
+   host-a; reviewer (old) is there for questions; here is what changed* (the checklist below),
+   followed by the held mail.
 
 ### Never on both, and rollback
 
@@ -231,9 +243,12 @@ Bot chats exist twice today: the **agent CLI's own transcript** (what the agent 
   folder and id, so they would not open elsewhere anyway; `src/main/bots/bot-tool-credentials.ts`),
   Google, Linear and agent CLI sign-ins, the connector host key, webhook secrets and any token. It
   also scans home text files for secrets, as sharing does.
-- **Packages on a third-party channel are encrypted**, because they hold the bot's memory and chats.
-  The key goes only over the pairing channel, inside the move record.
-- **SSH** uses the owner's own SSH setup; Orca neither creates nor copies keys.
+- **Every package is encrypted**, whatever the channel, because it holds the bot's memory and chats
+  and may pass through a third party or the owner's own hands. The key goes only over the pairing
+  channel, inside the move record.
+- **Channels use what the owner already set up** (their SSH keys, connector sign-ins, plugins,
+  Tailscale); Orca neither creates nor copies any of their credentials. Setting one up is the
+  owner's step, offered on the card.
 - **What the owner clicks on `host-b`**, shown as one checklist and in the new bot's first turn:
   1. Slack: *Authorize* (the cloud already has a Slack hand-off for this,
      `cloud/packages/connector-contract/src/slack-bot-handoff-messages.ts`).
@@ -264,18 +279,25 @@ the new bot's first turn.
 
 ## Open questions for the owner
 
-1. **Channel order when several are common.** *Recommend SSH first* (direct, no third party, no size
-   cap), then Google Drive; the owner can always pick another on the card.
+None left; the owner's answers are folded in above.
+
+## Out of scope, for later
+
+- **Sending the package in chunks over the Orca server connection itself** (the pairing channel
+  between the two computers). It would need resumable chunked transfer that the existing staged file
+  upload doesn't offer (`src/shared/file-write/staged-file-save.ts`: owned by one socket, dropped
+  after 2 minutes idle, 50 MiB per file). Not part of this work.
 
 ## Phased plan
 
 - **Phase 1, owner CLI**: `orca bot move <name> --to <server>` starting the move, both bots, the
-  negotiation with SSH and Google Drive, package, publish, fetch, unpack; home, items, work, held mail
+  channel discussion and proposal, package, carry, verify, unpack; home, items, work, held mail
   and chat history for the Claude agent; the old bot's question-only state and 7-day reminder; the
   update checklist as text.
 - **Phase 2, UI**: *Move to another computer* in the bot's settings, the channel card with connect
   buttons, progress and the checklist; chat history for the other agents with importers.
-- **Phase 3, optional**: more channels; registrations that keep their address across a move (for
+- **Phase 3, optional**: carrying the package over the Orca server connection (see Out of scope);
+  registrations that keep their address across a move (for
   example webhook routes that can change machine).
 
 ## Risks
@@ -289,7 +311,9 @@ the new bot's first turn.
 - **Re-keying rows across stores** (items linking to other bots' items): links to other bots keep
   their addresses as they were; only this bot's own id is rewritten. Cover with fixture tests.
 - **A small source machine** packing large transcripts: stream to disk, never into memory.
-- **Bots negotiating on wrong facts:** the channel list comes from Orca's commands, and each choice
-  is tested (a test write and read) before the owner is asked to confirm.
+- **Bots proposing on wrong facts:** each list comes from commands and tools that actually ran, and
+  every channel is tested end to end with a small file before it is proposed as ready.
+- **A channel that changes or loses the file:** irrelevant to correctness, since the target checks
+  the whole file against the SHA-256 from the move record and the manifest; a bad copy is re-sent.
 - **The old bot drifting into work:** its state is enforced by Orca (no automations, no connector
   conversations, refused mail, read-only items), not by its instructions.
