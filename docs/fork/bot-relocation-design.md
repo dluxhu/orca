@@ -332,7 +332,10 @@ None left; the owner's answers are folded in above.
   - **Recovery:** an unpack saves an undo record before each step (the chats it adopted, the
     conversations it wrote, the ids its item and work rows get, chosen before the import). A failed or
     stopped unpack, even one whose store answer was lost, is taken back exactly and the next unpack
-    runs clean; Cancel takes it back before it deletes the new bot.
+    runs clean; Cancel takes it back before it deletes the new bot. A moved conversation counts as
+    the move's only once it is placed (recorded by its bytes), so undo never takes a file another
+    put there; a stop in the instant between placing and recording leaves that place to clear by
+    hand, never data lost.
 - **Phase 3**: chat history for Codex and the other agents with importers, one at a time; Orca-only
   journal entries and chat attachments; then, optional, carrying the package over the Orca server
   connection (see Out of scope);
