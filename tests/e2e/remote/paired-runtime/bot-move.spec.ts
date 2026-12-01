@@ -36,7 +36,7 @@ type Bot = {
   paused: boolean
   folder: string
   chatSessionId: string | null
-  move?: { id: string; role: 'old' | 'moving'; step?: string }
+  move?: { id: string; role: 'old' | 'moving'; step?: string; keep?: true }
 }
 
 /** A `claude` that runs the repo's stream-json stub. */
@@ -147,13 +147,9 @@ async function onB<T>(
   ) as Promise<T>
 }
 
-/** Opens a bot's chat the way its owner does: Cmd+J, its name, the row on its computer. */
-async function openBotChat(page: Page, name: string, computer?: string): Promise<void> {
-  await page.keyboard.press('ControlOrMeta+J')
-  await page.keyboard.type(name)
-  const rows = page.getByRole('option').filter({ hasText: name })
-  const row = computer ? rows.filter({ hasText: computer }).first() : rows.first()
-  await row.click()
+/** Opens a bot's chat the way its owner does: its row in the sidebar's Bots list. */
+async function openBotChat(page: Page, name: string): Promise<void> {
+  await page.getByText(name, { exact: true }).first().click()
 }
 
 test('a bot moves to a paired computer by its cards, and a second move is cancelled from its card', async ({
@@ -236,7 +232,7 @@ test('a bot moves to a paired computer by its cards, and a second move is cancel
     expect(proposed.status, proposed.stdout + proposed.stderr).toBe(0)
 
     // The owner presses the channel card, in the new bot's chat on host-b, in this window.
-    await openBotChat(page, 'mover', 'host-b')
+    await openBotChat(page, 'mover')
     await page.getByRole('button', { name: 'Use a local copy' }).click()
     await expect
       .poll(async () => (await botsOn('b')).find((bot) => bot.id === newBot.id)?.move?.step)
@@ -280,6 +276,19 @@ test('a bot moves to a paired computer by its cards, and a second move is cancel
     expect(restored.name).toBe('stayer')
     expect(restored.paused).toBe(false)
     expect(restored.move).toBeUndefined()
+
+    // The old bot's Settings › Computer shows the move done, and Keep stops its reminders.
+    await page.evaluate((botId) => {
+      const state = window.__store!.getState()
+      state.openSettingsTarget({ pane: 'bots', repoId: null, sectionId: botId })
+      state.openSettingsPage()
+    }, mover.id)
+    await page.locator('[data-settings-page="computer"]').first().click()
+    await expect(page.getByText('Moved', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Keep, no reminders' }).click()
+    await expect
+      .poll(async () => (await botsOn('a')).find((bot) => bot.id === mover.id)?.move)
+      .toMatchObject({ keep: true })
   } finally {
     if (server) {
       await stopServeElectronAppForE2E(server.app).catch(() => undefined)
