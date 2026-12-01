@@ -315,9 +315,8 @@ None left; the owner's answers are folded in above.
     Look-around's runs and suggestions stay. Automations and webhooks are on the checklist, not
     re-registered. A bot whose home path is longer than Claude's 200-character bucket name keeps its
     files but starts its chats fresh. Mail held for the old bot reaches the new bot as text in its first
-    turn; its senders aren't answered through it. A process crash between the rows' import and the
-    record that they were imported leaves a retry to import them again under fresh ids (an ordinary
-    failure doesn't: the rows are the last step and an item failure removes the work rows).
+    turn; its senders aren't answered through it. An unpack that stopped partway through writing rows
+    (a crash) is refused rather than repeated; the owner sorts it out by hand.
 - **Phase 2, UI**: *Move to another computer* in the bot's settings, the channel card with connect
   buttons, progress and the checklist; chat history for the other agents with importers.
 - **Phase 3, optional**: carrying the package over the Orca server connection (see Out of scope);
