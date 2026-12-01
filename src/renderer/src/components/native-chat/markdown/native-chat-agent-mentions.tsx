@@ -1,10 +1,23 @@
-import type { Parent, PhrasingContent, Root, RootContent } from 'mdast'
+import remarkParse from 'remark-parse'
+import { unified } from 'unified'
+import { visitParents } from 'unist-util-visit-parents'
 import type { CommentMarkdownExtension } from '@/components/comment-markdown/CommentMarkdown'
 import { AgentReferencePillContent } from '../composer/editor/native-chat-agent-reference'
-import type { SentAgentMention } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
+import {
+  wholeMentionIndex,
+  type SentAgentMention
+} from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 
 // The hast property that carries a mention label through sanitize to the chip.
 const MENTION_PROPERTY = 'dataNativeChatAgentMention'
+
+// The mdast fields this plugin reads and writes.
+type MarkdownNode = {
+  type: string
+  value?: string
+  data?: { hName?: string; hProperties?: Record<string, string> }
+  children?: MarkdownNode[]
+}
 
 /** Splits each `@label` of a sent mention out of the text into a chip node. Code keeps its text. */
 function remarkNativeChatAgentMentions(mentions: readonly SentAgentMention[]) {
@@ -12,14 +25,14 @@ function remarkNativeChatAgentMentions(mentions: readonly SentAgentMention[]) {
   const tokens = [...new Set(mentions.map(({ label }) => `@${label}`))].sort(
     (a, b) => b.length - a.length
   )
-  const split = (value: string): PhrasingContent[] => {
-    const parts: PhrasingContent[] = []
+  const split = (value: string): MarkdownNode[] => {
+    const parts: MarkdownNode[] = []
     let rest = value
     for (;;) {
       let at = -1
       let token = ''
       for (const candidate of tokens) {
-        const index = rest.indexOf(candidate)
+        const index = wholeMentionIndex(rest, candidate)
         if (index !== -1 && (at === -1 || index < at)) {
           at = index
           token = candidate
@@ -40,37 +53,51 @@ function remarkNativeChatAgentMentions(mentions: readonly SentAgentMention[]) {
     }
     return rest ? [...parts, { type: 'text', value: rest }] : parts
   }
-  const walk = (node: Parent): void => {
-    node.children = (node.children as RootContent[]).flatMap((child): RootContent[] => {
+  const walk = (node: MarkdownNode): void => {
+    // A leaf (code, inline code) keeps its text and gets no children.
+    if (!node.children) {
+      return
+    }
+    node.children = node.children.flatMap((child) => {
       // A text node another extension made a chip keeps its chip.
-      if (child.type === 'text' && !child.data?.hName) {
+      if (child.type === 'text' && child.value !== undefined && !child.data?.hName) {
         return split(child.value)
       }
-      if ('children' in child) {
-        walk(child)
-      }
+      walk(child)
       return [child]
-    }) as Parent['children']
+    })
   }
-  return (tree: Root) => walk(tree)
+  return (tree: MarkdownNode) => walk(tree)
 }
 
 /** The typed text with each mention as plain Markdown text: the note's `\[` escape starts math.
- *  The body frames a label as the note does; a character reference keeps each sign literal. */
+ *  The body frames a label as the note does; a character reference keeps each sign literal.
+ *  Code shows its text as written, so a mention there keeps the typed form. */
 export function plainNativeChatAgentMentions(
   body: string,
   mentions: readonly SentAgentMention[]
 ): string {
-  return [...mentions]
-    .sort((a, b) => b.label.length - a.label.length)
-    .reduce(
-      (text, { label }) =>
-        text.replaceAll(
-          `@${label.replace(/[\\"[\]]/g, '\\$&')}`,
-          `@${label.replace(/[^\p{L}\p{N} ]/gu, (sign) => `&#${sign.codePointAt(0)};`)}`
-        ),
-      body
-    )
+  const code: [number, number][] = []
+  visitParents(unified().use(remarkParse).parse(body), (node) => {
+    const { start, end } = node.position ?? {}
+    if ((node.type === 'code' || node.type === 'inlineCode') && start && end) {
+      code.push([start.offset ?? 0, end.offset ?? 0])
+    }
+  })
+  const plain = new Map(
+    mentions.map(({ label }) => [
+      `@${label.replace(/[\\"[\]]/g, '\\$&')}`,
+      `@${label.replace(/[^\p{L}\p{N} ]/gu, (sign) => `&#${sign.codePointAt(0)};`)}`
+    ])
+  )
+  // Longest first: a label that starts a longer label does not take its place.
+  const pattern = [...plain.keys()]
+    .sort((a, b) => b.length - a.length)
+    .map((token) => token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|')
+  return body.replace(new RegExp(pattern, 'g'), (token: string, at: number) =>
+    code.some(([start, end]) => at >= start && at < end) ? token : (plain.get(token) ?? token)
+  )
 }
 
 /** Shows the agents a sent message mentions as the chips the composer showed. */
@@ -85,7 +112,8 @@ export function withNativeChatAgentMentions(
   const Span = extension.components.span
   return {
     ...extension,
-    remarkPlugins: [...extension.remarkPlugins, [remarkNativeChatAgentMentions, mentions]],
+    // First, so a room member or bot of the same name does not take the mention's chip.
+    remarkPlugins: [[remarkNativeChatAgentMentions, mentions], ...extension.remarkPlugins],
     sanitizeAttributes: {
       ...extension.sanitizeAttributes,
       span: [...(extension.sanitizeAttributes.span ?? []), MENTION_PROPERTY]
@@ -93,7 +121,10 @@ export function withNativeChatAgentMentions(
     components: {
       ...extension.components,
       span: (props) => {
-        const label = (props as Record<string, unknown>)['data-native-chat-agent-mention']
+        const label =
+          'data-native-chat-agent-mention' in props
+            ? props['data-native-chat-agent-mention']
+            : undefined
         // Raw HTML can carry the property too; only a mention of this message is a chip.
         const mention = mentions.find((candidate) => candidate.label === label)
         if (mention) {
