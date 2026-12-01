@@ -1,7 +1,7 @@
 // The old computer's side of a move, on this runtime: what it checks first, the mail it holds back,
 // the allowance that lets the new bot ask, and the package it packs into the move's outbox.
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
 import * as z from 'zod'
@@ -13,6 +13,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { structuredSessionIdleEdgeMailboxes } from '../../runtime/orchestration/mailbox/routing/structured-session-mail-target'
 import {
   allowServer,
+  isServerAllowed,
   removeServerAllowance
 } from '../../runtime/orchestration/db/federation/paired-server-asks-store'
 import { botHomeFolder } from '../bot-home'
@@ -21,7 +22,13 @@ import { BOT_ITEMS_MIGRATIONS } from '../bot-items-schema'
 import type { BotMoveSourceDeps } from './bot-move-flow'
 import { readBotMoveHome } from './bot-move-home'
 import { botMoveFolder } from './bot-move-folders'
-import { readSentPackage, writeSentPackage } from './bot-move-sent-package'
+import {
+  forgetSentPackage,
+  readGrantedAllowance,
+  readSentPackage,
+  writeGrantedAllowance,
+  writeSentPackage
+} from './bot-move-sent-package'
 import { botMoveBotChats, readBotMoveTranscripts } from './bot-move-source-chats'
 import { writeBotMovePackage, type BotMovePackageEntry } from './bot-move-package'
 import type { BotMoveChats } from './bot-move-chats'
@@ -71,7 +78,6 @@ export async function readBotMoveFacts(
 /** Home files and transcripts, without hashing: what the owner's card shows before they confirm. */
 export async function estimateBotMoveBytes(runtime: OrcaRuntimeService, bot: Bot): Promise<number> {
   const home = await readBotMoveHome(botHomeFolder(bot))
-  const inMemory = home.entries.reduce((total, entry) => total + (entry.bytes?.length ?? 0), 0)
   const files = home.entries.flatMap((entry) => entry.sourcePath ?? [])
   // A size estimate: a chat it can't read now counts as nothing, and Pack says why.
   for (const chat of await readBotMoveTranscripts(runtime, bot).catch(() => [])) {
@@ -85,7 +91,7 @@ export async function estimateBotMoveBytes(runtime: OrcaRuntimeService, bot: Bot
       )
     )
   )
-  return sizes.reduce((total, size) => total + size, inMemory)
+  return sizes.reduce((total, size) => total + size, 0)
 }
 
 /** Mail that waited for the old bot when its move started, as the package carries it. */
@@ -203,13 +209,23 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
       const { releaseHeldBotMail } = await import('../bot-paused-mail')
       releaseHeldBotMail(runtime, bot)
     },
-    disallowPeerAsks: async (bot, server) => {
-      const resolved = await runtime.resolveOrchestrationWorkerServer(server)
-      removeServerAllowance(runtime.getOrchestrationDb(), resolved.peerFingerprint, bot.id)
+    forgetPackage: (moveId) => forgetSentPackage(moveId),
+    // Undone from what the move recorded, without the pairing: Cancel works even once it is gone.
+    disallowPeerAsks: async (bot) => {
+      const granted = await readGrantedAllowance(bot.move?.id ?? '')
+      if (granted && !granted.allowedBefore) {
+        removeServerAllowance(runtime.getOrchestrationDb(), granted.serverKey, bot.id)
+      }
     },
     allowPeerAsks: async (bot, server) => {
       const resolved = await runtime.resolveOrchestrationWorkerServer(server)
-      allowServer(runtime.getOrchestrationDb(), {
+      const db = runtime.getOrchestrationDb()
+      // What the owner had before is what Cancel leaves.
+      await writeGrantedAllowance(bot.move?.id ?? '', {
+        serverKey: resolved.peerFingerprint,
+        allowedBefore: isServerAllowed(db, resolved.peerFingerprint, bot.id)
+      })
+      allowServer(db, {
         serverKey: resolved.peerFingerprint,
         botId: bot.id,
         environmentId: resolved.environmentId
@@ -221,62 +237,71 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
       if (sent) {
         return sent
       }
-      const homePath = botHomeFolder(bot)
-      const home = await readBotMoveHome(homePath)
-      if (home.secrets.length > 0) {
-        throw new Error(`These lines look like they hold a secret: ${home.secrets.join(', ')}.`)
+      const snapshot = join(botMoveFolder(moveId), 'snapshot')
+      await rm(snapshot, { recursive: true, force: true })
+      try {
+        return await packInto(snapshot)
+      } finally {
+        await rm(snapshot, { recursive: true, force: true })
       }
-      const transcripts = await readBotMoveTranscripts(runtime, bot)
-      const chats: BotMoveChats = {
-        oldHome: homePath,
-        chats: transcripts.map((chat) => ({
-          sessionId: chat.sessionId,
-          providerSessionId: chat.providerSessionId,
-          agent: chat.agent,
-          home: chat.sessionId === bot.chatSessionId
-        }))
+      async function packInto(snapshot: string) {
+        const homePath = botHomeFolder(bot)
+        const home = await readBotMoveHome(homePath, snapshot)
+        if (home.secrets.length > 0) {
+          throw new Error(`These lines look like they hold a secret: ${home.secrets.join(', ')}.`)
+        }
+        const transcripts = await readBotMoveTranscripts(runtime, bot)
+        const chats: BotMoveChats = {
+          oldHome: homePath,
+          chats: transcripts.map((chat) => ({
+            sessionId: chat.sessionId,
+            providerSessionId: chat.providerSessionId,
+            agent: chat.agent,
+            home: chat.sessionId === bot.chatSessionId
+          }))
+        }
+        const facts = await readBotMoveFacts(runtime, bot)
+        const target = bot.move?.peer ?? ''
+        const json = (value: unknown) => Buffer.from(JSON.stringify(value), 'utf8')
+        const entries: BotMovePackageEntry[] = [
+          {
+            path: 'record/move.json',
+            bytes: json({
+              botId: bot.id,
+              checklist: botMoveChecklist(facts, target),
+              avatarUpload: bot.avatar?.startsWith('upload') === true
+            })
+          },
+          { path: 'record/chats.json', bytes: json(chats) },
+          { path: 'mail/held.json', bytes: json(await readHeldMail(moveId)) },
+          {
+            path: 'rows/items.json',
+            bytes: json(await runtime.botItems.store().exportMoveRows(bot.id))
+          },
+          {
+            path: 'rows/work.json',
+            bytes: json(await runtime.botWork.moveStore().exportMoveRows(bot.id))
+          },
+          ...home.entries,
+          ...transcripts.flatMap((chat) => chat.files)
+        ]
+        const name = `${bot.move?.peerBot ?? bot.name}`.replace(/[^A-Za-z0-9_-]+/g, '-') || 'bot'
+        const written = await writeBotMovePackage({
+          outputPath: join(botMoveFolder(moveId), 'outbox', `${name}.orcamove`),
+          moveId,
+          botName: bot.move?.peerBot ?? bot.name,
+          rowSchemas: botMoveRowSchemas(),
+          entries
+        })
+        const package_ = {
+          path: join(botMoveFolder(moveId), 'outbox', `${name}.orcamove`),
+          sha256: written.sha256,
+          key: written.key,
+          bytes: written.bytes
+        }
+        await writeSentPackage(moveId, package_)
+        return package_
       }
-      const facts = await readBotMoveFacts(runtime, bot)
-      const target = bot.move?.peer ?? ''
-      const json = (value: unknown) => Buffer.from(JSON.stringify(value), 'utf8')
-      const entries: BotMovePackageEntry[] = [
-        {
-          path: 'record/move.json',
-          bytes: json({
-            botId: bot.id,
-            checklist: botMoveChecklist(facts, target),
-            avatarUpload: bot.avatar?.startsWith('upload') === true
-          })
-        },
-        { path: 'record/chats.json', bytes: json(chats) },
-        { path: 'mail/held.json', bytes: json(await readHeldMail(moveId)) },
-        {
-          path: 'rows/items.json',
-          bytes: json(await runtime.botItems.store().exportMoveRows(bot.id))
-        },
-        {
-          path: 'rows/work.json',
-          bytes: json(await runtime.botWork.moveStore().exportMoveRows(bot.id))
-        },
-        ...home.entries,
-        ...transcripts.flatMap((chat) => chat.files)
-      ]
-      const name = `${bot.move?.peerBot ?? bot.name}`.replace(/[^A-Za-z0-9_-]+/g, '-') || 'bot'
-      const written = await writeBotMovePackage({
-        outputPath: join(botMoveFolder(moveId), 'outbox', `${name}.orcamove`),
-        moveId,
-        botName: bot.move?.peerBot ?? bot.name,
-        rowSchemas: botMoveRowSchemas(),
-        entries
-      })
-      const package_ = {
-        path: join(botMoveFolder(moveId), 'outbox', `${name}.orcamove`),
-        sha256: written.sha256,
-        key: written.key,
-        bytes: written.bytes
-      }
-      await writeSentPackage(moveId, package_)
-      return package_
     },
     newId: () => randomUUID(),
     now: () => Date.now()

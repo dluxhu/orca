@@ -23,6 +23,7 @@ export const BotMoveStateSchema = lazyZodSchema(() =>
       })
       .optional(),
     imported: z.literal(true).optional(),
+    abandoned: z.literal(true).optional(),
     done: z.literal(true).optional()
   })
 )

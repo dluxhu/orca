@@ -1,6 +1,6 @@
 // The package a move already packed and offered: Pack again offers the same one, so a copy already
 // on its way still opens on the new computer. Kept beside the outbox, readable only by its owner.
-import { readFile, stat } from 'node:fs/promises'
+import { mkdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as z from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
@@ -32,4 +32,37 @@ export async function readSentPackage(moveId: string): Promise<SentPackage | nul
 export async function writeSentPackage(moveId: string, sent: SentPackage): Promise<void> {
   const path = sentPackagePath(moveId)
   await writeFileDurable(durableWriteTempPath(path), path, JSON.stringify(sent), 0o600)
+}
+
+const GrantedAllowanceSchema = lazyZodSchema(() =>
+  z.object({ serverKey: z.string(), allowedBefore: z.boolean() })
+)
+type GrantedAllowance = z.infer<typeof GrantedAllowanceSchema>
+
+function grantedPath(moveId: string): string {
+  return join(botMoveFolder(moveId), 'allowance.json')
+}
+
+/** The paired server the move let ask the old bot, and whether its owner already had. */
+export async function readGrantedAllowance(moveId: string): Promise<GrantedAllowance | null> {
+  const text = await readFile(grantedPath(moveId), 'utf8').catch(() => null)
+  return text === null ? null : (GrantedAllowanceSchema.safeParse(JSON.parse(text)).data ?? null)
+}
+
+export async function writeGrantedAllowance(
+  moveId: string,
+  granted: GrantedAllowance
+): Promise<void> {
+  const path = grantedPath(moveId)
+  await mkdir(botMoveFolder(moveId), { recursive: true, mode: 0o700 })
+  await writeFileDurable(durableWriteTempPath(path), path, JSON.stringify(granted), 0o600)
+}
+
+/** The package and its key off the old computer, once the move ended either way. */
+export async function forgetSentPackage(moveId: string): Promise<void> {
+  const sent = await readSentPackage(moveId)
+  if (sent) {
+    await rm(sent.path, { force: true })
+  }
+  await rm(sentPackagePath(moveId), { force: true })
 }

@@ -82,6 +82,7 @@ function world() {
       check('unpack')
       log.push('unpacked')
     },
+    forgetFiles: async () => {},
     undoUnpack: async () => {
       log.push('undone')
     },
@@ -94,7 +95,11 @@ function world() {
     bot: (id) => source.get(id),
     update: async (id, edit) => {
       check('source-update')
-      const next = apply(source.get(id)!, edit(source.get(id)!))
+      const change = edit(source.get(id)!)
+      if (change.name === 'reviewer' && fail.has('name-taken')) {
+        throw new Error('bot_name_taken')
+      }
+      const next = apply(source.get(id)!, change)
       source.set(id, next)
       return next
     },
@@ -136,6 +141,7 @@ function world() {
       log.push('released')
     },
     allowPeerAsks: async () => {},
+    forgetPackage: async () => {},
     disallowPeerAsks: async () => {
       log.push('disallowed')
     },
@@ -376,5 +382,38 @@ describe('bot move flow', () => {
     expect(w.log).toContain('undone')
     expect(w.target.size).toBe(0)
     expect(w.working().map((entry) => entry.id)).toEqual(['old-id'])
+  })
+
+  it('cancel puts the old bot back to work even when another bot took its name', async () => {
+    const w = world()
+    await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    w.fail.add('name-taken')
+    const restored = await cancelBotMove(w.sourceDeps, { botId: 'old-id' })
+    expect(restored).toMatchObject({ name: 'reviewer (old)', paused: false })
+    expect(restored.move).toBeUndefined()
+  })
+
+  it('an abandoned move keeps no key and is never registered again', async () => {
+    const w = world()
+    await startBotMove(w.sourceDeps, { botId: 'old-id', server: 'host-b', sourceName: 'host-a' })
+    await confirmBotMoveChannel(w.targetDeps, { botId: newBotId(w), channel: 'SSH' })
+    await packBotMove(w.sourceDeps, { botId: 'old-id' })
+    expect(w.states.get('move-1')?.package).toBeDefined()
+    await cancelBotMove(w.sourceDeps, { botId: 'old-id' })
+    expect(w.states.get('move-1')).toMatchObject({ abandoned: true })
+    expect(w.states.get('move-1')?.package).toBeUndefined()
+    await expect(
+      answerBotMovePeer(
+        w.targetDeps,
+        {
+          action: 'package',
+          moveId: 'move-1',
+          sha256: 'a'.repeat(64),
+          key: 'k'.repeat(43),
+          bytes: 1
+        },
+        'device-a'
+      )
+    ).rejects.toThrow(/gone/)
   })
 })

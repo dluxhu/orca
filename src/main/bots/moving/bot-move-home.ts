@@ -2,8 +2,8 @@
 // Orca's own (AGENTS.md, CLAUDE.md, bot.json, rewritten on the new computer), links (re-made there)
 // and workspaces handed to it (handed again there). A text file that looks like it holds a secret
 // stops the move, naming the file and line, as sharing does.
-import { lstat, readdir, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import { scanBotText } from '../../../shared/bots/bot-text-scan'
 import type { BotMovePackageEntry } from './bot-move-package'
 
@@ -28,7 +28,9 @@ function looksLikeText(bytes: Buffer): boolean {
   return !bytes.includes(0)
 }
 
-export async function readBotMoveHome(home: string): Promise<BotMoveHome> {
+/** `snapshot`: a private folder each scanned text file is copied into, exactly as scanned, and
+ *  packed from there, so an edit after the scan can't slip in and nothing is held in memory. */
+export async function readBotMoveHome(home: string, snapshot?: string): Promise<BotMoveHome> {
   const out: BotMoveHome = { entries: [], secrets: [], workspaces: [] }
   const walk = async (folder: string, relative: string): Promise<void> => {
     const names = (await readdir(folder)).sort()
@@ -59,9 +61,13 @@ export async function readBotMoveHome(home: string): Promise<BotMoveHome> {
               out.secrets.push(`home/${inPackage}:${flag.line}`)
             }
           }
-          // The bytes that passed the scan are the ones packed: an edit after it can't slip in.
-          out.entries.push({ path: `home/${inPackage}`, bytes })
-          continue
+          if (snapshot) {
+            const copy = join(snapshot, ...inPackage.split('/'))
+            await mkdir(dirname(copy), { recursive: true, mode: 0o700 })
+            await writeFile(copy, bytes, { mode: 0o600 })
+            out.entries.push({ path: `home/${inPackage}`, sourcePath: copy })
+            continue
+          }
         }
       }
       out.entries.push({ path: `home/${inPackage}`, sourcePath: path })

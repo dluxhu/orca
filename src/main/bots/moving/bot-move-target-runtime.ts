@@ -118,11 +118,21 @@ async function undoUnpack(
   )
 }
 
+/** Unpack folders a stopped unpack left (they hold the opened package): never kept. */
+async function forgetUnpackLeftovers(moveId: string): Promise<void> {
+  for (const name of await readdir(botMoveFolder(moveId)).catch(() => [])) {
+    if (name.startsWith('unpack-')) {
+      await rm(join(botMoveFolder(moveId), name), { recursive: true, force: true })
+    }
+  }
+}
+
 async function unpack(
   runtime: OrcaRuntimeService,
   bot: Bot,
   state: BotMoveTargetState & { package: NonNullable<BotMoveTargetState['package']> }
 ): Promise<void> {
+  await forgetUnpackLeftovers(state.moveId)
   const packagePath = await inboxPackage(state.moveId)
   const staging = join(botMoveFolder(state.moveId), `unpack-${randomUUID()}`)
   try {
@@ -243,8 +253,6 @@ async function unpack(
           (mail) => `From ${mail.from} (${mail.type}, ${mail.at}): ${mail.subject}\n${mail.body}`
         )
       })
-    ).catch((error: unknown) =>
-      console.warn('[bots] a moved bot’s move note wasn’t written:', error)
     )
   } catch (error) {
     // Taken back now; if that fails too, the saved list is taken back before the next unpack.
@@ -284,6 +292,10 @@ export function botMoveTargetDeps(runtime: OrcaRuntimeService): BotMoveTargetDep
     },
     writeState: writeMoveState,
     unpack: (bot, state) => unpack(runtime, bot, state),
+    forgetFiles: async (moveId) => {
+      await rm(botMoveInbox(moveId), { recursive: true, force: true })
+      await forgetUnpackLeftovers(moveId)
+    },
     undoUnpack: (bot, unpacking) => undoUnpack(runtime, bot, unpacking),
     started: async (bot, state) => {
       await rm(botMoveInbox(state.moveId), { recursive: true, force: true }).catch(

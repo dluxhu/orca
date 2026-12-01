@@ -29,6 +29,7 @@ import {
 import { botMoveInbox, botMoveTargetDeps } from '../../../bots/moving/bot-move-target-runtime'
 import { botMoveOldTurn } from '../../../bots/moving/bot-move-texts'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
+import { forgetSentPackage } from '../../../bots/moving/bot-move-sent-package'
 import { BOT_MOVE_READ_METHOD, botMoveProposal } from './bots-move-reads'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { ownerOnly } from './bots-caller-gates'
@@ -155,12 +156,14 @@ export const BOT_MOVE_METHODS = [
           return await packBotMove(botMoveSourceDeps(runtime), params)
         case 'unpack':
           return { bot: await unpackBotMove(botMoveTargetDeps(runtime), params) }
-        case 'keep-old':
-          return {
-            bot: await runtime.bots.update(params.botId, (bot) => ({
-              move: nextBotMove(bot.move, { kind: 'keep' }) ?? null
-            }))
-          }
+        case 'keep-old': {
+          const kept = await runtime.bots.update(params.botId, (bot) => ({
+            move: nextBotMove(bot.move, { kind: 'keep' }) ?? null
+          }))
+          // The new bot runs: its package and key have nothing left to open here.
+          await forgetSentPackage(kept.move?.id ?? '').catch(() => undefined)
+          return { bot: kept }
+        }
       }
     }
   }),

@@ -21,6 +21,8 @@ export type BotMoveTargetState = {
   unpacking?: BotMoveUnpacking
   /** Unpacked, not yet started. */
   imported?: true
+  /** Cancelled from the old side: the new bot is deleted. */
+  abandoned?: true
   done?: true
 }
 
@@ -56,6 +58,8 @@ export type BotMoveTargetDeps = {
   ): Promise<void>
   /** Takes back everything `unpacking` lists and puts the home back as made; safe to repeat. */
   undoUnpack(bot: Bot, unpacking: BotMoveUnpacking): Promise<void>
+  /** The move's carried copy and unpack leftovers off this computer. */
+  forgetFiles(moveId: string): Promise<void>
   /** The new bot's first turn once it runs. */
   started(bot: Bot, state: BotMoveTargetState): Promise<void>
   now(): number
@@ -98,20 +102,18 @@ export async function registerMovingBot(
       peerBot: from.oldBotName,
       at: deps.now()
     })!
-    const bot = await make(move)
-    try {
-      await deps.writeState({
-        moveId: from.moveId,
-        botId: bot.id,
-        sourceDevice: from.sourceDevice,
-        oldBotId: from.oldBotId,
-        oldBotName: from.oldBotName,
-        sourceName: from.sourceName
-      })
-    } catch (error) {
-      await deps.delete(bot.id).catch(() => undefined)
-      throw error
+    const record: BotMoveTargetState = {
+      moveId: from.moveId,
+      botId: '',
+      sourceDevice: from.sourceDevice,
+      oldBotId: from.oldBotId,
+      oldBotName: from.oldBotName,
+      sourceName: from.sourceName
     }
+    // The record first: a bot made after it is always found, and abandoned, through it.
+    await deps.writeState(record)
+    const bot = await make(move)
+    await deps.writeState({ ...record, botId: bot.id })
     return bot
   })
 }
@@ -156,8 +158,9 @@ export async function answerBotMovePeer(
       case 'package': {
         const known = assertSource(state, device)
         const bot = movingBot(deps, params.moveId)
-        if (!bot) {
-          throw new BotMoveError('The new bot is gone.')
+        // Unpacked or abandoned: no key is ever stored again for this move.
+        if (!bot || known.done || known.abandoned) {
+          throw new BotMoveError('The new bot is gone or already unpacked.')
         }
         await deps.writeState({
           ...known,
@@ -193,6 +196,10 @@ export async function answerBotMovePeer(
           }
           await deps.delete(bot.id)
         }
+        // The key and any carried copy go with it; the record stays so the move id is never reused.
+        const { package: _key, unpacking: _undo, ...kept } = state
+        await deps.writeState({ ...kept, abandoned: true })
+        await deps.forgetFiles(params.moveId)
         return { abandoned: true }
       }
     }

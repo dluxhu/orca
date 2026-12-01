@@ -26,6 +26,8 @@ export type BotMoveSourceDeps = {
   releaseMail(bot: Bot, moveId: string): Promise<void>
   /** Lets the new bot ask the old one through the pairing without a card each time. */
   allowPeerAsks(bot: Bot, server: string): Promise<void>
+  /** The sent package and its key off this computer, once the move ended. */
+  forgetPackage(moveId: string): Promise<void>
   /** Takes that allowance back, when the move is cancelled. */
   disallowPeerAsks(bot: Bot, server: string): Promise<void>
   /** Packs the old bot into its outbox; a package already sent is offered again as it was, so a
@@ -196,12 +198,14 @@ async function restoreOldBot(deps: BotMoveSourceDeps, botId: string, moveId: str
       move: nextBotMove(current.move, { kind: 'cancelled' }) ?? null
     }))
   // Another bot took the old name meanwhile: it works again under the name it has, never stuck.
-  return await restore(true).catch((error: unknown) => {
+  const restored = await restore(true).catch((error: unknown) => {
     if (error instanceof Error && error.message === 'bot_name_taken') {
       return restore(false)
     }
     throw error
   })
+  await deps.forgetPackage(moveId).catch(() => undefined)
+  return restored
 }
 
 /** Cancel: the new bot is deleted on the other computer first, and only then does the old bot get its
