@@ -241,17 +241,20 @@ export function botMoveTargetDeps(runtime: OrcaRuntimeService): BotMoveTargetDep
       const learned = started.get(state.moveId)
       started.delete(state.moveId)
       await rm(botMoveInbox(state.moveId), { recursive: true, force: true })
-      await runtimeBotChats(runtime).sendToChat(
-        bot.id,
-        botMoveStartedTurn({
-          source: state.sourceName,
-          oldName: state.oldBotName,
-          numbers: learned?.numbers ?? {},
-          checklist: learned?.checklist ?? [],
-          heldMail: learned?.heldMail ?? []
-        }),
-        'bot-created'
-      )
+      // The move is done either way; a turn that can't start is the bot's next message to retry.
+      void runtimeBotChats(runtime)
+        .sendToChat(
+          bot.id,
+          botMoveStartedTurn({
+            source: state.sourceName,
+            oldName: state.oldBotName,
+            numbers: learned?.numbers ?? {},
+            checklist: learned?.checklist ?? [],
+            heldMail: learned?.heldMail ?? []
+          }),
+          'bot-created'
+        )
+        .catch((error: unknown) => console.warn('[bots] a moved bot’s first turn failed:', error))
     },
     now: () => Date.now()
   }

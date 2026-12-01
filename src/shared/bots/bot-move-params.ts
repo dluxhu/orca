@@ -64,6 +64,9 @@ export const BotMoveOwnerAction = lazyZodSchema(() =>
       botId: z.string().min(1),
       channel: z.string().trim().min(1).max(500)
     }),
+    // The owner's own hand on the bots' steps: they carry the file themselves, or the bots can't.
+    z.object({ action: z.literal('pack'), botId: z.string().min(1) }),
+    z.object({ action: z.literal('unpack'), botId: z.string().min(1) }),
     z.object({ action: z.literal('keep-old'), botId: z.string().min(1) })
   ])
 )

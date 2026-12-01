@@ -163,6 +163,10 @@ export const BOT_MOVE_METHODS = [
           )
           return { bot }
         }
+        case 'pack':
+          return await packBotMove(botMoveSourceDeps(runtime), params)
+        case 'unpack':
+          return { bot: await unpackBotMove(botMoveTargetDeps(runtime), params) }
         case 'keep-old':
           return {
             bot: await runtime.bots.update(params.botId, (bot) => ({
