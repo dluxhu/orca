@@ -45,7 +45,7 @@ it('stops a finished background chat after its window and resumes it on the next
 
   rig.clock.now += 2 * MINUTE
   await sweepOnce(rig.host)
-  expect(running()).toBeUndefined()
+  await expect.poll(running).toBeUndefined()
   expect(rig.adapter.acquire).toHaveBeenCalledTimes(1)
 
   const sent = await rig.host.send(REST_TEST_CALLER, restTestSend('again'))
@@ -81,7 +81,7 @@ it('stops a background chat even when every chat is set to Never, unless its own
   await idleBackgroundChat([], null)
   rig.clock.now += 16 * MINUTE
   await sweepOnce(rig.host)
-  expect(running()).toBeUndefined()
+  await expect.poll(running).toBeUndefined()
   expect(
     nativeChatBackgroundIdleStopMs({ nativeChatBackgroundIdleStopMinutes: 0 }, [], SESSION)
   ).toBeNull()
