@@ -93,7 +93,7 @@ export function openLinkedFileInEditor(
 export function openLinkedFile(
   file: Omit<OpenFile, 'id' | 'isDirty' | 'language' | 'mode'>,
   intent: EditorOpenLinkIntent | null,
-  position: { line: number | null; column: number | null },
+  position: { line: number | null; column: number | null; length?: number },
   isCurrentRequest: () => boolean,
   markdownPreview: boolean
 ): boolean {
