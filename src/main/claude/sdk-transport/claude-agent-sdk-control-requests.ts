@@ -8,6 +8,10 @@ import {
   providerDiagnostic,
   withProviderDiagnostic
 } from '../../../shared/agent-session/failures/agent-session-failure'
+import {
+  claudeRemoteControlSurface,
+  type ClaudeRemoteControlSurface
+} from './claude-agent-sdk-remote-control'
 
 export class ClaudeControlRequestError extends Error {
   constructor(
@@ -206,7 +210,7 @@ function createClaudeMcpControls(query: ClaudeControlQuery): ClaudeMcpControls {
   }
 }
 
-export type ClaudeControlSurface = {
+export type ClaudeControlSurface = ClaudeRemoteControlSurface & {
   interrupt: (
     options?: ClaudeControlOptions & { cancelQueued?: boolean }
   ) => Promise<SDKControlInterruptResponse | undefined>
@@ -245,6 +249,7 @@ type InterruptingQuery = {
 export function createClaudeControlSurface(query: ClaudeControlQuery): ClaudeControlSurface {
   return {
     mcp: createClaudeMcpControls(query),
+    ...claudeRemoteControlSurface(query, runClaudeControl),
     interrupt: (options) =>
       runClaudeControl(
         'interrupt',
