@@ -65,14 +65,16 @@
 1 src/main/antigravity/native-file-credentials.ts
 12 src/main/antigravity/native-windows-credentials.ts
 1 src/main/antigravity/native-wsl-credentials.ts
+1 src/main/app-profiles/app-profile-serve-network.ts # app profiles (fork): getAppProfile, memoized, once when the serve runtime starts
 2 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready: the runtime pid and the LaunchAgent check
 3 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start
 1 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed, once when the store loads at ready
 10 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile and isProfileManagerApp read Info.plist and the marker once, memoized, before ready
 6 src/main/app-profiles/profile-manager-app.ts # app profiles (fork): the Profile Manager app's start, before ready: getAppProfile and the Info.plist read, memoized
 3 src/main/app-profiles/profile-manager-cli.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child
+1 src/main/app-profiles/profile-manager-serve.ts # app profiles (fork): Start in background, a user action, runs startProfileServe (one launchctl or one spawn)
 2 src/main/app-profiles/profile-manager-window.ts # app profiles (fork): isProfileManagerApp and getAppProfile, memoized before ready
-25 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile and isProfileManagerApp, memoized before ready; the Profile Manager reads profiles through the CLI child
+27 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile and isProfileManagerApp, memoized before ready; the Profile Manager reads profiles through the CLI child; +2 the serve changes (profile-manager-serve)
 6 src/main/artifacts/artifact-cloud-auth-context.ts
 7 src/main/artifacts/artifact-cloud-service.ts
 2 src/main/artifacts/artifact-create-intent-store.ts # sign-out clear (bestEffortFsyncDirectorySync) plus writeArtifactFileWhileCurrent, whose only sync step is the fenced renameSync; was 8
@@ -1364,7 +1366,7 @@
 12 src/main/startup/pty-startup/main-process-pty-startup.ts
 1 src/main/startup/quit/main-process-quit.ts # superseded-session unlink on a rare memory-only sign-in or rotation stays ordered with the sync saves, sign-out and quit flush (#44285)
 5 src/main/startup/runtime-startup/launch-serve-mode.ts # one-shot headless serve startup split out of main-process-runtime-launch.ts for lazy desktop boot (net -1)
-8 src/main/startup/runtime-startup/main-process-runtime-launch.ts
+9 src/main/startup/runtime-startup/main-process-runtime-launch.ts # app profiles (fork): +1 serveNetworkOf, once when the runtime starts
 3 src/main/startup/runtime-startup/main-process-runtime-service.ts
 1 src/main/startup/serve-launch/headless-serve-ssh-registration.ts
 3 src/main/startup/serve-launch/main-process-serve.ts

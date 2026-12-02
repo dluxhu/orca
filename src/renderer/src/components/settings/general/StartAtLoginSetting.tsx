@@ -1,4 +1,4 @@
-// "Keep running in the background" and "Port" of this app's own profile. See docs/fork/profiles-design.md, section 4.
+// "Restart service at login", "Keep running in the background" and "Port" of this app's own profile. See docs/fork/profiles-design.md, section 4.
 import { useEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -32,10 +32,20 @@ export function StartAtLoginSetting({ query }: { query: string }): React.JSX.Ele
       .catch(() => setOwn(null))
   }, [api])
 
-  const label = t('settings.general.keepRunning.label', 'Keep running in the background')
+  const label = t('settings.general.restartAtLogin.label', 'Restart service at login')
   const description = t(
+    'settings.general.restartAtLogin.description',
+    "Starts this profile's server at login, without a window, so your phone, remote clients and bots can connect."
+  )
+  const keepLabel = t('settings.general.keepRunning.label', 'Keep running in the background')
+  const keepDescription = t(
     'settings.general.keepRunning.description',
-    'When you quit, this profile keeps running without a window so your phone, remote clients and bots can connect. Also starts at login.'
+    "When you quit, this profile's server keeps running without a window. Off: Quit stops it."
+  )
+  const openLabel = t('settings.general.openAtLogin.label', 'Open app at login')
+  const openDescription = t(
+    'settings.general.openAtLogin.description',
+    'Opens this app with a window when you log in, as Options > Open at Login in the Dock does.'
   )
   const portLabel = t('settings.general.profilePort.label', 'Port')
   const portDescription = t(
@@ -47,6 +57,8 @@ export function StartAtLoginSetting({ query }: { query: string }): React.JSX.Ele
     own === null ||
     !matchesSettingsSearch(query, [
       { title: label, description },
+      { title: keepLabel, description: keepDescription },
+      { title: openLabel, description: openDescription },
       { title: portLabel, description: portDescription }
     ])
   ) {
@@ -114,15 +126,27 @@ export function StartAtLoginSetting({ query }: { query: string }): React.JSX.Ele
         disabled={busy}
         onChange={() => void apply(() => api.setOwnStartAtLogin(!own.enabled), setError)}
       />
+      {own.keepRunning === null ? null : (
+        <SettingsSwitchRow
+          label={keepLabel}
+          description={keepDescription}
+          checked={own.keepRunning}
+          disabled={busy}
+          onChange={() => void apply(() => api.setOwnKeepRunning(!own.keepRunning), setError)}
+        />
+      )}
+      <SettingsSwitchRow
+        label={openLabel}
+        description={openDescription}
+        checked={own.openAtLogin}
+        disabled={busy}
+        onChange={() => void apply(() => api.setOwnOpenAtLogin(!own.openAtLogin), setError)}
+      />
       {error ? (
         <p role="alert" className="px-4 pb-3 text-xs text-destructive">
-          {t(
-            'settings.general.keepRunning.error',
-            'Keep running in the background did not change: {{message}}',
-            {
-              message: error
-            }
-          )}
+          {t('settings.general.profileSetting.error', 'The setting did not change: {{message}}', {
+            message: error
+          })}
         </p>
       ) : null}
       <NumberField

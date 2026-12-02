@@ -24,7 +24,14 @@ vi.mock('node:fs', async (original) => {
   return { ...actual, watch: vi.fn(actual.watch) }
 })
 vi.mock('electron', () => ({
-  app: { isPackaged: true, getPath: () => '/default-data', on: appOn },
+  app: {
+    isPackaged: true,
+    getPath: () => '/default-data',
+    on: appOn,
+    whenReady: () => new Promise(() => {}),
+    getLoginItemSettings: () => ({ openAtLogin: false }),
+    setLoginItemSettings: () => {}
+  },
   shell: { showItemInFolder: reveal },
   ipcMain: {
     handle: (channel: string, handler: (event: unknown, ...args: unknown[]) => Promise<unknown>) =>
@@ -146,46 +153,32 @@ describe('profileCommandArgs', () => {
   })
 })
 
-describe('profileCommandArgs for Keep running in the background', () => {
-  const command = '/Apps/Orca.app/Contents/Resources/bin/orca'
-  const install = (service: { serveRuns: boolean; open: boolean }) =>
-    profileCommandArgs(
-      { kind: 'start-at-login', id: 'work', enabled: true },
-      { service: { port: 6832, command, ...service } }
-    )
-  const uninstall = (service: { serveRuns: boolean; open: boolean }) =>
-    profileCommandArgs(
-      { kind: 'start-at-login', id: 'work', enabled: false },
-      { service: { port: 6832, command, ...service } }
-    )
+describe('profileCommandArgs for the background settings', () => {
+  const service = { port: 6832, command: '/Apps/Orca.app/Contents/Resources/bin/orca' }
   const base = ['--profile', 'work', 'serve', 'service']
 
-  it('on starts the profile now when nothing runs, on its port', () => {
-    expect(install({ serveRuns: false, open: false })).toEqual([
+  it('Restart service at login writes or removes only the login job; nothing starts or stops', () => {
+    expect(
+      profileCommandArgs({ kind: 'start-at-login', id: 'work', enabled: true }, { service })
+    ).toEqual([
       ...base,
       'install',
       '--port',
       '6832',
       '--command',
-      command,
+      service.command,
+      '--no-start',
       '--json'
     ])
+    expect(
+      profileCommandArgs({ kind: 'start-at-login', id: 'work', enabled: false }, { service })
+    ).toEqual([...base, 'uninstall', '--keep-running', '--json'])
   })
 
-  it('on only writes the LaunchAgent while a server of the profile runs', () => {
-    expect(install({ serveRuns: true, open: true })).toContain('--no-start')
-    expect(install({ serveRuns: true, open: false })).toContain('--no-start')
-  })
-
-  it('off stops the background server now, and an open profile at its Quit', () => {
-    expect(uninstall({ serveRuns: true, open: false })).toEqual([...base, 'uninstall', '--json'])
-    expect(uninstall({ serveRuns: false, open: false })).toEqual([...base, 'uninstall', '--json'])
-    expect(uninstall({ serveRuns: true, open: true })).toEqual([
-      ...base,
-      'uninstall',
-      '--keep-running',
-      '--json'
-    ])
+  it('Keep running in the background is no command', () => {
+    expect(() => profileCommandArgs({ kind: 'keep-running', id: 'work', enabled: true })).toThrow(
+      'not as a command'
+    )
   })
 })
 
@@ -218,7 +211,9 @@ describe('registerProfileManagerIpc', () => {
       'appProfiles:open',
       'appProfiles:showInFinder',
       'appProfiles:ownProfile',
+      'appProfiles:setOwnOpenAtLogin',
       'appProfiles:setOwnStartAtLogin',
+      'appProfiles:setOwnKeepRunning',
       'appProfiles:setOwnPort'
     ])
     await expect(handlers.get('appProfiles:state')?.({ sender: {} })).resolves.toMatchObject({

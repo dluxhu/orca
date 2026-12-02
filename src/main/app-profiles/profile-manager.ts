@@ -32,6 +32,7 @@ import { translateMain } from '../i18n/main-i18n'
 import { mainProcessState as state } from '../startup/main-process-state'
 import { getAppProfile, isProfileManagerApp, ownDefaultAppPath } from './app-profile'
 import { profilesEnv, profilesRoot, runCli } from './profile-manager-cli'
+import { changeProfileServe } from './profile-manager-serve'
 import { registerOwnProfileIpc } from './profile-manager-settings'
 import { isProfileManagerRenderer, openApp, showProfileManager } from './profile-manager-window'
 
@@ -72,16 +73,8 @@ export async function readAppProfilesState(
   return { rows, currentId, keptIds }
 }
 
-/**
- * Where the background service runs: the profile's port and the default app's stable `orca`.
- * `serveRuns`: a server of the profile runs now; `open`: it shows a window.
- */
-export type StartAtLoginTarget = {
-  port: number
-  command: string
-  serveRuns: boolean
-  open: boolean
-}
+/** Where the login job's serve runs: the profile's port and the default app's stable `orca`. */
+export type StartAtLoginTarget = { port: number; command: string }
 
 /** The `orca` arguments for one change. */
 export function profileCommandArgs(
@@ -115,9 +108,12 @@ export function profileCommandArgs(
         '--json'
       ]
     case 'start-at-login':
-      // "Keep running in the background": the profile's serve LaunchAgent (RunAtLoad). On starts it
-      // now unless a server runs; off stops it now unless the profile is open (it stops at Quit).
+      // "Restart service at login": only the LaunchAgent file (RunAtLoad); nothing starts or stops.
       return serviceArgs(change.id, change.enabled ? 'install' : 'uninstall', extra.service)
+    case 'keep-running':
+    case 'stop':
+    case 'start':
+      throw new Error(`${change.kind} runs in this process, not as a command.`)
   }
 }
 
@@ -132,7 +128,7 @@ function serviceArgs(
   }
   const base = ['--profile', id, 'serve', 'service', action]
   if (action === 'uninstall') {
-    return [...base, ...(service.open ? ['--keep-running'] : []), '--json']
+    return [...base, '--keep-running', '--json']
   }
   return [
     ...base,
@@ -140,7 +136,7 @@ function serviceArgs(
     String(service.port),
     '--command',
     service.command,
-    ...(service.serveRuns ? ['--no-start'] : []),
+    '--no-start',
     '--json'
   ]
 }
@@ -159,6 +155,9 @@ export async function changeAppProfile(change: AppProfileChange): Promise<AppPro
     }
     // A test root must stick in the new bundle, so that a Dock launch finds it.
     const pinRoot = profilesRoot() !== appProfilesRoot({})
+    if (change.kind === 'keep-running' || change.kind === 'stop' || change.kind === 'start') {
+      return await changeProfileServe(change, (await readAppProfilesState()).rows)
+    }
     let service: StartAtLoginTarget | undefined
     if (change.kind === 'start-at-login') {
       const rows = (await readAppProfilesState()).rows
@@ -170,9 +169,7 @@ export async function changeAppProfile(change: AppProfileChange): Promise<AppPro
       const defaultApp = rows.find((candidate) => candidate.id === 'default')?.appPath ?? ''
       service = {
         port: row.port,
-        command: join(defaultApp, 'Contents', 'Resources', 'bin', 'orca'),
-        serveRuns: row.state !== 'stopped',
-        open: row.state === 'running'
+        command: join(defaultApp, 'Contents', 'Resources', 'bin', 'orca')
       }
     }
     return await runCli(profileCommandArgs(change, { settingsFile, pinRoot, service }))
