@@ -267,6 +267,8 @@ export async function startBotSession(
     background?: true
     /** Whom the conversation acts for, recorded before it starts; unrecorded, its first message says. */
     actsFor?: BotConversationActsFor
+    /** A conversation of the bot's agent already in its home's transcripts (a moved bot's), adopted. */
+    resumeFrom?: { providerSessionId: string }
     /** Background work that cancels instead of installing the host once it is shutting down. */
     refuseDuringShutdown?: true
   } & Pick<StructuredAgentSessionCreateOptions, 'beforeFirstMessage' | 'beforeDelivery'> = {}
@@ -325,6 +327,7 @@ export async function startBotSession(
       : {}),
     beforeFirstMessage: input.beforeFirstMessage,
     beforeDelivery: input.beforeDelivery,
+    ...(input.resumeFrom && !input.background ? { resumeFrom: input.resumeFrom } : {}),
     atRest: true,
     activate: false
   })

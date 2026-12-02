@@ -3,6 +3,7 @@ import { BotMemoryUpdatedNoteSchema } from '../../../shared/bots/bot-memory-upda
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { storedRefusalReference } from './durable-rows/journal-storage-refusal-schema'
+import { storedBotMoveCard } from './journal-storage-bot-move-schema'
 
 const text = lazyZodSchema(() => z.string().optional())
 
@@ -280,6 +281,7 @@ export const storedBotStatusNotes = {
   botImportPlan: lazyZodSchema(() => storedBotImportPlan.optional()),
   botImportDone: lazyZodSchema(() => storedBotImportDone.optional()),
   botRequest: lazyZodSchema(() => storedBotRequestCard.optional()),
+  botMove: lazyZodSchema(() => storedBotMoveCard.optional()),
   googleSetup: lazyZodSchema(() =>
     z
       .object({
