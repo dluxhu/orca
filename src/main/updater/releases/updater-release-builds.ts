@@ -146,12 +146,10 @@ function parseReleaseEntry(
   }
   // Platform release legs publish independently; offer only artifacts that actually exist.
   const assetNames = readAssetNames(entry.assets)
-  const installerAsset = findInstallerAssetName(platform, assetNames, arch)
-  // Fork patch: a Nightly build installs by hand from its installer, so it has no update manifest.
-  const manualOnly = channel === 'daily' && installerAsset !== null
-  if (!manualOnly && !hasInstallableArtifactForPlatform(platform, assetNames, arch)) {
+  if (!hasInstallableArtifactForPlatform(platform, assetNames, arch)) {
     return null
   }
+  const installerAsset = findInstallerAssetName(platform, assetNames, arch)
   const name = typeof entry.name === 'string' ? entry.name.trim() : ''
   return {
     tag,

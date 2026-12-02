@@ -1,18 +1,16 @@
 import { compareAppVersions, isValidAppVersion } from '../app-lifecycle/identity/app-version'
 import { FORK_IDENTITY } from '../fork-identity'
 
-// Fork patch: `daily` is the fork's Nightly app. Upstream dropped its own daily channel (#52449).
-export type ReleaseChannel = 'stable' | 'rc' | 'hourly' | 'adhoc' | 'daily'
+export type ReleaseChannel = 'stable' | 'rc' | 'hourly' | 'adhoc'
 
-// Fork patch: the fork has two channels.
-export const RELEASE_CHANNELS: readonly ReleaseChannel[] = ['stable', 'daily']
+// Fork patch: the fork has one channel. The fork's Nightly ended with upstream's daily builds.
+export const RELEASE_CHANNELS: readonly ReleaseChannel[] = ['stable']
 
 export const RELEASE_CHANNEL_LABELS: Readonly<Record<ReleaseChannel, string>> = {
   stable: 'Stable',
   rc: 'RC',
   hourly: 'Hourly',
-  adhoc: 'Adhoc',
-  daily: 'Nightly'
+  adhoc: 'Adhoc'
 }
 
 /** Keep dev tags out of the 10-entry main releases feed, where hourlies would evict stable/RC updates. */
@@ -25,8 +23,7 @@ export const APP_RELEASE_REPO = FORK_IDENTITY.releaseRepo
 export const APP_RELEASE_FEED_URL = `https://github.com/${APP_RELEASE_REPO}/releases/latest/download`
 
 /** The dev channels, each published to its own repo rather than the main one. */
-// Fork patch: a Nightly build is a dev build, kept apart from stable releases.
-const DEDICATED_REPO_CHANNELS = ['hourly', 'adhoc', 'daily'] as const
+const DEDICATED_REPO_CHANNELS = ['hourly', 'adhoc'] as const
 
 export type DedicatedRepoChannel = (typeof DEDICATED_REPO_CHANNELS)[number]
 
@@ -34,8 +31,7 @@ const CHANNEL_RELEASE_REPOS: Record<ReleaseChannel, string> = {
   stable: APP_RELEASE_REPO,
   rc: APP_RELEASE_REPO,
   hourly: APP_RELEASE_REPO,
-  adhoc: APP_RELEASE_REPO,
-  daily: APP_RELEASE_REPO
+  adhoc: APP_RELEASE_REPO
 }
 
 export function isReleaseChannel(value: unknown): value is ReleaseChannel {
@@ -51,8 +47,7 @@ export function hasDedicatedReleaseRepo(channel: ReleaseChannel): channel is Ded
 /** Repository separation does not imply platform availability; dev workflows publish macOS/Windows, while Linux retains stable/RC. */
 const DEV_CHANNEL_PLATFORMS: Readonly<Record<DedicatedRepoChannel, readonly NodeJS.Platform[]>> = {
   hourly: ['darwin', 'win32'],
-  adhoc: ['darwin', 'win32'],
-  daily: ['darwin', 'win32']
+  adhoc: ['darwin', 'win32']
 }
 
 /** Shared availability copy must stay aligned with the platform table. */
@@ -86,15 +81,19 @@ export function isChannelSupportedOnPlatform(
   return DEV_CHANNEL_PLATFORMS[channel].includes(platform)
 }
 
+/** Windows signed apps reject unsigned dev installers using installed publisherName; future builds cannot fix that baked-in policy.
+ * Dev apps omit the name and can switch out freely; only entry from signed builds needs manual install. Unknown running versions
+ * conservatively assume signed. Signing approval takes hours and cannot fit dev cadence. */
 export function requiresManualDevChannelInstall(options: {
   platform: NodeJS.Platform
   runningChannel: ReleaseChannel | null
   targetChannel: ReleaseChannel
 }): boolean {
-  // Fork patch: Stable and Nightly are separate apps with their own bundle ids. Only the stable app
-  // installs a stable build in place. The Nightly app updates in place only from its own feed.
-  const { runningChannel, targetChannel } = options
-  return !(runningChannel === 'stable' && targetChannel === 'stable')
+  const { platform, runningChannel, targetChannel } = options
+  if (platform !== 'win32' || !hasDedicatedReleaseRepo(targetChannel)) {
+    return false
+  }
+  return runningChannel === null || !hasDedicatedReleaseRepo(runningChannel)
 }
 
 export function getReleaseRepoForChannel(channel: ReleaseChannel): string {
@@ -154,17 +153,16 @@ export function parseDevBuildStamp(version: string): Date | null {
   return parseHourlyVersionStamp(version) ?? parseAdhocVersionStamp(version)
 }
 
-// Fork patch: `<upstream stable>-dlux.N` is a stable fork build, `<upstream daily>-dlux.N` a Nightly.
-const FORK_VERSION = /^\d+\.\d+\.\d+(-daily\.\d{12})?-dlux\.\d+$/
+// Fork patch: `<upstream stable>-dlux.N` is a stable fork build.
+const FORK_STABLE_VERSION = /^\d+\.\d+\.\d+-dlux\.\d+$/
 
 export function getVersionChannel(version: string): ReleaseChannel | null {
   const normalized = normalizeTagToVersion(version)
   if (!isValidAppVersion(normalized)) {
     return null
   }
-  const forkVersion = normalized.match(FORK_VERSION)
-  if (forkVersion) {
-    return forkVersion[1] ? 'daily' : 'stable'
+  if (FORK_STABLE_VERSION.test(normalized)) {
+    return 'stable'
   }
   if (isHourlyVersion(normalized)) {
     return 'hourly'
