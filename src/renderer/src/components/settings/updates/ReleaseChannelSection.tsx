@@ -149,7 +149,7 @@ export function ReleaseChannelSection(): React.JSX.Element {
   }
 
   const isRunningBuild = selectedBuild?.version === appVersion
-  // Signed Windows builds reject unsigned dev installers through publisher validation; entry to dev requires manual download, while returns work normally.
+  // Fork patch: every pick installs by hand, except a stable build in the stable app.
   const needsManualInstall = requiresManualDevChannelInstall({
     platform,
     runningChannel,
@@ -302,11 +302,8 @@ export function ReleaseChannelSection(): React.JSX.Element {
           <p data-settings-row="" className="text-settings-detail text-muted-foreground">
             {t(
               'auto.components.settings.ReleaseChannelSection.manualInstallHint',
-              '{{value0}} builds are unsigned on Windows, so the in-app updater cannot install one over a signed build. Run the downloaded installer once — Windows will warn about an unknown publisher — and every later switch, including back to {{stable}}, works from here.',
-              {
-                value0: getReleaseChannelLabel(activeChannel, t),
-                stable: getReleaseChannelLabel('stable', t)
-              }
+              '{{value0}} builds install by hand: open the downloaded disk image and move the app to Applications. Stable and Nightly are separate apps. Each app updates itself only to newer builds of its own channel.',
+              { value0: getReleaseChannelLabel(activeChannel, t) }
             )}
           </p>
         ) : selectedBuild && !isRunningBuild ? (

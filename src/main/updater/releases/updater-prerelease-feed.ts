@@ -3,6 +3,7 @@ import { compareVersions, isPrereleaseVersion, isValidVersion } from './updater-
 import { FETCH_TIMEOUT_MS, getPlatformManifestStatus } from './updater-release-readiness'
 import { PROTOCOL_VERSION } from '../../daemon/protocol/daemon-protocol-version'
 import { isHeldForDaemonProtocol } from './updater-daemon-protocol-hold'
+import { getVersionChannel } from '../../../shared/updater/release-channel'
 
 import {
   applyReleaseDelay,
@@ -121,6 +122,15 @@ export async function fetchNewerReleaseTagsWithReadiness(
   if (maxTags <= 0) {
     return { tags: [], state: 'no-newer' }
   }
+  // Fork patch: the Nightly app reads the fixed `nightly` prerelease. It holds the manifest of the
+  // newest nightly build, and electron-updater compares the versions. The update delay does not apply.
+  if (getVersionChannel(currentVersion) === 'daily') {
+    return {
+      tags: ['nightly'],
+      state: 'ready',
+      releaseDelay: { heldRelease: null, isTagOldEnough: () => true }
+    }
+  }
   const tags = await fetchReleaseFeedTags()
   if (!tags) {
     return { tags: [], state: 'unavailable', unavailableReason: 'feed' }
@@ -191,6 +201,8 @@ function selectChannelCandidates(
   includePrerelease: boolean,
   releaseFilter: FetchNewerReleaseTagOptions['releaseFilter']
 ): ReleaseFeedTag[] {
+  // Fork patch: the Nightly app has its own feed. The stable app never takes a nightly build.
+  tags = tags.filter(({ version }) => getVersionChannel(version) !== 'daily')
   if (releaseFilter === 'perf') {
     return tags.filter(({ tag }) => isPerfPrereleaseTag(tag))
   }
