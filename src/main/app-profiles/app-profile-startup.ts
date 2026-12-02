@@ -3,6 +3,8 @@ import { app } from 'electron'
 import { ensureAppProfileMarker } from '../../shared/app-profiles/app-profile-paths'
 import { getAppProfile, type AppProfile } from './app-profile'
 import { refreshOutdatedProfileApp } from './app-profile-refresh'
+import { openProfileInServe, profileServeJob } from './app-profile-serve-start'
+import { migrateKeepRunning } from './app-profile-quit'
 
 /** Pins the profile's own userData and writes its marker when it is missing (orcad reads only the marker). */
 export function configureAppProfileStartup(isDev: boolean): AppProfile | null {
@@ -22,10 +24,25 @@ export function configureAppProfileStartup(isDev: boolean): AppProfile | null {
 }
 
 /**
- * The profile app's check before the instance locks; true when this start ends here. A running
- * serve of the profile then holds the locks, and the second start opens its window in that serve.
+ * The profile app's start before the instance locks; true when this start ends here. A profile
+ * always runs as its serve: a profile app start (not serve) opens its window in that serve, and
+ * starts it when none runs (openProfileInServe).
  */
 export function endsProfileStart(profile: AppProfile | null, serveMode: boolean): boolean {
+  if (!profile) {
+    return false
+  }
+  void migrateKeepRunning(
+    profile.userDataPath,
+    profileServeJob(profile.userDataPath).unitPath
+  ).catch((error: unknown) =>
+    console.warn('[profiles] Keep running in the background migration:', error)
+  )
   // A running server keeps its mapped runtime while the bundle changes.
-  return profile !== null && refreshOutdatedProfileApp(profile.userDataPath, serveMode)
+  const refreshed = refreshOutdatedProfileApp(profile.userDataPath, serveMode)
+  if (serveMode || !app.isPackaged) {
+    return false
+  }
+  openProfileInServe(profile, refreshed)
+  return true
 }
