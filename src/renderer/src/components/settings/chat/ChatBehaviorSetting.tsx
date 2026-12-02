@@ -65,6 +65,7 @@ export function ChatBehaviorSetting({
       : []),
     entries.resumeOnRestart,
     entries.idleStop,
+    entries.backgroundIdleStop,
     ...(hostContinuesUsageLimits ? [entries.autoContinueAfterUsageLimit] : []),
     ...(hostQueuesMessages ? [entries.queueFollowUps] : []),
     entries.sendWithModEnter,
@@ -126,6 +127,21 @@ export function ChatBehaviorSetting({
           hostScope={hostScope}
           title={entries.idleStop.title}
           description={entries.idleStop.description}
+        />
+      </SearchableSetting>
+      <SearchableSetting
+        {...entries.backgroundIdleStop}
+        id={entries.backgroundIdleStop.targetSectionId}
+        forceVisible={forceVisible}
+        className="max-w-none"
+      >
+        <NativeChatIdleStopSetting
+          settings={settings}
+          updateSettings={updateSettings}
+          hostScope={hostScope}
+          settingKey="nativeChatBackgroundIdleStopMinutes"
+          title={entries.backgroundIdleStop.title}
+          description={entries.backgroundIdleStop.description}
         />
       </SearchableSetting>
       {hostContinuesUsageLimits ? (
