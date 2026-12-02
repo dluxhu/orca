@@ -284,9 +284,8 @@ export async function createStructuredAgentSessionForWorktree(args: {
   atRest?: true
   /** False publishes no tab; use `createBackgroundStructuredAgentSession`, which also keeps a restart from restoring one. */
   publishTab?: false
-  /** Adopts this conversation, found host-side in the workspace's transcripts, as the chat. */
-  resumeFrom?: StructuredAgentSessionResumeSource
   firstMessage?: StructuredAgentSessionFirstMessage
+  resumeFrom?: StructuredAgentSessionResumeSource
   signal?: AbortSignal
   beforeFirstMessage?: () => void | Promise<void>
   beforeDelivery?: () => boolean
