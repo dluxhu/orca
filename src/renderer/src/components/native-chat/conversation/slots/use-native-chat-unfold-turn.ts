@@ -7,7 +7,8 @@ export function useNativeChatUnfoldTurnOf(
   slots: readonly NativeChatTranscriptSlot[],
   messages: readonly { id: string }[],
   turnKeys: readonly (string | undefined)[],
-  [expandedTurnIds, toggleExpandedTurn]: readonly [ReadonlySet<string>, (turnKey: string) => void]
+  expandedTurnIds: ReadonlySet<string>,
+  toggleExpandedTurn: (turnKey: string) => void
 ): (messageId: string) => boolean {
   return useCallback(
     (messageId: string) => {
