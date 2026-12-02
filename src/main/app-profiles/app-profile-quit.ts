@@ -1,5 +1,5 @@
 // Quit of a profile's serve. See docs/fork/profiles-design.md, section 4.
-import { access } from 'node:fs/promises'
+import { access, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app } from 'electron'
 import { APP_PROFILE_MARKER, KEEP_RUNNING_FILE } from '../../shared/app-profiles/app-profile-paths'
@@ -41,4 +41,22 @@ export function withProfileAwareQuit(handlers: AppMenuQuitHandlers): AppMenuQuit
   }
   const quit = profileAwareQuit(handlers.onQuit)
   return { ...handlers, onQuit: () => void quit() }
+}
+
+/** In userData: the one-time migration below ran. */
+export const KEEP_RUNNING_MIGRATED_FILE = 'keep-running-migrated'
+
+/**
+ * Once per profile (owner, 2026-12-02): a profile that already has its login job from an earlier
+ * build also keeps running in the background, so its server does not stop at the next Quit.
+ */
+export async function migrateKeepRunning(userDataPath: string, unitPath: string): Promise<void> {
+  const marker = join(userDataPath, KEEP_RUNNING_MIGRATED_FILE)
+  if (await exists(marker)) {
+    return
+  }
+  if (await exists(unitPath)) {
+    await writeFile(join(userDataPath, KEEP_RUNNING_FILE), '')
+  }
+  await writeFile(marker, '')
 }
