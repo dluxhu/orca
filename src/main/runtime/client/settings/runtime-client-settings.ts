@@ -46,7 +46,7 @@ import { hostNativeChatDefaults } from '../../../../shared/native-chat/settings/
 import { getDefaultNotificationSettings } from '../../../../shared/notifications/notification-settings-defaults'
 import type { NotificationSettings } from '../../../../shared/notifications/notification-settings-types'
 import { projectSourceControlLaunchRecipes } from './runtime-client-source-control-ai-projection'
-import { projectHostOwnedSettings } from '../../../../shared/settings/host-owned-settings'
+import { projectHostClientSettings } from './runtime-client-host-settings'
 
 /** Which Orca cloud services this host registered; headless hosts register none. */
 export type RuntimeSharingServicePresence = {
@@ -76,7 +76,7 @@ export class RuntimeClientSettingsController {
     // Older clients read permission from composed argument text, before a stored choice existed.
     const launchProfile = composeAgentLaunchProfile(settings, process.platform)
     return {
-      ...projectHostOwnedSettings(settings),
+      ...projectHostClientSettings(settings),
       defaultTuiAgent: settings.defaultTuiAgent ?? null,
       newWorkspaceSetupOnly: false,
       disabledTuiAgents: settings.disabledTuiAgents ?? [],
@@ -85,7 +85,6 @@ export class RuntimeClientSettingsController {
       agentDefaultEnv: launchProfile.agentDefaultEnv,
       agentStatusHooksEnabled: settings.agentStatusHooksEnabled !== false,
       claudeSubagentNavigationEnabled: settings.claudeSubagentNavigationEnabled !== false,
-      claudeRemoteControlForNewChats: settings.claudeRemoteControlForNewChats === true,
       // Mobile honors this Copy option; absence from older hosts means on (#19770).
       terminalCopyTrimsGutter: settings.terminalCopyTrimsGutter !== false,
       // Phones size their terminal scrollback and word selection the way this desktop's terminals do.
