@@ -49,7 +49,7 @@ describe('isOrcaAttributedPrompt', () => {
   it('accepts Orca, the fork, its app profiles and their helpers', () => {
     expect(prompt('com.stablyai.orca')).toBe(true)
     expect(prompt('com.stablyai.orca.dlux.helper')).toBe(true)
-    expect(prompt('com.stablyai.orca.dlux.nightly.profile.work')).toBe(true)
+    expect(prompt('com.stablyai.orca.dlux.profile.work')).toBe(true)
     expect(prompt('com.stablyai.orcaother')).toBe(false)
     expect(prompt('com.example.app')).toBe(false)
   })
