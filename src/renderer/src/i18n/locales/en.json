@@ -1576,10 +1576,16 @@
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "author",
       "inlineBlameKeywordAnnotation": "annotation",
+      "restartAtLogin": {
+        "label": "Restart service at login",
+        "description": "Starts this profile's server at login, without a window, so your phone, remote clients and bots can connect."
+      },
       "keepRunning": {
         "label": "Keep running in the background",
-        "description": "When you quit, this profile keeps running without a window so your phone, remote clients and bots can connect. Also starts at login.",
-        "error": "Keep running in the background did not change: {{message}}"
+        "description": "When you quit, this profile's server keeps running without a window. Off: Quit stops it."
+      },
+      "profileSetting": {
+        "error": "The setting did not change: {{message}}"
       },
       "profilePort": {
         "label": "Port",
@@ -31696,6 +31702,7 @@
       "portDesktop": "Orca desktop apps also use the ports 6768 to 6799. A running desktop app can take this port first.",
       "portNear": "The server of another Orca app can use the 31 ports after its own. It can take this port first."
     },
+    "restartAtLogin": "Restart service at login",
     "keepRunning": "Keep running in the background",
     "defaultName": "Default"
   },

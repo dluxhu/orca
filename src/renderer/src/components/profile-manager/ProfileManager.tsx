@@ -197,12 +197,16 @@ export function ProfileManager(): React.JSX.Element {
                     row,
                     name: row.name,
                     port: String(row.port),
-                    startAtLogin: row.startAtLogin
+                    startAtLogin: row.startAtLogin,
+                    keepRunning: row.keepRunning === true
                   })
                 }
                 onShowInFinder={() => void api.showInFinder(row.id)}
                 onStartAtLogin={(enabled) =>
                   void run([{ kind: 'start-at-login', id: row.id, enabled }])
+                }
+                onKeepRunning={(enabled) =>
+                  void run([{ kind: 'keep-running', id: row.id, enabled }])
                 }
                 onRemove={() => setForm({ mode: 'remove', row, keepData: true })}
               />

@@ -2,7 +2,7 @@
 // See docs/fork/profiles-design.md, section 4. Changes run `orca profiles`, so the CLI and this
 // window share one writer of profiles.json.
 import { mkdirSync, watch } from 'node:fs'
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import {
@@ -15,6 +15,7 @@ import {
 import {
   APP_PROFILE_MARKER,
   appProfilesRoot,
+  KEEP_RUNNING_FILE,
   parseAppProfileMarker
 } from '../../shared/app-profiles/app-profile-paths'
 import type {
@@ -70,16 +71,8 @@ export async function readAppProfilesState(
   return { rows, currentId: profile?.id ?? 'default', keptIds }
 }
 
-/**
- * Where the background service runs: the profile's port and the default app's stable `orca`.
- * `serveRuns`: a server of the profile runs now; `open`: it shows a window.
- */
-export type StartAtLoginTarget = {
-  port: number
-  command: string
-  serveRuns: boolean
-  open: boolean
-}
+/** Where the login job's serve runs: the profile's port and the default app's stable `orca`. */
+export type StartAtLoginTarget = { port: number; command: string }
 
 /** The `orca` arguments for one change. */
 export function profileCommandArgs(
@@ -113,9 +106,10 @@ export function profileCommandArgs(
         '--json'
       ]
     case 'start-at-login':
-      // "Keep running in the background": the profile's serve LaunchAgent (RunAtLoad). On starts it
-      // now unless a server runs; off stops it now unless the profile is open (it stops at Quit).
+      // "Restart service at login": only the LaunchAgent file (RunAtLoad); nothing starts or stops.
       return serviceArgs(change.id, change.enabled ? 'install' : 'uninstall', extra.service)
+    case 'keep-running':
+      throw new Error('Keep running in the background is a file in userData, not a command.')
   }
 }
 
@@ -130,7 +124,7 @@ function serviceArgs(
   }
   const base = ['--profile', id, 'serve', 'service', action]
   if (action === 'uninstall') {
-    return [...base, ...(service.open ? ['--keep-running'] : []), '--json']
+    return [...base, '--keep-running', '--json']
   }
   return [
     ...base,
@@ -138,7 +132,7 @@ function serviceArgs(
     String(service.port),
     '--command',
     service.command,
-    ...(service.serveRuns ? ['--no-start'] : []),
+    '--no-start',
     '--json'
   ]
 }
@@ -157,6 +151,9 @@ export async function changeAppProfile(change: AppProfileChange): Promise<AppPro
     }
     // A test root must stick in the new bundle, so that a Dock launch finds it.
     const pinRoot = profilesRoot() !== appProfilesRoot({})
+    if (change.kind === 'keep-running') {
+      return await setKeepRunning(change.id, change.enabled)
+    }
     let service: StartAtLoginTarget | undefined
     if (change.kind === 'start-at-login') {
       const rows = (await readAppProfilesState()).rows
@@ -168,9 +165,7 @@ export async function changeAppProfile(change: AppProfileChange): Promise<AppPro
       const defaultApp = rows.find((candidate) => candidate.id === 'default')?.appPath ?? ''
       service = {
         port: row.port,
-        command: join(defaultApp, 'Contents', 'Resources', 'bin', 'orca'),
-        serveRuns: row.state !== 'stopped',
-        open: row.state === 'running'
+        command: join(defaultApp, 'Contents', 'Resources', 'bin', 'orca')
       }
     }
     return await runCli(profileCommandArgs(change, { settingsFile, pinRoot, service }))
@@ -180,6 +175,22 @@ export async function changeAppProfile(change: AppProfileChange): Promise<AppPro
     }
     void refreshProfilesMenu()
   }
+}
+
+/** "Keep running in the background" of a profile: the flag file in its userData. */
+async function setKeepRunning(id: string, enabled: boolean): Promise<AppProfileReply> {
+  const row = (await readAppProfilesState()).rows.find((candidate) => candidate.id === id)
+  if (!row || row.id === 'default') {
+    return { ok: false, error: { message: `No profile "${id}".` } }
+  }
+  const flag = join(row.userDataPath, KEEP_RUNNING_FILE)
+  if (enabled) {
+    await mkdir(row.userDataPath, { recursive: true })
+    await writeFile(flag, '')
+  } else {
+    await rm(flag, { force: true })
+  }
+  return { ok: true, result: { id, keepRunning: enabled } }
 }
 
 /** A handler that runs `action` on the app of a row id. The window sends the id, never a path. */

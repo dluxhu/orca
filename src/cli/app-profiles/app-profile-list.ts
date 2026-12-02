@@ -5,6 +5,7 @@ import { homedir } from 'node:os'
 import { basename, join, dirname } from 'node:path'
 import {
   appProfilesRoot,
+  KEEP_RUNNING_FILE,
   locateAppProfileApp,
   readAppProfileRegistry,
   type AppProfileRegistry
@@ -270,7 +271,11 @@ export async function listAppProfiles(
         serviceRuns,
         startAtLogin: existsSync(
           serveServiceUnitOf(row.userDataPath, row.id === 'default', home).unitPath
-        )
+        ),
+        // The default app is a desktop app: a Quit quits it, so it has no such setting.
+        ...(row.id === 'default'
+          ? {}
+          : { keepRunning: existsSync(join(row.userDataPath, KEEP_RUNNING_FILE)) })
       }
     })
   )

@@ -172,7 +172,7 @@ describe('Profile Manager IPC', () => {
   }
   const launcher = '/Apps/Orca.app/Contents/Resources/bin/orca'
 
-  it('Keep running in the background starts a profile that is off now, on its port', async () => {
+  it("Restart service at login writes the chosen profile's login job on its port, and starts nothing", async () => {
     writeRegistry()
     registerProfileManagerIpc()
     openProfileManagerWindow()
@@ -192,6 +192,7 @@ describe('Profile Manager IPC', () => {
       '6832',
       '--command',
       launcher,
+      '--no-start',
       '--json'
     ])
   })
@@ -224,7 +225,8 @@ describe('Profile Manager IPC', () => {
       port: 6768,
       otherPorts: [6832, 6864],
       defaultPort: 6768,
-      serverRuns: false
+      serverRuns: false,
+      keepRunning: null
     })
   })
 
@@ -264,6 +266,7 @@ describe('Profile Manager IPC', () => {
       '6864',
       '--command',
       launcher,
+      '--no-start',
       '--json'
     ])
   })
