@@ -31,6 +31,10 @@ export const appProfilesApi = {
   getOwnProfile: (): Promise<OwnAppProfile> => ipcRenderer.invoke('appProfiles:ownProfile'),
   setOwnStartAtLogin: (enabled: boolean): Promise<AppProfileReply> =>
     ipcRenderer.invoke('appProfiles:setOwnStartAtLogin', enabled),
+  setOwnKeepRunning: (enabled: boolean): Promise<AppProfileReply> =>
+    ipcRenderer.invoke('appProfiles:setOwnKeepRunning', enabled),
+  setOwnOpenAtLogin: (enabled: boolean): Promise<AppProfileReply> =>
+    ipcRenderer.invoke('appProfiles:setOwnOpenAtLogin', enabled),
   setOwnPort: (port: number): Promise<AppProfileReply> =>
     ipcRenderer.invoke('appProfiles:setOwnPort', port),
   /** This app's own icon (Settings > Appearance). `appIcon`: the setting saved with it. */

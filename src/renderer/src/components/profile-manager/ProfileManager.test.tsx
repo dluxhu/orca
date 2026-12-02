@@ -16,7 +16,8 @@ const row = (id: string, name: string, state: AppProfileRow['state'], port: numb
   userDataPath: `/data/${id}`,
   port,
   state,
-  startAtLogin: id === 'work'
+  startAtLogin: id === 'work',
+  ...(id === 'default' ? {} : { keepRunning: false })
 })
 
 let appState: AppProfilesState
@@ -604,15 +605,18 @@ describe('ProfileManager', () => {
     expect(document.getElementById('profile-field-port-help')?.textContent).toContain(other)
   })
 
-  it('Edit sets Keep running in the background next to the port, after the port change', async () => {
+  it('Edit sets both background settings next to the port, after the port change', async () => {
     render(<ProfileManager />)
     await screen.findByText('Orca - Home')
     fireEvent.click(within(rowOf('Orca - Home')).getByRole('button', { name: 'Edit' }))
     const dialog = screen.getByRole('dialog', { name: 'Edit Orca - Home' })
-    const login = within(dialog).getByRole('checkbox', { name: 'Keep running in the background' })
+    const login = within(dialog).getByRole('checkbox', { name: 'Restart service at login' })
     expect(login.getAttribute('aria-checked')).toBe('false')
     type('Server port', '6864')
     fireEvent.click(login)
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', { name: 'Keep running in the background' })
+    )
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
     fireEvent.click(
       within(await screen.findByRole('dialog', { name: 'Change the port to 6864?' })).getByRole(
@@ -623,7 +627,8 @@ describe('ProfileManager', () => {
     await waitFor(() =>
       expect(change.mock.calls).toEqual([
         [{ kind: 'set-port', id: 'home', port: 6864 }],
-        [{ kind: 'start-at-login', id: 'home', enabled: true }]
+        [{ kind: 'start-at-login', id: 'home', enabled: true }],
+        [{ kind: 'keep-running', id: 'home', enabled: true }]
       ])
     )
   })
@@ -706,18 +711,32 @@ describe('ProfileManager', () => {
     )
   })
 
-  it('the "…" menu shows in Finder and changes Keep running in the background; the default has no Remove', async () => {
+  it('the "…" menu shows in Finder and changes the background settings; the default has no Remove', async () => {
     render(<ProfileManager />)
     await screen.findByText('Orca - Work')
     openMore('Orca')
-    const login = await screen.findByRole('menuitemcheckbox', {
-      name: 'Keep running in the background'
+    const login = await screen.findByRole('menuitemcheckbox', { name: 'Restart service at login' })
+    // Only the app's own Settings sets its login item: the menu shows it, disabled.
+    const openAtLogin = screen.getByRole('menuitemcheckbox', {
+      name: 'Open app at login (in its Settings)'
     })
+    expect(openAtLogin.getAttribute('aria-disabled')).toBe('true')
+    // The default app is a desktop app: Quit quits it.
+    expect(
+      screen.queryByRole('menuitemcheckbox', { name: 'Keep running in the background' })
+    ).toBeNull()
     expect(login.getAttribute('aria-checked')).toBe('false')
     expect(screen.queryByRole('menuitem', { name: 'Remove profile…' })).toBeNull()
     fireEvent.click(login)
     await waitFor(() =>
       expect(change).toHaveBeenCalledWith({ kind: 'start-at-login', id: 'default', enabled: true })
+    )
+    openMore('Orca - Work')
+    fireEvent.click(
+      await screen.findByRole('menuitemcheckbox', { name: 'Keep running in the background' })
+    )
+    await waitFor(() =>
+      expect(change).toHaveBeenCalledWith({ kind: 'keep-running', id: 'work', enabled: true })
     )
     openMore('Orca - Work')
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Show in Finder' }))

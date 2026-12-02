@@ -36,7 +36,10 @@ vi.mock('electron', () => {
       isPackaged: true,
       getPath: () => '/default-data',
       getAppPath: () => '/App/app.asar',
-      on: vi.fn()
+      on: vi.fn(),
+      whenReady: () => new Promise(() => {}),
+      getLoginItemSettings: () => ({ openAtLogin: false }),
+      setLoginItemSettings: vi.fn()
     },
     BrowserWindow,
     shell: { showItemInFolder: h.reveal },
@@ -223,7 +226,7 @@ describe('Profile Manager IPC', () => {
   }
   const launcher = '/Apps/Orca.app/Contents/Resources/bin/orca'
 
-  it('Keep running in the background starts a profile that is off now, on its port', async () => {
+  it("Restart service at login writes the chosen profile's login job on its port, and starts nothing", async () => {
     writeRegistry()
     registerProfileManagerIpc()
     openProfileManagerWindow()
@@ -243,6 +246,7 @@ describe('Profile Manager IPC', () => {
       '6832',
       '--command',
       launcher,
+      '--no-start',
       '--json'
     ])
   })
@@ -277,6 +281,8 @@ describe('Profile Manager IPC', () => {
       otherPorts: [6832, 6864],
       defaultPort: 6768,
       serverRuns: false,
+      keepRunning: null,
+      openAtLogin: false,
       userDataPath: '/default-data'
     })
   })
@@ -317,6 +323,7 @@ describe('Profile Manager IPC', () => {
       '6864',
       '--command',
       launcher,
+      '--no-start',
       '--json'
     ])
   })

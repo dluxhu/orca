@@ -21,6 +21,8 @@ const base: OwnAppProfile = {
   otherPorts: [],
   defaultPort: 6768,
   serverRuns: false,
+  keepRunning: null,
+  openAtLogin: false,
   userDataPath: '/data/default'
 }
 let own: OwnAppProfile

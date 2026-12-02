@@ -12,6 +12,12 @@ const h = vi.hoisted(() => ({
 }))
 
 vi.mock('electron', () => ({
+  app: {
+    getPath: () => '/none',
+    whenReady: () => new Promise(() => {}),
+    getLoginItemSettings: () => ({ openAtLogin: false }),
+    setLoginItemSettings: () => {}
+  },
   ipcMain: {
     handle: (channel: string, handler: (event: unknown, ...args: unknown[]) => Promise<unknown>) =>
       h.handlers.set(channel, handler)
@@ -56,6 +62,8 @@ describe('ownAppProfile', () => {
       otherPorts: [],
       defaultPort: 6769,
       serverRuns: false,
+      keepRunning: false,
+      openAtLogin: false,
       userDataPath: '/data/work'
     })
     rows[1] = row('work', 'background', 6768)
