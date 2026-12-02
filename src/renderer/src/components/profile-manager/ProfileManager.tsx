@@ -202,6 +202,7 @@ export function ProfileManager(): React.JSX.Element {
                     name: row.name,
                     port: String(row.port),
                     startAtLogin: row.startAtLogin,
+                    keepRunning: row.keepRunning === true,
                     icon: editIcon(row.icon, freeBadge(state, row), row.userDataPath)
                   })
                 }
@@ -209,6 +210,11 @@ export function ProfileManager(): React.JSX.Element {
                 onStartAtLogin={(enabled) =>
                   void run([{ kind: 'start-at-login', id: row.id, enabled }])
                 }
+                onKeepRunning={(enabled) =>
+                  void run([{ kind: 'keep-running', id: row.id, enabled }])
+                }
+                onStop={() => void run([{ kind: 'stop', id: row.id }])}
+                onStart={() => void run([{ kind: 'start', id: row.id }])}
                 onRemove={() => setForm({ mode: 'remove', row, keepData: true })}
               />
             ))}

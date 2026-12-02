@@ -35,7 +35,7 @@ export type ServeServiceDeps = {
   run: ServeServiceRun
 }
 
-function defaultDeps(): ServeServiceDeps {
+export function defaultServeServiceDeps(): ServeServiceDeps {
   return {
     platform: process.platform,
     env: process.env,
@@ -141,7 +141,7 @@ export async function installServeService(
     /** Fork patch: false writes the unit (the login item) and starts or stops nothing. */
     start?: boolean
   },
-  deps: ServeServiceDeps = defaultDeps()
+  deps: ServeServiceDeps = defaultServeServiceDeps()
 ): Promise<Record<string, unknown>> {
   requireManager(deps.platform)
   const spec = serviceSpec(deps, {
@@ -200,7 +200,7 @@ export type ServeServiceStatus = {
 }
 
 export async function readServeServiceStatus(
-  deps: ServeServiceDeps = defaultDeps()
+  deps: ServeServiceDeps = defaultServeServiceDeps()
 ): Promise<ServeServiceStatus> {
   requireManager(deps.platform)
   const spec = serviceSpec(deps, { command: 'orca' })
@@ -259,7 +259,7 @@ export async function readServeServiceStatus(
 }
 
 export async function uninstallServeService(
-  deps: ServeServiceDeps = defaultDeps(),
+  deps: ServeServiceDeps = defaultServeServiceDeps(),
   /** Fork patch: keepRunning removes only the LaunchAgent file; a loaded job keeps running. */
   options: { keepRunning?: boolean } = {}
 ): Promise<Record<string, unknown>> {
