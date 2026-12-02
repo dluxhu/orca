@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// Fork patch dlux/fork-release-channel: each fork channel lists its own builds.
+// Fork patch dlux/fork-release-channel: Stable lists only stable fork builds, not the ended Nightly.
 const { netFetchMock } = vi.hoisted(() => ({ netFetchMock: vi.fn() }))
 
 vi.mock('electron', () => ({ net: { fetch: netFetchMock } }))
@@ -21,7 +21,6 @@ const RELEASES = [
       { name: 'orca-nightly-macos-arm64.dmg' }
     ]
   },
-  { tag_name: 'nightly', prerelease: true, assets: [{ name: 'latest-mac.yml' }] },
   {
     tag_name: STABLE_TAG,
     assets: [
@@ -43,16 +42,5 @@ describe('fork release build lists', () => {
     const { listReleaseBuilds } = await import('./updater-release-builds')
     const builds = await listReleaseBuilds('stable', 'darwin')
     expect(builds.map((build) => build.tag)).toEqual([STABLE_TAG])
-  })
-
-  it('lists Nightly builds by their installer', async () => {
-    const { listReleaseBuilds } = await import('./updater-release-builds')
-    const builds = await listReleaseBuilds('daily', 'darwin')
-    expect(builds.map((build) => build.tag)).toEqual([NIGHTLY_TAG])
-    expect(builds[0].installerUrl).toMatch(
-      new RegExp(
-        `/releases/download/${encodeURIComponent(NIGHTLY_TAG)}/orca-nightly-macos-arm64\\.dmg$`
-      )
-    )
   })
 })
