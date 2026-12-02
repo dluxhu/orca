@@ -13,6 +13,7 @@ import { prepareCodexRuntimeHomeForLaunch } from '../agent-accounts/codex-launch
 import { resolveHostAgentBaseEnvironment } from '../../runtime/agent-session/environment/structured-agent-shell-environment'
 import { isRecoveryReloadInFlight } from './main-window-lifecycle-flags'
 import { quitFromUserCommand } from './main-window-actions'
+import { profileAwareQuit } from '../../app-profiles/app-profile-quit'
 
 let attachmentTail: Promise<void> = Promise.resolve()
 
@@ -116,7 +117,7 @@ async function installMainWindowCoreServices(
           state.core.runtime?.bots.slackIcons.shownRecords.finalSave()
         ])
       },
-      onQuit: quitFromUserCommand,
+      onQuit: () => void profileAwareQuit(quitFromUserCommand)(),
       orcaAccount,
       rendererCheckpoint: state.core.rendererCheckpoint ?? undefined
     },
