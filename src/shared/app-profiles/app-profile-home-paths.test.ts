@@ -195,6 +195,17 @@ const ALLOWED: Allowed[] = [
     reason: "userConfigDir reads CLAUDE_CONFIG_DIR, the profile's, before the default"
   },
   {
+    file: 'src/main/ai-vault/scanners/kiro/session-scanner-kiro-sources.ts',
+    line: 'v3WslRoots',
+    reason: WSL
+  },
+  {
+    file: 'src/main/ai-vault/deletion/session-delete-command.ts',
+    line: 'const defaultStore',
+    reason:
+      "compares only: a profile's own Codex home is never ~/.codex, so it keeps its CODEX_HOME"
+  },
+  {
     file: 'src/main/bots/bot-home.ts',
     reason: "the default profile's bots folder; a profile keeps its bots in its userData"
   }
