@@ -238,6 +238,7 @@ function row(fields: Partial<MessageRow>): MessageRow {
     created_at: '2026-11-21 10:00:00',
     delivered_at: null,
     sender_pane_key: null,
+    whole_offer_operation_id: null,
     ...fields
   }
 }
