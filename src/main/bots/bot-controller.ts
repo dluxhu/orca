@@ -35,6 +35,7 @@ import {
 } from './bot-avatar-revision'
 import { makeBotsHome } from './bot-home-workspace'
 import { newBotRecord, type BotOrigin } from './bot-new-record'
+export type { BotOrigin } from './bot-new-record'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 
 export type BotControllerDependencies = {

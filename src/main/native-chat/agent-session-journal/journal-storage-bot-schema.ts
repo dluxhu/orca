@@ -3,6 +3,7 @@ import { BotMemoryUpdatedNoteSchema } from '../../../shared/bots/bot-memory-upda
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { storedRefusalReference } from './durable-rows/journal-storage-refusal-schema'
+import { storedBotMoveCard } from './journal-storage-bot-move-schema'
 
 const text = lazyZodSchema(() => z.string().optional())
 
@@ -112,22 +113,6 @@ export const storedBotImportDone = lazyZodSchema(() =>
     created: z.array(z.object({ kind: z.string(), what: importLine, detail: text })),
     stayed: z.array(importLine),
     paused: z.number()
-  })
-)
-
-export const storedBotMoveCard = lazyZodSchema(() =>
-  z.object({
-    kind: z.string(),
-    botId: z.string(),
-    botName: z.string(),
-    to: text,
-    toName: text,
-    bytes: z.number().optional(),
-    channel: text,
-    reason: text,
-    ready: z.array(z.string()).optional(),
-    setup: z.array(z.string()).optional(),
-    text: z.string()
   })
 )
 
