@@ -1,6 +1,5 @@
 import { PROTOCOL_VERSION } from '../../daemon/protocol/daemon-protocol-version'
-import { normalizeTagToVersion } from '../../../shared/updater/release-channel'
-import { isPrereleaseVersion, isValidVersion } from './updater-fallback'
+import { getVersionChannel, normalizeTagToVersion } from '../../../shared/updater/release-channel'
 import { getPlatformManifestStatus, requestReleaseHead } from './updater-release-readiness'
 import { isHeldForDaemonProtocol } from './updater-daemon-protocol-hold'
 
@@ -28,7 +27,8 @@ export async function fetchLatestStableReleaseTag(
     }
     const tag = decodeURIComponent(match[1])
     const version = normalizeTagToVersion(tag)
-    if (!isValidVersion(version) || isPrereleaseVersion(version)) {
+    // Fork patch: a stable fork version (`-dlux.N`) is a semver prerelease, but it is the stable channel.
+    if (getVersionChannel(version) !== 'stable') {
       return { tag: null }
     }
     const manifest = await getPlatformManifestStatus(tag)
