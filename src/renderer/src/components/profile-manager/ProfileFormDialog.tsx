@@ -209,7 +209,7 @@ export function ProfileFormDialog(props: {
                   }
                 />
                 <Label htmlFor="profile-start-at-login">
-                  {t('profileManager.startAtLogin', 'Start at login')}
+                  {t('profileManager.keepRunning', 'Keep running in the background')}
                 </Label>
               </div>
             ) : null}

@@ -70,8 +70,16 @@ export async function readAppProfilesState(
   return { rows, currentId: profile?.id ?? 'default', keptIds }
 }
 
-/** Where a "Start at login" service runs: the profile's port and the default app's stable `orca`. */
-export type StartAtLoginTarget = { port: number; command: string }
+/**
+ * Where the background service runs: the profile's port and the default app's stable `orca`.
+ * `serveRuns`: a server of the profile runs now; `open`: it shows a window.
+ */
+export type StartAtLoginTarget = {
+  port: number
+  command: string
+  serveRuns: boolean
+  open: boolean
+}
 
 /** The `orca` arguments for one change. */
 export function profileCommandArgs(
@@ -105,45 +113,34 @@ export function profileCommandArgs(
         '--json'
       ]
     case 'start-at-login':
-      // The serve service of the profile is a LaunchAgent with RunAtLoad: its file is the login item.
-      return serviceArgs(change.id, change.enabled ? 'install' : 'uninstall', false, extra.service)
-    case 'service':
-      throw new Error('A service change has more steps: use serviceCommandArgs.')
+      // "Keep running in the background": the profile's serve LaunchAgent (RunAtLoad). On starts it
+      // now unless a server runs; off stops it now unless the profile is open (it stops at Quit).
+      return serviceArgs(change.id, change.enabled ? 'install' : 'uninstall', extra.service)
   }
 }
 
-/** One `orca serve service` command. `now`: false changes only the login item (the unit file). */
+/** One `orca serve service` command. */
 function serviceArgs(
   id: string,
   action: 'install' | 'uninstall',
-  now: boolean,
   service?: StartAtLoginTarget
 ): string[] {
-  const base = ['--profile', id, 'serve', 'service', action]
-  const later = now ? [] : [action === 'install' ? '--no-start' : '--keep-running']
-  if (action === 'uninstall') {
-    return [...base, ...later, '--json']
-  }
   if (!service) {
     throw new Error('The serve service needs the port and the orca command.')
   }
-  return [...base, '--port', String(service.port), '--command', service.command, ...later, '--json']
-}
-
-/**
- * Starts (`run`) or stops the profile's own serve service now, and then puts the login item back
- * as it was: install and uninstall change both.
- */
-export function serviceCommandArgs(
-  id: string,
-  run: boolean,
-  startAtLogin: boolean,
-  service: StartAtLoginTarget
-): string[][] {
-  const now = serviceArgs(id, run ? 'install' : 'uninstall', true, service)
-  return run === startAtLogin
-    ? [now]
-    : [now, serviceArgs(id, run ? 'uninstall' : 'install', false, service)]
+  const base = ['--profile', id, 'serve', 'service', action]
+  if (action === 'uninstall') {
+    return [...base, ...(service.open ? ['--keep-running'] : []), '--json']
+  }
+  return [
+    ...base,
+    '--port',
+    String(service.port),
+    '--command',
+    service.command,
+    ...(service.serveRuns ? ['--no-start'] : []),
+    '--json'
+  ]
 }
 
 export async function changeAppProfile(change: AppProfileChange): Promise<AppProfileReply> {
@@ -161,7 +158,7 @@ export async function changeAppProfile(change: AppProfileChange): Promise<AppPro
     // A test root must stick in the new bundle, so that a Dock launch finds it.
     const pinRoot = profilesRoot() !== appProfilesRoot({})
     let service: StartAtLoginTarget | undefined
-    if (change.kind === 'start-at-login' || change.kind === 'service') {
+    if (change.kind === 'start-at-login') {
       const rows = (await readAppProfilesState()).rows
       const row = rows.find((candidate) => candidate.id === change.id)
       if (!row) {
@@ -171,17 +168,9 @@ export async function changeAppProfile(change: AppProfileChange): Promise<AppPro
       const defaultApp = rows.find((candidate) => candidate.id === 'default')?.appPath ?? ''
       service = {
         port: row.port,
-        command: join(defaultApp, 'Contents', 'Resources', 'bin', 'orca')
-      }
-      if (change.kind === 'service') {
-        let reply: AppProfileReply = { ok: true, result: {} }
-        for (const args of serviceCommandArgs(change.id, change.run, row.startAtLogin, service)) {
-          reply = await runCli(args)
-          if (!reply.ok) {
-            break
-          }
-        }
-        return reply
+        command: join(defaultApp, 'Contents', 'Resources', 'bin', 'orca'),
+        serveRuns: row.state !== 'stopped',
+        open: row.state === 'running'
       }
     }
     return await runCli(profileCommandArgs(change, { settingsFile, pinRoot, service }))
@@ -299,8 +288,8 @@ export function startProfilesMenu(rebuild: () => void): void {
 export function profilesMenuItems(managerShortcut?: string): MenuItemConstructorOptions[] {
   const currentId = getAppProfile()?.id ?? 'default'
   const stateLabel = {
-    running: translateMain('menu.profileRunning', 'Running'),
-    background: translateMain('menu.profileBackground', 'Running in background'),
+    running: translateMain('menu.profileOpen', 'Open'),
+    background: translateMain('menu.profileBackground', 'Background'),
     stopped: ''
   }
   const item = (row: AppProfileRow): MenuItemConstructorOptions => {

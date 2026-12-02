@@ -56,9 +56,9 @@ function ProfileStatus(props: { state: AppProfileRow['state'] }): React.JSX.Elem
       />
       {
         {
-          running: t('profileManager.state.running', 'Running'),
-          background: t('profileManager.state.background', 'Running in background'),
-          stopped: t('profileManager.state.stopped', 'Stopped')
+          running: t('profileManager.state.open', 'Open'),
+          background: t('profileManager.state.background', 'Background'),
+          stopped: t('profileManager.state.off', 'Off')
         }[props.state]
       }
     </span>
@@ -73,9 +73,8 @@ export function ProfileRow(props: {
   onOpen: () => void
   onEdit: () => void
   onShowInFinder: () => void
+  /** "Keep running in the background": the profile's serve LaunchAgent. */
   onStartAtLogin: (enabled: boolean) => void
-  /** Starts (true) or stops (false) the profile's own background service. */
-  onService: (run: boolean) => void
   onRemove: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -106,28 +105,10 @@ export function ProfileRow(props: {
       <ProfileStatus state={row.state} />
       <div className="flex gap-2">
         <Button size="sm" variant="outline" onClick={props.onOpen}>
-          {t('profileManager.open', 'Open')}
+          {row.state === 'running'
+            ? t('profileManager.show', 'Show')
+            : t('profileManager.open', 'Open')}
         </Button>
-        {/* Not while the profile is open: its window may run inside that service. */}
-        {row.state === 'stopped' ? (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={props.busy}
-            onClick={() => props.onService(true)}
-          >
-            {t('profileManager.service.start', 'Start background service')}
-          </Button>
-        ) : row.state === 'background' && row.serviceRuns ? (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={props.busy}
-            onClick={() => props.onService(false)}
-          >
-            {t('profileManager.service.stop', 'Stop background service')}
-          </Button>
-        ) : null}
         {isDefault ? null : (
           <Button size="sm" variant="outline" disabled={props.busy} onClick={props.onEdit}>
             {t('profileManager.edit.button', 'Edit')}
@@ -152,7 +133,7 @@ export function ProfileRow(props: {
               disabled={props.busy}
               onCheckedChange={(checked) => props.onStartAtLogin(checked === true)}
             >
-              {t('profileManager.startAtLogin', 'Start at login')}
+              {t('profileManager.keepRunning', 'Keep running in the background')}
             </DropdownMenuCheckboxItem>
             {isDefault ? null : (
               <>
