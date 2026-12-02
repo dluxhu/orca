@@ -73,7 +73,6 @@ vi.mock('../../shared/remote-runtime/serve-supervisor/serve-service-unit-removal
 
 import {
   profileCommandArgs,
-  serviceCommandArgs,
   profilesMenuItems,
   readAppProfilesState,
   registerProfileManagerIpc,
@@ -190,63 +189,45 @@ describe('profileCommandArgs for icons', () => {
   })
 })
 
-describe('profileCommandArgs for Start at login', () => {
-  it("installs and removes that profile's own serve service, on its port", () => {
-    const service = { port: 6832, command: '/Apps/Orca.app/Contents/Resources/bin/orca' }
-    expect(
-      profileCommandArgs({ kind: 'start-at-login', id: 'work', enabled: true }, { service })
-    ).toEqual([
-      '--profile',
-      'work',
-      'serve',
-      'service',
+describe('profileCommandArgs for Keep running in the background', () => {
+  const command = '/Apps/Orca.app/Contents/Resources/bin/orca'
+  const install = (service: { serveRuns: boolean; open: boolean }) =>
+    profileCommandArgs(
+      { kind: 'start-at-login', id: 'work', enabled: true },
+      { service: { port: 6832, command, ...service } }
+    )
+  const uninstall = (service: { serveRuns: boolean; open: boolean }) =>
+    profileCommandArgs(
+      { kind: 'start-at-login', id: 'work', enabled: false },
+      { service: { port: 6832, command, ...service } }
+    )
+  const base = ['--profile', 'work', 'serve', 'service']
+
+  it('on starts the profile now when nothing runs, on its port', () => {
+    expect(install({ serveRuns: false, open: false })).toEqual([
+      ...base,
       'install',
       '--port',
       '6832',
       '--command',
-      '/Apps/Orca.app/Contents/Resources/bin/orca',
-      '--no-start',
-      '--json'
-    ])
-    // Only the login item goes; a running server keeps running, and the data stays.
-    expect(profileCommandArgs({ kind: 'start-at-login', id: 'work', enabled: false })).toEqual([
-      '--profile',
-      'work',
-      'serve',
-      'service',
-      'uninstall',
-      '--keep-running',
+      command,
       '--json'
     ])
   })
-})
 
-describe('serviceCommandArgs', () => {
-  const service = { port: 6832, command: '/Apps/Orca.app/Contents/Resources/bin/orca' }
-  const install = [
-    '--profile',
-    'work',
-    'serve',
-    'service',
-    'install',
-    '--port',
-    '6832',
-    '--command',
-    service.command,
-    '--json'
-  ]
-  const uninstall = ['--profile', 'work', 'serve', 'service', 'uninstall', '--json']
+  it('on only writes the LaunchAgent while a server of the profile runs', () => {
+    expect(install({ serveRuns: true, open: true })).toContain('--no-start')
+    expect(install({ serveRuns: true, open: false })).toContain('--no-start')
+  })
 
-  it('starts and stops the service and keeps the Start at login choice', () => {
-    expect(serviceCommandArgs('work', true, true, service)).toEqual([install])
-    expect(serviceCommandArgs('work', true, false, service)).toEqual([
-      install,
-      [...uninstall.slice(0, -1), '--keep-running', '--json']
-    ])
-    expect(serviceCommandArgs('work', false, false, service)).toEqual([uninstall])
-    expect(serviceCommandArgs('work', false, true, service)).toEqual([
-      uninstall,
-      [...install.slice(0, -1), '--no-start', '--json']
+  it('off stops the background server now, and an open profile at its Quit', () => {
+    expect(uninstall({ serveRuns: true, open: false })).toEqual([...base, 'uninstall', '--json'])
+    expect(uninstall({ serveRuns: false, open: false })).toEqual([...base, 'uninstall', '--json'])
+    expect(uninstall({ serveRuns: true, open: true })).toEqual([
+      ...base,
+      'uninstall',
+      '--keep-running',
+      '--json'
     ])
   })
 })
@@ -350,8 +331,8 @@ describe('profilesMenuItems', () => {
       ['checkbox', 'Orca - Work', true],
       ['separator', undefined, undefined],
       ['header', 'Switch to', undefined],
-      [undefined, 'Default — Running', undefined],
-      [undefined, 'Orca - Home — Running in background', undefined],
+      [undefined, 'Default — Open', undefined],
+      [undefined, 'Orca - Home — Background', undefined],
       [undefined, 'Orca - Client', undefined],
       ['separator', undefined, undefined],
       [undefined, 'New profile…', undefined],
@@ -436,7 +417,7 @@ describe('Profiles > Profile Manager…', () => {
     // No "This app" section: every app is under "Switch to", with no check.
     expect(profilesMenuItems().map((item) => [item.type, item.label, item.checked])).toEqual([
       ['header', 'Switch to', undefined],
-      [undefined, 'Default — Running', undefined],
+      [undefined, 'Default — Open', undefined],
       [undefined, 'Orca - Work', undefined],
       ['separator', undefined, undefined],
       [undefined, 'New profile…', undefined],

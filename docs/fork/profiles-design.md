@@ -9,7 +9,7 @@ installed Orca, so it always runs the same version and needs no update of its ow
 fully separate: settings, chats, cookies, keys, integration and agent sign-ins, and network ports.
 Only git, SSH, the shell, project folders, and the terminal and computer-use permissions are shared.
 A Profile Manager inside the Orca app, opened from the Profiles menu, shows each profile as
-Running, Running in background or Stopped, creates, edits and removes profiles, and decides which
+Open, Background or Off, creates, edits and removes profiles, and decides which
 profile opens `orca:` links. Each profile can run its own background server (`orca serve`) on its
 own port (spaced so profiles never collide), and every `orca` command accepts `--profile <id>`. Work starts on the nightly line with a
 small prototype that proves that macOS accepts these profile apps.
@@ -397,11 +397,11 @@ in place of the defaults.
   - Else the role: `serve` or `orcad` is a server; `app`, or no role (a file of an older version),
     is the app. No role never means "stopped", so no edit removes a running app's data.
 - **States** (owner). Each row of the list shows one of:
-  - "Running": the profile app owns the runtime, or a server of the profile shows a window (its
+  - "Open" (was "Running"): the profile app owns the runtime, or a server of the profile shows a window (its
     process has a Dock tile, `lsappinfo`);
-  - "Running in background": a server owns it without a window (the profile's own service, another
+  - "Background" (was "Running in background"): a server owns it without a window (the profile's own service, another
     launch agent, or a terminal), or the profile's service job runs;
-  - "Stopped": none of these.
+  - "Off" (was "Stopped"): none of these.
 
   Each row also shows the port: "Running on <live port>" from the runtime file's WebSocket
   transport, with "(saved port <n>)" for a server on another port, or "Port <saved>" when nothing
@@ -412,27 +412,41 @@ in place of the defaults.
 - **Edits and the owner.** Rename, remove and set-port refuse a server that the profile's own
   service did not start. Rename and remove refuse the app. Remove stops and uninstalls the
   profile's own service before it moves the data.
-- **A profile's serve and its app** (owner, 2026-11-28: serve as the only server, phase 1).
-  `orca serve` refuses a running app (section 0). The app never takes the profile from a running
-  Electron serve: a start of the profile app (the Dock, Finder, the Profiles menu, an `orca:`
-  forward, `orca open`, "Open" in the Profile Manager) loses the single-instance lock, and the
-  serve opens the desktop window in its own process (upstream's second-instance activation, which
-  also shows the Dock tile while a window is open). One process and one port, so remote clients
-  stay connected. A Quit there closes the windows and the serve keeps running (upstream #15537).
-  A Node `orcad` serve holds the profile lock, and the app refuses it ("Orca could not start",
-  `main-process-preflight-failure.ts:10-19`).
+- **A profile always runs as its serve** (owner, 2026-11-28 and 2026-12-01: serve as the only
+  server, phases 1 and 2). A profile app never serves; it only opens a window in the profile's
+  `orca serve`, on the profile's saved port (`openProfileInServe`, `app-profile-serve-start.ts`).
+  - A serve holds the profile: a start of the profile app (the Dock, Finder, the Profiles menu, an
+    `orca:` forward, `orca open`, "Open" in the Profile Manager) loses the single-instance lock, and
+    the serve opens the desktop window in its own process (upstream's second-instance activation,
+    which also shows the Dock tile while a window is open). One process and one port, so remote
+    clients stay connected.
+  - No serve runs: the start starts one and exits. With the LaunchAgent ("Keep running in the
+    background") the job starts (`launchctl kickstart`, else `bootstrap` for a job that Stop booted
+    out); else a supervised `orca --profile <id> serve --supervise --no-pairing` on the saved port,
+    logged to the job's log file. A detached shell waits up to 30 s until the serve has written its
+    runtime file, then opens the app again (`open -n … --args --orca-profile-serve-started`), and
+    that start hands its window request to the serve. When no serve holds the profile by then, that
+    start says so and does not start another one.
+  - So the app has no server of its own and no second port: the desktop port ladder (6768 to 6799)
+    is only the default app's.
+  - A Node `orcad` serve holds the profile lock, and the app refuses it ("Orca could not start",
+    `main-process-preflight-failure.ts:10-19`).
+- **Keep running in the background** (owner, 2026-11-27 and 2026-12-01; was "Start at login").
+  One setting per profile: on while the profile's serve LaunchAgent exists (RunAtLoad), so the
+  profile serves from login and whenever no window is open. The Profile Manager row's "…" menu, the
+  Edit dialog and Settings > General show it.
+  - On: `serve service install`; it starts the serve now when nothing runs, else `--no-start`
+    writes only the LaunchAgent.
+  - Off: `serve service uninstall` stops a Background serve now; for an open profile
+    `--keep-running` removes only the LaunchAgent file and the serve stops at its Quit.
+  - No one-off job without a login item, and no copy of the unit in userData (owner, 2026-11-28).
+    `rename` and `set-port` update the LaunchAgent (`serveJobFileOf`). A loaded job without its
+    file (an older build, or the setting turned off while open) is not stopped: it keeps running on
+    the old path or port.
+- **States** in the words of the design: "Open" (a window is open, in the profile's serve or, for
+  the default app, in the app), "Background" (a server runs without a window), "Off". The row's
+  button says "Show" for an open profile, else "Open".
 
-- **Start at login** (owner, 2026-11-25) changes only the login item, the LaunchAgent file:
-  `serve service install --no-start` writes it, `serve service uninstall --keep-running` moves it
-  to `<userData>/serve-service-unit.plist` (`serveUnitCopyPath`). launchd does not read that copy at
-  login. A running app or service keeps running. A full `uninstall` removes both files.
-- **Service buttons.** A row whose app does not run has one of two buttons:
-  "Start background service" or "Stop background service". They run the install or uninstall now, then put the Start at login choice
-  back. With Start at login off, the running job has only the userData copy. `rename` and
-  `set-port` use the LaunchAgent file, else the copy (`serveJobFileOf`), so the job keeps the new
-  path or port. A loaded job with neither file
-  (made by an older build) is not stopped: it keeps running on the old path or port. An install
-  that writes the LaunchAgent removes the copy, and a remove with "Keep data" removes it too.
 - **Open.** Each row has "Open", the default profile's row too: `open -b <bundleId>`. It brings the
   profile to the front with a window, or starts it.
 - **Messages.** Use the profile's unix socket and token from `orca-runtime.json`, as the CLI does
@@ -637,12 +651,12 @@ profile (`src/cli/specs/profile-state.ts:6-19`).
     next serve start reads no executables. The `orcad` runtime of serve does not run the profile's
     bundle and checks nothing.
   - **To update a server-only profile** (owner, 2026-11-30): open the profile app once (Finder or
-    the Dock). Its start refreshes the bundle and exits. A detached shell then restarts the
-    profile's own serve job (`launchctl kickstart -k`), waits up to 30 s until the new serve writes
-    its runtime file, and opens the app, whose window opens in that serve (section 4). macOS asks
+    the Dock). Its start refreshes the bundle, restarts the profile's own serve job from it
+    (`launchctl kickstart -k`), and opens the window in the restarted serve (section 4). macOS asks
     once for the Keychain item at that serve start, where a person can answer it ("Always Allow").
-    Without a loaded job the app opens at once. A server started by hand keeps the old bundle until
-    it starts again.
+    Without a loaded job the start goes on as any start: the window opens in a running serve, or a
+    new serve starts from the new bundle. A serve started by hand keeps the old bundle until it
+    starts again.
   - Not built: an `orca profiles refresh <id>` command. It would rebuild without a person at the
     screen, and the next serve start would then wait on the Keychain prompt.
 - **Menu-bar name** (owner, 2026-11-25). macOS shows `CFBundleName` in bold in the menu bar, and

@@ -53,7 +53,7 @@ const show = (query: string) =>
 describe('StartAtLoginSetting', () => {
   it("shows this app's service state and shows a failed change", async () => {
     show('')
-    const toggle = await screen.findByRole('switch', { name: 'Start at login' })
+    const toggle = await screen.findByRole('switch', { name: 'Keep running in the background' })
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     fireEvent.click(toggle)
     expect(setOwnStartAtLogin).toHaveBeenCalledWith(false)

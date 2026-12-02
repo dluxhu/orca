@@ -7,7 +7,6 @@ import {
   appProfilesRoot,
   locateAppProfileApp,
   readAppProfileRegistry,
-  serveUnitCopyPath,
   type AppProfileRegistry
 } from '../../shared/app-profiles/app-profile-paths'
 import {
@@ -41,10 +40,8 @@ export type AppProfileListDeps = {
 
 export type ServeServiceUnit = {
   label: string
-  /** The LaunchAgent: its file is the login item. */
+  /** The LaunchAgent: "Keep running in the background" is on while its file exists. */
   unitPath: string
-  /** The unit that `serve service uninstall --keep-running` keeps for a job without a login item. */
-  copyPath: string
 }
 
 /** The LaunchAgent of `orca serve service install` for this userData. */
@@ -57,12 +54,12 @@ export function serveServiceUnitOf(
     ? SERVE_LAUNCHD_LABEL_PREFIX
     : `${SERVE_LAUNCHD_LABEL_PREFIX}.${serveProfileSuffix(userDataPath)}`
   const unitPath = join(home, 'Library', 'LaunchAgents', `${label}.plist`)
-  return { label, unitPath, copyPath: serveUnitCopyPath(userDataPath) }
+  return { label, unitPath }
 }
 
-/** The file that loads the job: the LaunchAgent, else its copy, else null. */
+/** The file that loads the job: the LaunchAgent, or null. */
 export function serveJobFileOf(unit: ServeServiceUnit): string | null {
-  return [unit.unitPath, unit.copyPath].find((path) => existsSync(path)) ?? null
+  return existsSync(unit.unitPath) ? unit.unitPath : null
 }
 
 /** The pid of the loaded serve service job, or null when it is not loaded or has no process. */
