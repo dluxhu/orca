@@ -21,8 +21,10 @@ export type AppProfileRow = {
   /** The port that the profile's live server listens on. Absent when no server runs. */
   livePort?: number
   state: AppProfileState
-  /** The profile's own serve service is installed (`orca serve service install`). */
+  /** "Restart service at login": the profile's own serve LaunchAgent exists. */
   startAtLogin: boolean
+  /** "Keep running in the background": a Quit keeps the serve. Absent on the default app's row. */
+  keepRunning?: boolean
   /** The profile's own serve service job runs. */
   serviceRuns?: boolean
 }
@@ -39,8 +41,10 @@ export type AppProfilesState = {
 /** This app's own profile, for Settings. */
 export type OwnAppProfile = {
   id: string
-  /** Start at login. */
+  /** Restart service at login. */
   enabled: boolean
+  /** Keep running in the background; null for the default app, which has no such setting. */
+  keepRunning: boolean | null
   /** The saved port. */
   port: number
   /** The saved ports of the other profiles, without the default app. */
@@ -57,11 +61,10 @@ export type AppProfileChange =
   | { kind: 'rename'; id: string; name: string }
   | { kind: 'set-port'; id: string; port: number }
   | { kind: 'remove'; id: string; keepData: boolean }
-  /**
-   * "Keep running in the background": installs or removes the profile's serve LaunchAgent. On starts
-   * it now when nothing runs; off stops it now unless the profile is open.
-   */
+  /** "Restart service at login": writes or removes the serve LaunchAgent. Nothing starts or stops. */
   | { kind: 'start-at-login'; id: string; enabled: boolean }
+  /** "Keep running in the background": whether a Quit keeps the profile's serve running. */
+  | { kind: 'keep-running'; id: string; enabled: boolean }
 
 /** The `--json` reply of `orca profiles`. */
 export type AppProfileReply =

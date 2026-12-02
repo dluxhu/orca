@@ -12,14 +12,23 @@ let own: {
   otherPorts: number[]
   defaultPort: number
   serverRuns: boolean
+  keepRunning: boolean | null
 }
 const setOwnStartAtLogin = vi.fn()
 const setOwnPort = vi.fn()
+const setOwnKeepRunning = vi.fn(async () => ({ ok: true, result: {} }))
 const getOwnProfile = vi.fn(async () => ({ ...own, enabled }))
 
 beforeEach(() => {
   enabled = true
-  own = { id: 'work', port: 6800, otherPorts: [6832], defaultPort: 6768, serverRuns: false }
+  own = {
+    id: 'work',
+    port: 6800,
+    otherPorts: [6832],
+    defaultPort: 6768,
+    serverRuns: false,
+    keepRunning: false
+  }
   setOwnPort.mockReset().mockImplementation(async (port: number) => {
     own = { ...own, port }
     return { ok: true, result: {} }
@@ -34,6 +43,7 @@ beforeEach(() => {
       appProfiles: {
         getOwnProfile,
         setOwnStartAtLogin,
+        setOwnKeepRunning,
         setOwnPort
       }
     }
@@ -53,13 +63,24 @@ const show = (query: string) =>
 describe('StartAtLoginSetting', () => {
   it("shows this app's service state and shows a failed change", async () => {
     show('')
-    const toggle = await screen.findByRole('switch', { name: 'Keep running in the background' })
+    const toggle = await screen.findByRole('switch', { name: 'Restart service at login' })
     expect(toggle.getAttribute('aria-checked')).toBe('true')
     fireEvent.click(toggle)
     expect(setOwnStartAtLogin).toHaveBeenCalledWith(false)
     expect((await screen.findByRole('alert')).textContent).toContain('launchctl bootstrap failed')
     // The state comes from the service again, not from the click.
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'))
+  })
+
+  it('sets Keep running in the background for a profile; the default app has none', async () => {
+    show('')
+    fireEvent.click(await screen.findByRole('switch', { name: 'Keep running in the background' }))
+    expect(setOwnKeepRunning).toHaveBeenCalledWith(true)
+    cleanup()
+    own = { ...own, id: 'default', keepRunning: null }
+    show('')
+    await screen.findByRole('switch', { name: 'Restart service at login' })
+    expect(screen.queryByRole('switch', { name: 'Keep running in the background' })).toBeNull()
   })
 
   it('changes the saved port only after the re-pair warning is confirmed', async () => {
@@ -113,7 +134,14 @@ describe('StartAtLoginSetting', () => {
   })
 
   it('the default app changes its port too, and refuses the saved port of a profile', async () => {
-    own = { id: 'default', port: 6768, otherPorts: [6800], defaultPort: 6768, serverRuns: false }
+    own = {
+      id: 'default',
+      port: 6768,
+      otherPorts: [6800],
+      defaultPort: 6768,
+      serverRuns: false,
+      keepRunning: null
+    }
     show('')
     const port = await screen.findByRole('spinbutton', { name: 'Port' })
     expect((port as HTMLInputElement).disabled).toBe(false)

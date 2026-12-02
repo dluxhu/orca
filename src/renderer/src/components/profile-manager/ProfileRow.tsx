@@ -73,8 +73,10 @@ export function ProfileRow(props: {
   onOpen: () => void
   onEdit: () => void
   onShowInFinder: () => void
-  /** "Keep running in the background": the profile's serve LaunchAgent. */
+  /** "Restart service at login": the profile's serve LaunchAgent. */
   onStartAtLogin: (enabled: boolean) => void
+  /** "Keep running in the background": a Quit keeps the profile's serve running. */
+  onKeepRunning: (enabled: boolean) => void
   onRemove: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -133,8 +135,17 @@ export function ProfileRow(props: {
               disabled={props.busy}
               onCheckedChange={(checked) => props.onStartAtLogin(checked === true)}
             >
-              {t('profileManager.keepRunning', 'Keep running in the background')}
+              {t('profileManager.restartAtLogin', 'Restart service at login')}
             </DropdownMenuCheckboxItem>
+            {row.keepRunning === undefined ? null : (
+              <DropdownMenuCheckboxItem
+                checked={row.keepRunning}
+                disabled={props.busy}
+                onCheckedChange={(checked) => props.onKeepRunning(checked === true)}
+              >
+                {t('profileManager.keepRunning', 'Keep running in the background')}
+              </DropdownMenuCheckboxItem>
+            )}
             {isDefault ? null : (
               <>
                 <DropdownMenuSeparator />

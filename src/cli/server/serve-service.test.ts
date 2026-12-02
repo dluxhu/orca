@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { installServeService, uninstallServeService, type ServeServiceDeps } from './serve-service'
+import { rememberTerminalProfileServe } from './serve-terminal-profile'
 import { resolveServiceCommand } from '../runtime/app-launch/serve-app-launcher'
 import { serveSupervisorBrakePath } from '../runtime/serve/supervision/serve-supervisor-brake'
 
@@ -89,6 +90,27 @@ describe('orca serve service', () => {
       `systemctl --user disable --now ${String(result.name)}`,
       'systemctl --user daemon-reload'
     ])
+  })
+
+  it('a terminal serve of a profile writes its login job and keeps it running (fork)', async () => {
+    const d = deps('darwin')
+    await mkdir(join(home, 'profile'), { recursive: true })
+    await writeFile(join(home, 'profile', 'orca-app-profile.json'), JSON.stringify({ id: 'work' }))
+    await rememberTerminalProfileServe({ port: '6900', bind: null, refusePublic: true }, d)
+    const unit = join(home, 'Library', 'LaunchAgents')
+    const [plist] = await import('node:fs/promises').then((fs) => fs.readdir(unit))
+    const content = await readFile(join(unit, plist), 'utf8')
+    expect(content).toContain('<string>6900</string>')
+    expect(content).toContain('<string>--refuse-public</string>')
+    // Written, not started.
+    expect(calls).toEqual([])
+    expect(existsSync(join(home, 'profile', 'keep-running-in-background'))).toBe(true)
+  })
+
+  it('a terminal serve of the default app changes nothing (fork)', async () => {
+    await rememberTerminalProfileServe({ port: null }, deps('darwin'))
+    expect(existsSync(join(home, 'Library', 'LaunchAgents'))).toBe(false)
+    expect(existsSync(join(home, 'profile', 'keep-running-in-background'))).toBe(false)
   })
 
   it('changes only the LaunchAgent file with --no-start and --keep-running (fork)', async () => {

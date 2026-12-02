@@ -24,6 +24,8 @@ export const appProfilesApi = {
   getOwnProfile: (): Promise<OwnAppProfile> => ipcRenderer.invoke('appProfiles:ownProfile'),
   setOwnStartAtLogin: (enabled: boolean): Promise<AppProfileReply> =>
     ipcRenderer.invoke('appProfiles:setOwnStartAtLogin', enabled),
+  setOwnKeepRunning: (enabled: boolean): Promise<AppProfileReply> =>
+    ipcRenderer.invoke('appProfiles:setOwnKeepRunning', enabled),
   setOwnPort: (port: number): Promise<AppProfileReply> =>
     ipcRenderer.invoke('appProfiles:setOwnPort', port)
 }
