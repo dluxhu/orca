@@ -384,15 +384,25 @@ in place of the defaults.
   The Profile Manager reads them from the app's `orca-runtime.json` (its pid, tested with signal 0,
   as `runtime-rpc-socket-metadata.ts:43-47` does) and from `orca --profile <id> serve service
   status` (`src/cli/specs/serve.ts:109-116`).
-- **A profile's serve and its app** (owner, 2026-11-28: serve as the only server, phase 1).
-  `orca serve` refuses a running app (section 0). The app never takes the profile from a running
-  Electron serve: a start of the profile app (the Dock, Finder, the Profiles menu, an `orca:`
-  forward, `orca open`, "Open" in the Profile Manager) loses the single-instance lock, and the
-  serve opens the desktop window in its own process (upstream's second-instance activation, which
-  also shows the Dock tile while a window is open). One process and one port, so remote clients
-  stay connected. A Quit there closes the windows and the serve keeps running (upstream #15537).
-  A Node `orcad` serve holds the profile lock, and the app refuses it ("Orca could not start",
-  `main-process-preflight-failure.ts:10-19`).
+- **A profile always runs as its serve** (owner, 2026-11-28 and 2026-12-01: serve as the only
+  server, phases 1 and 2). A profile app never serves; it only opens a window in the profile's
+  `orca serve`, on the profile's saved port (`openProfileInServe`, `app-profile-serve-start.ts`).
+  - A serve holds the profile: a start of the profile app (the Dock, Finder, the Profiles menu, an
+    `orca:` forward, `orca open`, "Open" in the Profile Manager) loses the single-instance lock, and
+    the serve opens the desktop window in its own process (upstream's second-instance activation,
+    which also shows the Dock tile while a window is open). One process and one port, so remote
+    clients stay connected.
+  - No serve runs: the start starts one and exits. With the LaunchAgent ("Keep running in the
+    background") the job starts (`launchctl kickstart`, else `bootstrap` for a job that Stop booted
+    out); else a supervised `orca --profile <id> serve --supervise --no-pairing` on the saved port,
+    logged to the job's log file. A detached shell waits up to 30 s until the serve has written its
+    runtime file, then opens the app again (`open -n … --args --orca-profile-serve-started`), and
+    that start hands its window request to the serve. When no serve holds the profile by then, that
+    start says so and does not start another one.
+  - So the app has no server of its own and no second port: the desktop port ladder (6768 to 6799)
+    is only the default app's.
+  - A Node `orcad` serve holds the profile lock, and the app refuses it ("Orca could not start",
+    `main-process-preflight-failure.ts:10-19`).
 - **Open.** Each row has "Open", the default profile's row too: `open -b <bundleId>`. It brings the
   profile to the front with a window, or starts it.
 - **Messages.** Use the profile's unix socket and token from `orca-runtime.json`, as the CLI does
@@ -579,12 +589,12 @@ profile (`src/cli/specs/profile-state.ts:6-19`).
     next serve start reads no executables. The `orcad` runtime of serve does not run the profile's
     bundle and checks nothing.
   - **To update a server-only profile** (owner, 2026-11-30): open the profile app once (Finder or
-    the Dock). Its start refreshes the bundle and exits. A detached shell then restarts the
-    profile's own serve job (`launchctl kickstart -k`), waits up to 30 s until the new serve writes
-    its runtime file, and opens the app, whose window opens in that serve (section 4). macOS asks
+    the Dock). Its start refreshes the bundle, restarts the profile's own serve job from it
+    (`launchctl kickstart -k`), and opens the window in the restarted serve (section 4). macOS asks
     once for the Keychain item at that serve start, where a person can answer it ("Always Allow").
-    Without a loaded job the app opens at once. A server started by hand keeps the old bundle until
-    it starts again.
+    Without a loaded job the start goes on as any start: the window opens in a running serve, or a
+    new serve starts from the new bundle. A serve started by hand keeps the old bundle until it
+    starts again.
   - Not built: an `orca profiles refresh <id>` command. It would rebuild without a person at the
     screen, and the next serve start would then wait on the Keychain prompt.
 - **Menu-bar name** (owner, 2026-11-25). macOS shows `CFBundleName` in bold in the menu bar, and
