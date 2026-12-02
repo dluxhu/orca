@@ -12,9 +12,9 @@ import {
 describe('retired daily release channel', () => {
   const legacyDailyVersion = '1.4.178-daily.202611281200'
 
-  // Fork patch: `daily` is the fork's Nightly channel, and the fork lists only Stable and Nightly.
-  it('keeps a persisted daily override, the fork Nightly', () => {
-    expect(isReleaseChannel('daily')).toBe(true)
+  it('rejects a persisted daily override', () => {
+    expect(isReleaseChannel('daily')).toBe(false)
+    // Fork patch: the fork lists only Stable.
     expect(isReleaseChannel('rc')).toBe(false)
   })
 
