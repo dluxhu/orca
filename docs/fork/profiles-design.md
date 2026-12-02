@@ -403,6 +403,19 @@ in place of the defaults.
     is only the default app's.
   - A Node `orcad` serve holds the profile lock, and the app refuses it ("Orca could not start",
     `main-process-preflight-failure.ts:10-19`).
+  - **Network** (owner, 2026-12-02). A profile's serve without `--bind` listens as the desktop app
+    does: on loopback until a device pairs, then on the network, never for public addresses unless
+    `--allow-public` (`serveNetworkOf`, `app-profile-serve-network.ts`). With `--bind`, upstream's
+    serve rule: on the network from the start.
+  - **Quit** (owner, 2026-12-02). "Keep running in the background" is the file
+    `keep-running-in-background` in the profile's userData. On: a Quit closes the serve's windows and
+    the serve keeps running (upstream #15537). Off: a Quit stops the serve, a clean exit, so a login
+    job does not restart it. Closing the last window never stops the serve; with no window it has
+    no Dock tile until phase 3 (owner: fine). The check is async, on the app menu, the native Quit
+    and the window Quit (`profileAwareQuit`, `app-profile-quit.ts`).
+  - **Migration** (owner, 2026-12-02). Once per profile, at its first start with this build: a
+    profile that has its serve LaunchAgent also gets "Keep running in the background", so its server
+    does not stop at the next Quit (`migrateKeepRunning`, marker `keep-running-migrated`).
 - **Open.** Each row has "Open", the default profile's row too: `open -b <bundleId>`. It brings the
   profile to the front with a window, or starts it.
 - **Messages.** Use the profile's unix socket and token from `orca-runtime.json`, as the CLI does
