@@ -201,7 +201,7 @@ const ALLOWED: Allowed[] = [
   },
   {
     file: 'src/main/ai-vault/deletion/session-delete-command.ts',
-    line: 'const defaultStore',
+    line: '!args.wslDistro && resolve(args.homePath)',
     reason:
       "compares only: a profile's own Codex home is never ~/.codex, so it keeps its CODEX_HOME"
   },
