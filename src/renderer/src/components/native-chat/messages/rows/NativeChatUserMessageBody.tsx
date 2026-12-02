@@ -4,6 +4,7 @@ import { NativeChatMarkdown } from '../../markdown/NativeChatMarkdown'
 import { NativeChatCodeBlock } from '../../markdown/code/NativeChatCodeBlock'
 import { NativeChatTextAttachments } from '../../media/text/NativeChatTextAttachments'
 import { NativeChatUserMessageFold } from './NativeChatUserMessageFold'
+import { nativeChatQuoteSourceProps } from '../../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import type { SentAgentMention } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 
 export function NativeChatUserMessageBody({
@@ -13,7 +14,8 @@ export function NativeChatUserMessageBody({
   agentMentions,
   structuredAttachments = false,
   runtimeContext,
-  onRefolded
+  onRefolded,
+  quoteChips = false
 }: {
   messageId: string
   markdown: string
@@ -24,6 +26,8 @@ export function NativeChatUserMessageBody({
   structuredAttachments?: boolean
   runtimeContext?: RuntimeFileOperationArgs | null
   onRefolded?: () => void
+  /** A chat message: "Add to chat" quotes show as chips, and a selection can quote it. */
+  quoteChips?: boolean
 }): React.JSX.Element {
   return (
     <NativeChatUserMessageFold
@@ -42,10 +46,12 @@ export function NativeChatUserMessageBody({
             rowKey={messageId}
             content={text}
             variant="document"
+            quoteChips={quoteChips}
             slackMentions={drawnMarkdown !== undefined}
             agentMentions={agentMentions}
             className="text-sm"
             renderCodeBlock={NativeChatCodeBlock}
+            {...(quoteChips ? nativeChatQuoteSourceProps(messageId) : {})}
           />
         )}
       />
