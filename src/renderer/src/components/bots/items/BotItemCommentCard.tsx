@@ -26,6 +26,8 @@ import { botInitial } from '../../../../../shared/bots/bot-avatar-fallback'
 import { BotAvatar, BotAvatarTile } from '../BotAvatar'
 import { BotOwnerAvatar } from '../bot-connector-people'
 import { BotItemMarkdown } from './BotItemMarkdown'
+import { plainNativeChatAgentMentions } from '../../native-chat/markdown/native-chat-agent-mentions'
+import { splitAgentReferenceNotes } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import type { BotItemActivityEntry } from '../../../../../shared/bots/bot-item-activity'
 import { botItemActorName } from '../../../../../shared/bots/bot-item-actor-name'
 import { botItemQuestionLine, botItemQuestionShape } from '../../../../../shared/bots/bot-item-ask'
@@ -151,6 +153,11 @@ export function BotItemCommentCard({
     stripSentImagePromptMarkers(entry.beside ?? shape.body, images.length)
   )
   const { files } = botItemCommentFiles(typeof event.data.text === 'string' ? event.data.text : '')
+  // The owner's words show as chat shows a sent message: quotes and mentions as the box's chips, the
+  // mentions' routing notes (for the agent) left out.
+  const owner = event.actor.kind === 'owner'
+  const ownerSent = owner ? splitAgentReferenceNotes(words) : null
+  const shown = ownerSent ? plainNativeChatAgentMentions(ownerSent.body, ownerSent.mentions) : words
   const name = botItemActorName(event, item, t)
   const fullTime = useNativeChatMessageTimeLabel(event.at)
   const jump =
@@ -241,9 +248,11 @@ export function BotItemCommentCard({
         ) : null}
         {/* An open ask's rows, and its folded line, start on the avatar's edge, as wide as the card allows. */}
         <div ref={body} className={cn(rows ? undefined : 'pl-7', folded && 'hidden')}>
-          {words.trim() ? (
+          {shown.trim() ? (
             <BotItemMarkdown
-              text={words}
+              text={shown}
+              quoteChips={owner}
+              agentMentions={ownerSent?.mentions}
               // On the card's edge: list markers stay inside it.
               className={
                 rows

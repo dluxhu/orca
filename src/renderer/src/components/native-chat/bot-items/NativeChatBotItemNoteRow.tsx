@@ -39,6 +39,7 @@ import {
 import type { AgentMessageSender } from '../../../../../shared/agent-session/journal/agent-session-message-source'
 import { SenderChip } from '../messages/agent-senders/NativeChatAgentMessageSenders'
 import { useNativeChatVisualOwner } from '../media/visuals/native-chat-visual-owner'
+import { splitAgentReferenceNotes } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import { useNativeChatWorkers } from '../native-chat-workers-context'
 
 /** The Items panel of the chat's home, a bot's or a group's, opens the item. */
@@ -313,7 +314,9 @@ function CommentRow({
   ownerName?: string | null
 }) {
   const t = useTranslate()
-  const text = stripSentImagePromptMarkers(line.text, line.images?.length ?? 0)
+  const words = stripSentImagePromptMarkers(line.text, line.images?.length ?? 0)
+  // The mentions' routing notes are for the agent; the bubble shows the typed `@Label`s.
+  const text = splitAgentReferenceNotes(words)?.body ?? words
   return (
     // A message, so a full row gap (gap-5) below what the note drew above it, not the lines' gap-1.5.
     <div className={cn('flex flex-col items-end gap-1', belowAnother && 'mt-3.5')}>
