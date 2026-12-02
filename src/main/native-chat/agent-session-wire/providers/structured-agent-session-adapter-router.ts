@@ -25,7 +25,7 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
   private closePromise: Promise<void> | null = null
 
   constructor(
-    private readonly agents: StructuredAgentRegistry,
+    protected readonly agents: StructuredAgentRegistry,
     private readonly closeAdapters: () => Promise<void>
   ) {}
 
@@ -354,7 +354,7 @@ export class StructuredAgentSessionAdapterRouter implements Adapter {
     return agent ? this.agents.registration(agent) : null
   }
 
-  private liveOwnerOrNull(sessionId: string): Adapter | null {
+  protected liveOwnerOrNull(sessionId: string): Adapter | null {
     const route = this.routes.get(sessionId)
     return route?.state === 'live' ? route.registration.adapter : null
   }
