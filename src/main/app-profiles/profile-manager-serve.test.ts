@@ -35,10 +35,25 @@ describe('changeProfileServe', () => {
     const rows = [rowOf('work', data)]
     const kill = vi.fn()
     const start = vi.fn()
-    expect(await changeProfileServe({ kind: 'stop', id: 'work' }, rows, { kill })).toMatchObject({
-      ok: true
-    })
-    expect(kill).toHaveBeenCalledWith(4242)
+    // A supervised serve: the supervisor gets the signal, else it starts the serve again.
+    const run = vi.fn(async (_program: string, args: string[]) => ({
+      code: 0,
+      out:
+        args[1] === 'ppid='
+          ? ' 4000\n'
+          : '/A/Orca /A/cli/index.js --profile work serve --supervise --no-pairing\n'
+    }))
+    expect(
+      await changeProfileServe({ kind: 'stop', id: 'work' }, rows, { kill, run })
+    ).toMatchObject({ ok: true })
+    expect(kill).toHaveBeenCalledWith(4000)
+    // A serve started by hand (its parent is a shell) gets the signal itself.
+    const shell = vi.fn(async (_program: string, args: string[]) => ({
+      code: 0,
+      out: args[1] === 'ppid=' ? ' 900\n' : '-zsh\n'
+    }))
+    await changeProfileServe({ kind: 'stop', id: 'work' }, rows, { kill, run: shell })
+    expect(kill).toHaveBeenLastCalledWith(4242)
     await changeProfileServe({ kind: 'start', id: 'work' }, rows, { start })
     expect(start).toHaveBeenCalledWith(rows[0], '/apps/work.app')
   })
