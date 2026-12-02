@@ -1,4 +1,5 @@
 import { spawnWorkerThread } from '../worker-threads/worker-thread-spawn'
+import { resolveMainBundleDir } from '../worker-threads/worker-thread-entry-path'
 import { app } from 'electron'
 import { join } from 'node:path'
 import type { ParsedWarpThemeResult, ParseWarpThemeOptions } from './parser'
@@ -14,7 +15,7 @@ function getParserWorkerPath(): string {
     // Fork: the app path, not process.resourcesPath/app.asar: a profile app runs the default app's asar.
     return join(app.getAppPath(), 'out', 'main', 'warp-theme-parser-worker.js')
   }
-  return join(__dirname, 'warp-theme-parser-worker.js')
+  return join(resolveMainBundleDir(__dirname), 'warp-theme-parser-worker.js')
 }
 
 function isParsedWarpThemeResult(value: unknown): value is ParsedWarpThemeResult {
