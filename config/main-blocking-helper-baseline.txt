@@ -65,7 +65,6 @@
 1 src/main/antigravity/native-file-credentials.ts
 12 src/main/antigravity/native-windows-credentials.ts
 1 src/main/antigravity/native-wsl-credentials.ts
-1 src/main/app-profiles/app-profile-dock-icon.ts # app profiles (fork): getAppProfile, memoized before ready
 4 src/main/app-profiles/app-profile-missing-icon.ts # app profiles (fork): once at ready; getAppProfile and ownDockIcon cache their first read, runCli is async
 2 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, and the refresh check
 2 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed and the missing-icon check, once when the store loads at ready
@@ -73,6 +72,7 @@
 6 src/main/app-profiles/profile-manager-app.ts # app profiles (fork): the Profile Manager app's start, before ready: getAppProfile and the Info.plist read, memoized
 3 src/main/app-profiles/profile-manager-cli.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child
 1 src/main/app-profiles/profile-manager-icon.ts # app profiles (fork): runCli runs the CLI as an async child; its env reads getAppProfile, memoized before ready
+2 src/main/app-profiles/profile-manager-settings.ts # app profiles (fork): per user icon change: runCli is an async child, and applyAppIcon reads the new kept icon once
 2 src/main/app-profiles/profile-manager-window.ts # app profiles (fork): isProfileManagerApp and getAppProfile, memoized before ready
 26 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile and isProfileManagerApp, memoized before ready; the Profile Manager reads profiles through the CLI child
 6 src/main/artifacts/artifact-cloud-auth-context.ts
