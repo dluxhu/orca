@@ -89,7 +89,7 @@ export function refuseOtherServer(owner: RuntimeOwner, name: string, action: str
   if (owner === 'server') {
     throw new RuntimeClientError(
       'profile_running',
-      `A server of "${name}" runs that its Start at login service did not start. Stop that server before you ${action} it.`
+      `A server of "${name}" runs that its background service did not start. Stop that server before you ${action} it.`
     )
   }
 }

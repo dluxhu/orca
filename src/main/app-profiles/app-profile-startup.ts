@@ -13,6 +13,7 @@ import { getAppProfile, type AppProfile } from './app-profile'
 import { healAppProfileAppPath } from '../../cli/app-profiles/app-profile-registry'
 import { serveServiceUnitOf } from '../../cli/app-profiles/app-profile-list'
 import { refreshOutdatedProfileApp } from './app-profile-refresh'
+import { openProfileInServe } from './app-profile-serve-start'
 
 /** Pins the profile's own userData and writes its marker when it is missing (orcad reads only the marker). */
 export function configureAppProfileStartup(isDev: boolean): AppProfile | null {
@@ -78,10 +79,19 @@ export function applyAppProfileSettingsSeed(
 }
 
 /**
- * The profile app's check before the instance locks; true when this start ends here. A running
- * serve of the profile then holds the locks, and the second start opens its window in that serve.
+ * The profile app's start before the instance locks; true when this start ends here. A profile
+ * always runs as its serve: a profile app start (not serve) opens its window in that serve, and
+ * starts it when none runs (openProfileInServe).
  */
 export function endsProfileStart(profile: AppProfile | null, serveMode: boolean): boolean {
+  if (!profile) {
+    return false
+  }
   // A running server keeps its mapped runtime while the bundle changes.
-  return profile !== null && refreshOutdatedProfileApp(profile.userDataPath, serveMode)
+  const refreshed = refreshOutdatedProfileApp(profile.userDataPath, serveMode)
+  if (serveMode || !app.isPackaged) {
+    return false
+  }
+  openProfileInServe(profile, refreshed)
+  return true
 }
