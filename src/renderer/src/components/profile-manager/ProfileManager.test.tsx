@@ -89,7 +89,7 @@ describe('ProfileManager', () => {
 
   it('lists every app with its state; Open opens it', async () => {
     render(<ProfileManager />)
-    expect(await screen.findByText('Running in background')).toBeTruthy()
+    expect(await screen.findByText('Background')).toBeTruthy()
     // The plain app shows its app name and a "Default" pill.
     expect(within(rowOf('Orca')).getByText('Default · this app')).toBeTruthy()
     expect(within(rowOf('Orca')).getByText('/Applications/Orca.app')).toBeTruthy()
@@ -101,11 +101,13 @@ describe('ProfileManager', () => {
     expect(screen.getByRole('heading', { name: 'Command line' })).toBeTruthy()
   })
 
-  it('shows a running state in green with a dot, and Stopped muted with a ring', async () => {
+  it('shows Open and Background in green with a dot, and Off muted with a ring', async () => {
     render(<ProfileManager />)
-    const running = await screen.findByText('Running')
-    const background = screen.getByText('Running in background')
-    const stopped = screen.getByText('Stopped')
+    await screen.findByText('Background')
+    // The open profile's button says Show, so its row's only "Open" is the state.
+    const running = within(rowOf('Orca')).getByText('Open')
+    const background = screen.getByText('Background')
+    const stopped = screen.getByText('Off')
     for (const label of [running, background]) {
       expect(label.className).toContain('dark:text-[#86efac]')
       expect(label.className).toContain('text-green-700')
@@ -128,7 +130,7 @@ describe('ProfileManager', () => {
       await vi.advanceTimersByTimeAsync(PROFILE_STATE_POLL_MS)
     })
     expect(getState).toHaveBeenCalledTimes(2)
-    expect(within(rowOf('Orca - Home')).getByText('Running')).toBeTruthy()
+    expect(within(rowOf('Orca - Home')).getByText('Open')).toBeTruthy()
     visibility.mockReturnValue('hidden')
     await act(async () => {
       document.dispatchEvent(new Event('visibilitychange'))
@@ -225,12 +227,12 @@ describe('ProfileManager', () => {
     expect(document.getElementById('profile-field-port-help')?.textContent).toContain(other)
   })
 
-  it('Edit sets Start at login next to the port, after the port change', async () => {
+  it('Edit sets Keep running in the background next to the port, after the port change', async () => {
     render(<ProfileManager />)
     await screen.findByText('Orca - Home')
     fireEvent.click(within(rowOf('Orca - Home')).getByRole('button', { name: 'Edit' }))
     const dialog = screen.getByRole('dialog', { name: 'Edit Orca - Home' })
-    const login = within(dialog).getByRole('checkbox', { name: 'Start at login' })
+    const login = within(dialog).getByRole('checkbox', { name: 'Keep running in the background' })
     expect(login.getAttribute('aria-checked')).toBe('false')
     type('Server port', '6864')
     fireEvent.click(login)
@@ -327,11 +329,13 @@ describe('ProfileManager', () => {
     )
   })
 
-  it('the "…" menu shows in Finder and changes Start at login; the default has no Remove', async () => {
+  it('the "…" menu shows in Finder and changes Keep running in the background; the default has no Remove', async () => {
     render(<ProfileManager />)
     await screen.findByText('Orca - Work')
     openMore('Orca')
-    const login = await screen.findByRole('menuitemcheckbox', { name: 'Start at login' })
+    const login = await screen.findByRole('menuitemcheckbox', {
+      name: 'Keep running in the background'
+    })
     expect(login.getAttribute('aria-checked')).toBe('false')
     expect(screen.queryByRole('menuitem', { name: 'Remove profile…' })).toBeNull()
     fireEvent.click(login)
@@ -351,37 +355,22 @@ describe('ProfileManager', () => {
     appState = { ...appState, currentId: null }
     render(<ProfileManager />)
     // The state is loaded before the form opens.
-    expect(await screen.findByText('Running in background')).toBeTruthy()
+    expect(await screen.findByText('Background')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'New profile' }))
     expect(screen.queryByLabelText('Copy settings from this app')).toBeNull()
     expect(screen.queryByText('Default · this app')).toBeNull()
     expect(screen.getByText('Default')).toBeTruthy()
   })
 
-  it('starts and stops the background service of a profile whose app does not run', async () => {
+  it('says Show for an open profile and Open for the others, with no service buttons', async () => {
     appState.rows[1] = { ...appState.rows[1], serviceRuns: true }
     render(<ProfileManager />)
     await screen.findByText('Orca - Work')
-    // The running app has no service buttons.
-    expect(within(rowOf('Orca')).queryByRole('button', { name: /background service/ })).toBeNull()
-    expect(
-      within(rowOf('Orca - Work')).queryByRole('button', { name: 'Start background service' })
-    ).toBeNull()
-    fireEvent.click(
-      within(rowOf('Orca - Work')).getByRole('button', { name: 'Stop background service' })
-    )
-    await waitFor(() =>
-      expect(change).toHaveBeenCalledWith({ kind: 'service', id: 'work', run: false })
-    )
-    expect(
-      within(rowOf('Orca - Home')).queryByRole('button', { name: 'Stop background service' })
-    ).toBeNull()
-    fireEvent.click(
-      within(rowOf('Orca - Home')).getByRole('button', { name: 'Start background service' })
-    )
-    await waitFor(() =>
-      expect(change).toHaveBeenCalledWith({ kind: 'service', id: 'home', run: true })
-    )
+    fireEvent.click(within(rowOf('Orca')).getByRole('button', { name: 'Show' }))
+    expect(open).toHaveBeenCalledWith('default')
+    expect(within(rowOf('Orca - Work')).getByRole('button', { name: 'Open' })).toBeTruthy()
+    expect(within(rowOf('Orca - Home')).getByRole('button', { name: 'Open' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /background service/ })).toBeNull()
   })
 
   it('reads one list at a time: a read that does not return blocks the poll and focus', async () => {

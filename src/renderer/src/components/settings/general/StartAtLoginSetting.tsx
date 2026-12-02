@@ -1,4 +1,4 @@
-// "Start at login" and "Port" of this app's own profile. See docs/fork/profiles-design.md, section 4.
+// "Keep running in the background" and "Port" of this app's own profile. See docs/fork/profiles-design.md, section 4.
 import { useEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -32,10 +32,10 @@ export function StartAtLoginSetting({ query }: { query: string }): React.JSX.Ele
       .catch(() => setOwn(null))
   }, [api])
 
-  const label = t('settings.general.startAtLogin.label', 'Start at login')
+  const label = t('settings.general.keepRunning.label', 'Keep running in the background')
   const description = t(
-    'settings.general.startAtLogin.description',
-    "Runs this profile's server from login, also when Orca is closed, so your other devices can connect."
+    'settings.general.keepRunning.description',
+    'When you quit, this profile keeps running without a window so your phone, remote clients and bots can connect. Also starts at login.'
   )
   const portLabel = t('settings.general.profilePort.label', 'Port')
   const portDescription = t(
@@ -116,9 +116,13 @@ export function StartAtLoginSetting({ query }: { query: string }): React.JSX.Ele
       />
       {error ? (
         <p role="alert" className="px-4 pb-3 text-xs text-destructive">
-          {t('settings.general.startAtLogin.error', 'Start at login did not change: {{message}}', {
-            message: error
-          })}
+          {t(
+            'settings.general.keepRunning.error',
+            'Keep running in the background did not change: {{message}}',
+            {
+              message: error
+            }
+          )}
         </p>
       ) : null}
       <NumberField

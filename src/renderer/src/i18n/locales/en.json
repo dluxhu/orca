@@ -1576,10 +1576,10 @@
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "author",
       "inlineBlameKeywordAnnotation": "annotation",
-      "startAtLogin": {
-        "label": "Start at login",
-        "description": "Runs this profile's server from login, also when Orca is closed, so your other devices can connect.",
-        "error": "Start at login did not change: {{message}}"
+      "keepRunning": {
+        "label": "Keep running in the background",
+        "description": "When you quit, this profile keeps running without a window so your phone, remote clients and bots can connect. Also starts at login.",
+        "error": "Keep running in the background did not change: {{message}}"
       },
       "profilePort": {
         "label": "Port",
@@ -2346,8 +2346,8 @@
     "zoom": "Zoom",
     "profiles": "Profiles",
     "profileManager": "Profile Manager…",
-    "profileRunning": "Running",
-    "profileBackground": "Running in background",
+    "profileOpen": "Open",
+    "profileBackground": "Background",
     "profileDefault": "Default",
     "profileThisApp": "This app",
     "profileSwitchTo": "Switch to",
@@ -31628,6 +31628,7 @@
     "list": "Your profiles",
     "defaultThisApp": "Default · this app",
     "open": "Open",
+    "show": "Show",
     "more": "More actions for {{name}}",
     "showInFinder": "Show in Finder",
     "cli": {
@@ -31636,9 +31637,9 @@
       "serve": "orca serve runs one server per profile, on the profile's own port."
     },
     "state": {
-      "running": "Running",
-      "background": "Running in background",
-      "stopped": "Stopped"
+      "open": "Open",
+      "background": "Background",
+      "off": "Off"
     },
     "field": {
       "name": "App name",
@@ -31695,11 +31696,7 @@
       "portDesktop": "Orca desktop apps also use the ports 6768 to 6799. A running desktop app can take this port first.",
       "portNear": "The server of another Orca app can use the 31 ports after its own. It can take this port first."
     },
-    "startAtLogin": "Start at login",
-    "service": {
-      "start": "Start background service",
-      "stop": "Stop background service"
-    },
+    "keepRunning": "Keep running in the background",
     "defaultName": "Default"
   },
   "activityBar": {

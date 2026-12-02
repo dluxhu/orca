@@ -63,13 +63,14 @@
 1 src/main/antigravity/native-file-credentials.ts
 12 src/main/antigravity/native-windows-credentials.ts
 1 src/main/antigravity/native-wsl-credentials.ts
-2 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, and the refresh check
+2 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready: the runtime pid and the LaunchAgent check
+3 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start
 1 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed, once when the store loads at ready
 10 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile and isProfileManagerApp read Info.plist and the marker once, memoized, before ready
 6 src/main/app-profiles/profile-manager-app.ts # app profiles (fork): the Profile Manager app's start, before ready: getAppProfile and the Info.plist read, memoized
 3 src/main/app-profiles/profile-manager-cli.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child
 2 src/main/app-profiles/profile-manager-window.ts # app profiles (fork): isProfileManagerApp and getAppProfile, memoized before ready
-26 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile and isProfileManagerApp, memoized before ready; the Profile Manager reads profiles through the CLI child
+25 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile and isProfileManagerApp, memoized before ready; the Profile Manager reads profiles through the CLI child
 6 src/main/artifacts/artifact-cloud-auth-context.ts
 7 src/main/artifacts/artifact-cloud-service.ts
 2 src/main/artifacts/artifact-create-intent-store.ts # sign-out clear (bestEffortFsyncDirectorySync) plus writeArtifactFileWhileCurrent, whose only sync step is the fenced renameSync; was 8
@@ -1359,7 +1360,7 @@
 2 src/main/startup/main-process-ipc-bootstrap.ts # app profiles (fork): +1 registerProfileManagerIpc, once at start
 2 src/main/startup/main-process-observers.ts
 1 src/main/startup/main-process-preflight-failure.ts
-25 src/main/startup/main-process-preflight.ts # app profiles (fork): +2 one-shot profile start in the preflight
+26 src/main/startup/main-process-preflight.ts # app profiles (fork): +3 one-shot profile start in the preflight
 14 src/main/startup/main-process-ready-foundation.ts # +1 app profiles (fork): the store load applies the settings seed, once at ready
 2 src/main/startup/main-process-ready-runtime.ts
 4 src/main/startup/main-process-ready.ts

@@ -176,7 +176,7 @@ describe('Profile Manager IPC', () => {
   }
   const launcher = '/Apps/Orca.app/Contents/Resources/bin/orca'
 
-  it("Start at login installs the chosen profile's service on its port", async () => {
+  it('Keep running in the background starts a profile that is off now, on its port', async () => {
     writeRegistry()
     registerProfileManagerIpc()
     openProfileManagerWindow()
@@ -196,24 +196,7 @@ describe('Profile Manager IPC', () => {
       '6832',
       '--command',
       launcher,
-      '--no-start',
       '--json'
-    ])
-  })
-
-  it('Start background service starts it now and leaves Start at login off', async () => {
-    writeRegistry()
-    registerProfileManagerIpc()
-    openProfileManagerWindow()
-    const manager = { sender: h.windows.at(-1)?.webContents }
-    await h.handlers.get('appProfiles:change')?.(manager, {
-      kind: 'service',
-      id: 'work',
-      run: true
-    })
-    expect(h.execFileCalls.map((call) => call.args.slice(5))).toEqual([
-      ['install', '--port', '6832', '--command', launcher, '--json'],
-      ['uninstall', '--keep-running', '--json']
     ])
   })
 
@@ -285,7 +268,6 @@ describe('Profile Manager IPC', () => {
       '6864',
       '--command',
       launcher,
-      '--no-start',
       '--json'
     ])
   })

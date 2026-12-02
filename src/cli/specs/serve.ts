@@ -124,7 +124,7 @@ export const SERVE_COMMAND_SPECS: CommandSpec[] = [
     allowedFlags: [...LOCAL_COMMAND_FLAGS, 'keep-running'],
     notes: [
       'Stops the service and removes its unit file. The terminal daemon and its sessions keep running.',
-      '--keep-running (macOS) removes only the LaunchAgent file: the service does not start at the next login, and a running service keeps running.'
+      '--keep-running (macOS) removes only the LaunchAgent file: the service does not start at the next login, and a running service keeps running until it stops.'
     ],
     examples: ['orca serve service uninstall']
   }
