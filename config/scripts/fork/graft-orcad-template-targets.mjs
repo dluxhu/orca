@@ -4,8 +4,8 @@
 // Usage: node config/scripts/fork/graft-orcad-template-targets.mjs <upstream app>/Contents/Resources
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, cpSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
 import {
   ORCAD_TEMPLATE_MANIFEST_FILENAME,
   ORCAD_TEMPLATE_TARGETS_DIR
@@ -50,6 +50,8 @@ export function graftOrcadTemplateTargets({ outDir, upstreamResources, upstreamV
     for (const [filename, digest] of Object.entries(entry.files)) {
       const path = join(destination, ...filename.split('/'))
       if (packagedRipgrep && filename.startsWith('ripgrep/') && !existsSync(path)) {
+        // Since v1.4.287 upstream packaging removes the emptied ripgrep folder too.
+        mkdirSync(dirname(path), { recursive: true })
         copyFileSync(join(upstreamResources, ...filename.split('/')), path)
       }
       if (sha256(path) !== digest) {
