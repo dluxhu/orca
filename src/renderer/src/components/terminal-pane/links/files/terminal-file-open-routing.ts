@@ -318,7 +318,7 @@ export function openDetectedFilePath(
           : {})
       },
       linkIntent,
-      { line, column },
+      { line, column, length: deps.revealLength },
       isCurrentRequest,
       deps.explicitDestination === 'markdown-preview'
     )

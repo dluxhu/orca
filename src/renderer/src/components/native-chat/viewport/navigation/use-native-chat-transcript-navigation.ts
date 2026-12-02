@@ -26,6 +26,7 @@ import {
 import type { NativeChatTranscriptSlot } from '../../conversation/slots/native-chat-transcript-slots'
 import { nativeChatRailJumpStep, useNativeChatHistoryJump } from './use-native-chat-history-jump'
 import { useNativeChatRailJumpLanding } from './use-native-chat-rail-jump-landing'
+import { useNativeChatQuoteJump } from '../../selection-quotes/use-native-chat-quote-jump'
 import { useNativeChatReadingPosition } from './use-native-chat-reading-position'
 import type { NativeChatAlignEdge } from '../virtualization/use-native-chat-viewport-align'
 
@@ -100,7 +101,8 @@ export function useNativeChatNavigation({
   scrollMessageToTop,
   readerLeavesEnd,
   readerAtEnd,
-  scrollToBottom
+  scrollToBottom,
+  unfoldTurnOf
 }: {
   request: NativeChatNavigationRequest
   rail: { items: readonly NativeChatRailItem[]; onActivate: (id: string) => void }
@@ -128,6 +130,8 @@ export function useNativeChatNavigation({
   readerLeavesEnd: () => void
   readerAtEnd: () => boolean
   scrollToBottom: () => void
+  /** Expands the collapsed turn that hides a loaded message; false when no turn hides it. */
+  unfoldTurnOf: (messageId: string) => boolean
 }) {
   const { issue, nextRequestId } = request
   const requestRailJump = useCallback(
@@ -145,6 +149,9 @@ export function useNativeChatNavigation({
           pending.resolution.state === 'pending'
         ) {
           return 'landed'
+        }
+        if (unfoldTurnOf(target.id)) {
+          return 'wait'
         }
         const index = nativeChatSlotIndexOf(slots, target.id)
         const waiting =
@@ -287,6 +294,8 @@ export function useNativeChatNavigation({
     beginNavigation()
     scrollToBottom()
   }, [beginNavigation, scrollToBottom])
+  const quoteInput = { slots, scrollRef, request, sessionKey, unfoldTurnOf, readerLeavesEnd }
+  const jumpToQuote = useNativeChatQuoteJump({ ...quoteInput, beginNavigation, startHistoryJump })
   useNativeChatRailJumpLanding({
     railJump: request.railJump,
     slots,
@@ -301,6 +310,7 @@ export function useNativeChatNavigation({
     selectRailItem,
     revealDiff,
     jumpToLatest,
+    jumpToQuote,
     pendingRailId: historyJump.pending?.kind === 'rail' ? historyJump.pending.id : null
   }
 }
