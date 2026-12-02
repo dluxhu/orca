@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({ app: { getPath: () => '/none' } }))
 
 import { APP_PROFILE_MARKER, KEEP_RUNNING_FILE } from '../../shared/app-profiles/app-profile-paths'
-import { profileAwareQuit } from './app-profile-quit'
+import { migrateKeepRunning, profileAwareQuit } from './app-profile-quit'
 
 describe('profileAwareQuit', () => {
   it("stops a profile's serve at Quit unless it keeps running in the background", async () => {
@@ -31,5 +31,25 @@ describe('profileAwareQuit', () => {
     await profileAwareQuit(closeWindows, { userDataPath: () => userData, stop })()
     expect(closeWindows).toHaveBeenCalledTimes(1)
     expect(stop).not.toHaveBeenCalled()
+  })
+})
+
+describe('migrateKeepRunning', () => {
+  it('turns Keep running on once for a profile that has its login job', async () => {
+    const userData = mkdtempSync(join(tmpdir(), 'migrate-'))
+    const unit = join(userData, 'job.plist')
+    writeFileSync(unit, '')
+    await migrateKeepRunning(userData, unit)
+    expect(existsSync(join(userData, KEEP_RUNNING_FILE))).toBe(true)
+    // Turned off later, it stays off.
+    rmSync(join(userData, KEEP_RUNNING_FILE))
+    await migrateKeepRunning(userData, unit)
+    expect(existsSync(join(userData, KEEP_RUNNING_FILE))).toBe(false)
+  })
+
+  it('leaves a profile without a login job off', async () => {
+    const userData = mkdtempSync(join(tmpdir(), 'migrate-'))
+    await migrateKeepRunning(userData, join(userData, 'none.plist'))
+    expect(existsSync(join(userData, KEEP_RUNNING_FILE))).toBe(false)
   })
 })
