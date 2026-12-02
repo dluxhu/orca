@@ -71,7 +71,8 @@
 1 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed, once when the store loads at ready
 6 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile reads Info.plist and the marker and checks the folder once, memoized, before ready
 3 src/main/app-profiles/profile-manager-cli.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child
-21 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child; +1 the serve changes (profile-manager-serve)
+1 src/main/app-profiles/profile-manager-serve.ts # app profiles (fork): Start in background, a user action, runs startProfileServe (one launchctl or one spawn)
+22 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child; +2 the serve changes (profile-manager-serve)
 6 src/main/artifacts/artifact-cloud-auth-context.ts
 7 src/main/artifacts/artifact-cloud-service.ts
 2 src/main/artifacts/artifact-create-intent-store.ts # sign-out clear (bestEffortFsyncDirectorySync) plus writeArtifactFileWhileCurrent, whose only sync step is the fenced renameSync; was 8
