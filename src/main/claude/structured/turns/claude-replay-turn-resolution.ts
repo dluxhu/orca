@@ -11,9 +11,9 @@ import {
 } from '../journal/claude-structured-item-translation'
 import type {
   ClaudeDispatchWaiter,
-  ClaudeLateDispatchOutcome,
-  ClaudeSession
-} from '../claude-structured-session-state'
+  ClaudeLateDispatchOutcome
+} from '../claude-structured-dispatch-state'
+import type { ClaudeSession } from '../claude-structured-session-state'
 import { readClaudeFrameString } from '../startup/claude-structured-init-proof'
 import { claudeDispatchContentKey } from '../dispatch/claude-structured-dispatch-content'
 import { isClaudeRemotePrompt, rememberClaudeReplayUuid } from '../claude-structured-remote-control'
