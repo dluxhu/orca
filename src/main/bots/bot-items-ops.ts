@@ -37,7 +37,10 @@ export const BOT_ITEMS_OPS = [
   'latestEventId',
   'owedMail',
   'owedCommentAttachmentUploads',
-  'markMailSent'
+  'markMailSent',
+  'exportMoveRows',
+  'importMoveRows',
+  'dropMoveRows'
 ] as const satisfies readonly (keyof BotItemsStore)[]
 
 export type BotItemsOp = (typeof BOT_ITEMS_OPS)[number]

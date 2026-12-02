@@ -27,6 +27,7 @@ import { BotLaunchSchema } from '../bots/bot-launch'
 import { BOT_OFFER_ALREADY_ANSWERED, BotOfferAnswerUpdateSchema } from '../bots/bot-offer-answers'
 import { OptionalBoolean, requiredString } from './rpc-param-primitives'
 import { ACCESS_REQUEST_TOKEN_PATTERN } from '../connector-bot-access-contract'
+import { BotMoveFromSchema } from '../bots/bot-move-params'
 
 /** Why a bots.* call refused. */
 export const BOT_ERROR_CODES = [
@@ -89,6 +90,9 @@ export const BotCreate = lazyZodSchema(() =>
         lookSent: z.literal(true).optional()
       })
       .optional(),
+    /** Made on this computer by another one's Orca, moving a bot here: it stays paused until its
+     *  package is unpacked. Only a paired computer sends it. */
+    fromMove: BotMoveFromSchema.optional(),
     /** A bot in another app to bring over: its first turn imports it instead of the usual setup. */
     importFrom: BotImportFromSchema.extend({
       /** The old bot's name, for its first turn. */
