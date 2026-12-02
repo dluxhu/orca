@@ -183,6 +183,7 @@ export async function deliverPeerMail(
     threadId?: string
     replyTo?: string
     chat?: string
+    homeOnceClosed?: true
     item?: string
     attachments?: readonly string[]
     sender: PeerMailSender
@@ -204,6 +205,7 @@ export async function deliverPeerMail(
       ...(message.threadId ? { threadId: message.threadId } : {}),
       ...(message.replyTo ? { replyTo: message.replyTo } : {}),
       ...(message.chat ? { chat: message.chat } : {}),
+      ...(message.homeOnceClosed ? { homeOnceClosed: true } : {}),
       ...(message.item ? { item: message.item } : {}),
       ...(message.attachments?.length ? { attachments: message.attachments } : {}),
       sender: message.sender,

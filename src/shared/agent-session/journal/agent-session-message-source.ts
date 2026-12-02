@@ -13,6 +13,7 @@ import {
   salvagingArray
 } from '../../validation/zod-salvage'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
+import { botItemOwnerSchema, type BotItemOwner } from '../../bots/bot-item-owner'
 
 /** Resolve senders through the storing host's orchestration mailbox address (dispatch:<id> for federation), never a pane key. */
 export type AgentMessageSender = Readonly<{
@@ -57,6 +58,8 @@ export type OrchestrationMailNotice = Readonly<{
   mailbox: string
   dispatchId: string | null
   messages: readonly OrchestrationMailMessage[]
+  /** Owning bot of Orca-authored item mail, distinct from transport `senders`. */
+  itemOwner?: BotItemOwner
 }>
 
 /** A Dispatch's task, sent as the assignee's turn: the records it joins back to while they exist. */
@@ -127,7 +130,8 @@ const mailNoticeSchema = lazyZodSchema(() =>
         from: z.string(),
         content: salvagedOptional('content', mailContentSchema)
       })
-    )
+    ),
+    itemOwner: salvagedOptional('itemOwner', botItemOwnerSchema)
   })
 )
 
