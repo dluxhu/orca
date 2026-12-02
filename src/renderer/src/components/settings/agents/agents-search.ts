@@ -1,9 +1,5 @@
 import { getAgentSettingsRowId } from './agent-settings-navigation'
-import {
-  getClaudeRemoteControlDescription,
-  getClaudeRemoteControlSearchKeywords,
-  getClaudeRemoteControlTitle
-} from './behavior/claude-remote-control-copy'
+import { getClaudeRemoteControlSearchEntry } from './behavior/claude-remote-control-copy'
 import {
   getClaudeSubagentNavigationTitle,
   getClaudeSubagentNavigationDescription,
@@ -215,12 +211,7 @@ const getAllAgentsPaneSearchEntries = createLocalizedCatalog(() => [
     description: getClaudeSubagentNavigationDescription(),
     keywords: getClaudeSubagentNavigationSearchKeywords()
   },
-  {
-    id: 'claude-remote-control',
-    title: getClaudeRemoteControlTitle(),
-    description: getClaudeRemoteControlDescription(),
-    keywords: getClaudeRemoteControlSearchKeywords()
-  },
+  getClaudeRemoteControlSearchEntry(),
   {
     title: getAgentWorkspaceTrustTitle(),
     id: AGENT_WORKSPACE_TRUST_SEARCH_ENTRY_ID,

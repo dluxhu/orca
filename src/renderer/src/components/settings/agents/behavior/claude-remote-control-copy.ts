@@ -28,3 +28,18 @@ export function getClaudeRemoteControlSearchKeywords(): string[] {
     { key: 'components.settings.agents.claudeRemoteControl.search.mobile', fallback: 'mobile' }
   ])
 }
+
+/** The Agents pane search entry of the Remote Control setting. */
+export function getClaudeRemoteControlSearchEntry(): {
+  id: string
+  title: string
+  description: string
+  keywords: string[]
+} {
+  return {
+    id: 'claude-remote-control',
+    title: getClaudeRemoteControlTitle(),
+    description: getClaudeRemoteControlDescription(),
+    keywords: getClaudeRemoteControlSearchKeywords()
+  }
+}
