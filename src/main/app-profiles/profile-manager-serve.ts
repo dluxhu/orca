@@ -10,6 +10,10 @@ import type {
 } from '../../shared/app-profiles/app-profile-rules'
 import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { startProfileServe } from './app-profile-serve-start'
+import {
+  runServeServiceManager,
+  type ServeServiceRun
+} from '../../shared/remote-runtime/serve-supervisor/serve-service-unit-removal'
 
 type ServeChange = Extract<AppProfileChange, { kind: 'keep-running' | 'stop' | 'start' }>
 
@@ -26,16 +30,31 @@ async function runtimePid(userDataPath: string): Promise<number> {
   }
 }
 
+/** The process to stop: the serve's `serve --supervise` parent, else the serve (one started by hand). */
+async function stopTarget(pid: number, run: ServeServiceRun): Promise<number> {
+  const parent = Number((await run('/bin/ps', ['-o', 'ppid=', '-p', String(pid)])).out.trim())
+  if (!(parent > 1)) {
+    return pid
+  }
+  const command = (await run('/bin/ps', ['-o', 'command=', '-p', String(parent)])).out
+  // The supervisor starts a signaled serve again; signaled itself, it stops the serve and exits.
+  return / serve( .*)? --supervise/.test(command) ? parent : pid
+}
+
 /**
  * Keep running in the background: the flag file in the profile's userData. Stop: a SIGTERM to the
- * profile's serve, which quits (its windows close) and exits cleanly, so a login job does not
- * restart it; the settings stay, so the next login starts it again. Start: as an app start does,
+ * profile's serve supervisor (or a hand-started serve), which stops the serve (its windows close)
+ * and exits cleanly, so a login job does not restart it; the settings stay, so the next login starts it again. Start: as an app start does,
  * without a window. Not for the default app, a desktop app.
  */
 export async function changeProfileServe(
   change: ServeChange,
   rows: readonly AppProfileRow[],
-  deps: { start?: typeof startProfileServe; kill?: (pid: number) => void } = {}
+  deps: {
+    start?: typeof startProfileServe
+    kill?: (pid: number) => void
+    run?: ServeServiceRun
+  } = {}
 ): Promise<AppProfileReply> {
   const row = rows.find((candidate) => candidate.id === change.id)
   if (!row || row.id === 'default') {
@@ -59,6 +78,7 @@ export async function changeProfileServe(
   if (!(pid > 0)) {
     return { ok: false, error: { message: `"${row.name}" has no running server.` } }
   }
-  ;(deps.kill ?? ((target: number) => process.kill(target, 'SIGTERM')))(pid)
-  return { ok: true, result: { id: row.id, pid } }
+  const target = await stopTarget(pid, deps.run ?? runServeServiceManager)
+  ;(deps.kill ?? ((process_: number) => process.kill(process_, 'SIGTERM')))(target)
+  return { ok: true, result: { id: row.id, pid: target } }
 }
