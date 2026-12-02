@@ -24,7 +24,14 @@ vi.mock('node:fs', async (original) => {
   return { ...actual, watch: vi.fn(actual.watch) }
 })
 vi.mock('electron', () => ({
-  app: { isPackaged: true, getPath: () => '/default-data', on: appOn },
+  app: {
+    isPackaged: true,
+    getPath: () => '/default-data',
+    on: appOn,
+    whenReady: () => new Promise(() => {}),
+    getLoginItemSettings: () => ({ openAtLogin: false }),
+    setLoginItemSettings: () => {}
+  },
   shell: { showItemInFolder: reveal },
   ipcMain: {
     handle: (channel: string, handler: (event: unknown, ...args: unknown[]) => Promise<unknown>) =>
@@ -164,7 +171,7 @@ describe('profileCommandArgs for the background settings', () => {
 
   it('Keep running in the background is no command', () => {
     expect(() => profileCommandArgs({ kind: 'keep-running', id: 'work', enabled: true })).toThrow(
-      'not a command'
+      'not as a command'
     )
   })
 })
@@ -198,6 +205,7 @@ describe('registerProfileManagerIpc', () => {
       'appProfiles:open',
       'appProfiles:showInFinder',
       'appProfiles:ownProfile',
+      'appProfiles:setOwnOpenAtLogin',
       'appProfiles:setOwnStartAtLogin',
       'appProfiles:setOwnKeepRunning',
       'appProfiles:setOwnPort'

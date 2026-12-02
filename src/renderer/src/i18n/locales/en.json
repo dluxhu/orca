@@ -1602,6 +1602,10 @@
         "label": "Keep running in the background",
         "description": "When you quit, this profile's server keeps running without a window. Off: Quit stops it."
       },
+      "openAtLogin": {
+        "label": "Open app at login",
+        "description": "Opens this app with a window when you log in, as Options > Open at Login in the Dock does."
+      },
       "profileSetting": {
         "error": "The setting did not change: {{message}}"
       },
@@ -31902,6 +31906,8 @@
     "defaultThisApp": "Default · this app",
     "open": "Open",
     "show": "Show",
+    "stop": "Stop",
+    "startInBackground": "Start in background",
     "more": "More actions for {{name}}",
     "showInFinder": "Show in Finder",
     "cli": {
@@ -31971,6 +31977,7 @@
     },
     "restartAtLogin": "Restart service at login",
     "keepRunning": "Keep running in the background",
+    "openAtLogin": "Open app at login (in its Settings)",
     "defaultName": "Default"
   },
   "activityBar": {

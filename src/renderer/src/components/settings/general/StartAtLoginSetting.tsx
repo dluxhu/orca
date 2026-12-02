@@ -42,6 +42,11 @@ export function StartAtLoginSetting({ query }: { query: string }): React.JSX.Ele
     'settings.general.keepRunning.description',
     "When you quit, this profile's server keeps running without a window. Off: Quit stops it."
   )
+  const openLabel = t('settings.general.openAtLogin.label', 'Open app at login')
+  const openDescription = t(
+    'settings.general.openAtLogin.description',
+    'Opens this app with a window when you log in, as Options > Open at Login in the Dock does.'
+  )
   const portLabel = t('settings.general.profilePort.label', 'Port')
   const portDescription = t(
     'settings.general.profilePort.description',
@@ -53,6 +58,7 @@ export function StartAtLoginSetting({ query }: { query: string }): React.JSX.Ele
     !matchesSettingsSearch(query, [
       { title: label, description },
       { title: keepLabel, description: keepDescription },
+      { title: openLabel, description: openDescription },
       { title: portLabel, description: portDescription }
     ])
   ) {
@@ -129,6 +135,13 @@ export function StartAtLoginSetting({ query }: { query: string }): React.JSX.Ele
           onChange={() => void apply(() => api.setOwnKeepRunning(!own.keepRunning), setError)}
         />
       )}
+      <SettingsSwitchRow
+        label={openLabel}
+        description={openDescription}
+        checked={own.openAtLogin}
+        disabled={busy}
+        onChange={() => void apply(() => api.setOwnOpenAtLogin(!own.openAtLogin), setError)}
+      />
       {error ? (
         <p role="alert" className="px-4 pb-3 text-xs text-destructive">
           {t('settings.general.profileSetting.error', 'The setting did not change: {{message}}', {

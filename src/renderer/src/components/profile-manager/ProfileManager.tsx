@@ -208,6 +208,8 @@ export function ProfileManager(): React.JSX.Element {
                 onKeepRunning={(enabled) =>
                   void run([{ kind: 'keep-running', id: row.id, enabled }])
                 }
+                onStop={() => void run([{ kind: 'stop', id: row.id }])}
+                onStart={() => void run([{ kind: 'start', id: row.id }])}
                 onRemove={() => setForm({ mode: 'remove', row, keepData: true })}
               />
             ))}

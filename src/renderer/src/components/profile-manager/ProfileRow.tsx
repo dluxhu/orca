@@ -77,6 +77,10 @@ export function ProfileRow(props: {
   onStartAtLogin: (enabled: boolean) => void
   /** "Keep running in the background": a Quit keeps the profile's serve running. */
   onKeepRunning: (enabled: boolean) => void
+  /** Stops the profile's serve now; the settings stay. */
+  onStop: () => void
+  /** Starts the profile's serve now, without a window. */
+  onStart: () => void
   onRemove: () => void
 }): React.JSX.Element {
   const t = useTranslate()
@@ -127,6 +131,15 @@ export function ProfileRow(props: {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
+            {isDefault ? null : row.state === 'stopped' ? (
+              <DropdownMenuItem disabled={props.busy} onSelect={props.onStart}>
+                {t('profileManager.startInBackground', 'Start in background')}
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem disabled={props.busy} onSelect={props.onStop}>
+                {t('profileManager.stop', 'Stop')}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem onSelect={props.onShowInFinder}>
               {t('profileManager.showInFinder', 'Show in Finder')}
             </DropdownMenuItem>
@@ -136,6 +149,10 @@ export function ProfileRow(props: {
               onCheckedChange={(checked) => props.onStartAtLogin(checked === true)}
             >
               {t('profileManager.restartAtLogin', 'Restart service at login')}
+            </DropdownMenuCheckboxItem>
+            {/* macOS lets an app set only its own login item: this shows it, the app's Settings sets it. */}
+            <DropdownMenuCheckboxItem checked={row.openAtLogin === true} disabled>
+              {t('profileManager.openAtLogin', 'Open app at login (in its Settings)')}
             </DropdownMenuCheckboxItem>
             {row.keepRunning === undefined ? null : (
               <DropdownMenuCheckboxItem

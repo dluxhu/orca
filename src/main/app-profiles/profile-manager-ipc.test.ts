@@ -33,7 +33,10 @@ vi.mock('electron', () => {
       isPackaged: true,
       getPath: () => '/default-data',
       getAppPath: () => '/App/app.asar',
-      on: vi.fn()
+      on: vi.fn(),
+      whenReady: () => new Promise(() => {}),
+      getLoginItemSettings: () => ({ openAtLogin: false }),
+      setLoginItemSettings: vi.fn()
     },
     BrowserWindow,
     shell: { showItemInFolder: h.reveal },
@@ -226,7 +229,8 @@ describe('Profile Manager IPC', () => {
       otherPorts: [6832, 6864],
       defaultPort: 6768,
       serverRuns: false,
-      keepRunning: null
+      keepRunning: null,
+      openAtLogin: false
     })
   })
 

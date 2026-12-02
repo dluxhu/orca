@@ -339,6 +339,11 @@ describe('ProfileManager', () => {
     await screen.findByText('Orca - Work')
     openMore('Orca')
     const login = await screen.findByRole('menuitemcheckbox', { name: 'Restart service at login' })
+    // Only the app's own Settings sets its login item: the menu shows it, disabled.
+    const openAtLogin = screen.getByRole('menuitemcheckbox', {
+      name: 'Open app at login (in its Settings)'
+    })
+    expect(openAtLogin.getAttribute('aria-disabled')).toBe('true')
     // The default app is a desktop app: Quit quits it.
     expect(
       screen.queryByRole('menuitemcheckbox', { name: 'Keep running in the background' })

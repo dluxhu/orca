@@ -27,7 +27,8 @@ describe('ownAppProfile', () => {
       otherPorts: [],
       defaultPort: 6769,
       serverRuns: false,
-      keepRunning: false
+      keepRunning: false,
+      openAtLogin: false
     })
     rows[1] = row('work', 'background', 6768)
     expect(ownAppProfile({ rows, currentId: 'work', keptIds: [] }).serverRuns).toBe(true)

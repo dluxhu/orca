@@ -13,10 +13,12 @@ let own: {
   defaultPort: number
   serverRuns: boolean
   keepRunning: boolean | null
+  openAtLogin: boolean
 }
 const setOwnStartAtLogin = vi.fn()
 const setOwnPort = vi.fn()
 const setOwnKeepRunning = vi.fn(async () => ({ ok: true, result: {} }))
+const setOwnOpenAtLogin = vi.fn(async () => ({ ok: true, result: {} }))
 const getOwnProfile = vi.fn(async () => ({ ...own, enabled }))
 
 beforeEach(() => {
@@ -27,7 +29,8 @@ beforeEach(() => {
     otherPorts: [6832],
     defaultPort: 6768,
     serverRuns: false,
-    keepRunning: false
+    keepRunning: false,
+    openAtLogin: false
   }
   setOwnPort.mockReset().mockImplementation(async (port: number) => {
     own = { ...own, port }
@@ -44,6 +47,7 @@ beforeEach(() => {
         getOwnProfile,
         setOwnStartAtLogin,
         setOwnKeepRunning,
+        setOwnOpenAtLogin,
         setOwnPort
       }
     }
@@ -81,6 +85,13 @@ describe('StartAtLoginSetting', () => {
     show('')
     await screen.findByRole('switch', { name: 'Restart service at login' })
     expect(screen.queryByRole('switch', { name: 'Keep running in the background' })).toBeNull()
+  })
+
+  it("sets Open app at login, this app's own login item, also in the default app", async () => {
+    own = { ...own, id: 'default', keepRunning: null }
+    show('')
+    fireEvent.click(await screen.findByRole('switch', { name: 'Open app at login' }))
+    expect(setOwnOpenAtLogin).toHaveBeenCalledWith(true)
   })
 
   it('changes the saved port only after the re-pair warning is confirmed', async () => {
@@ -140,7 +151,8 @@ describe('StartAtLoginSetting', () => {
       otherPorts: [6800],
       defaultPort: 6768,
       serverRuns: false,
-      keepRunning: null
+      keepRunning: null,
+      openAtLogin: false
     }
     show('')
     const port = await screen.findByRole('spinbutton', { name: 'Port' })

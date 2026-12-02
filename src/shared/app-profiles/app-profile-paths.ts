@@ -23,6 +23,8 @@ export const APP_PROFILES_APPS_DIR_ENV = 'ORCA_PROFILES_APPS_DIR'
  * closes the windows and the profile's serve keeps running; else a Quit stops the serve.
  */
 export const KEEP_RUNNING_FILE = 'keep-running-in-background'
+/** In an app's userData: its own "Open app at login" (the macOS login item) is on. A copy for the Profile Manager. */
+export const OPEN_AT_LOGIN_FILE = 'open-at-login'
 
 export type AppProfileEntry = {
   id: string

@@ -2,7 +2,7 @@
 // See docs/fork/profiles-design.md, section 4. Changes run `orca profiles`, so the CLI and this
 // window share one writer of profiles.json.
 import { mkdirSync, watch } from 'node:fs'
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import {
@@ -15,7 +15,6 @@ import {
 import {
   APP_PROFILE_MARKER,
   appProfilesRoot,
-  KEEP_RUNNING_FILE,
   parseAppProfileMarker
 } from '../../shared/app-profiles/app-profile-paths'
 import type {
@@ -33,6 +32,7 @@ import { translateMain } from '../i18n/main-i18n'
 import { mainProcessState as state } from '../startup/main-process-state'
 import { getAppProfile } from './app-profile'
 import { profilesEnv, profilesRoot, runCli } from './profile-manager-cli'
+import { changeProfileServe } from './profile-manager-serve'
 import { registerOwnProfileIpc } from './profile-manager-settings'
 import {
   isProfileManagerRenderer,
@@ -109,7 +109,9 @@ export function profileCommandArgs(
       // "Restart service at login": only the LaunchAgent file (RunAtLoad); nothing starts or stops.
       return serviceArgs(change.id, change.enabled ? 'install' : 'uninstall', extra.service)
     case 'keep-running':
-      throw new Error('Keep running in the background is a file in userData, not a command.')
+    case 'stop':
+    case 'start':
+      throw new Error(`${change.kind} runs in this process, not as a command.`)
   }
 }
 
@@ -151,8 +153,8 @@ export async function changeAppProfile(change: AppProfileChange): Promise<AppPro
     }
     // A test root must stick in the new bundle, so that a Dock launch finds it.
     const pinRoot = profilesRoot() !== appProfilesRoot({})
-    if (change.kind === 'keep-running') {
-      return await setKeepRunning(change.id, change.enabled)
+    if (change.kind === 'keep-running' || change.kind === 'stop' || change.kind === 'start') {
+      return await changeProfileServe(change, (await readAppProfilesState()).rows)
     }
     let service: StartAtLoginTarget | undefined
     if (change.kind === 'start-at-login') {
@@ -175,22 +177,6 @@ export async function changeAppProfile(change: AppProfileChange): Promise<AppPro
     }
     void refreshProfilesMenu()
   }
-}
-
-/** "Keep running in the background" of a profile: the flag file in its userData. */
-async function setKeepRunning(id: string, enabled: boolean): Promise<AppProfileReply> {
-  const row = (await readAppProfilesState()).rows.find((candidate) => candidate.id === id)
-  if (!row || row.id === 'default') {
-    return { ok: false, error: { message: `No profile "${id}".` } }
-  }
-  const flag = join(row.userDataPath, KEEP_RUNNING_FILE)
-  if (enabled) {
-    await mkdir(row.userDataPath, { recursive: true })
-    await writeFile(flag, '')
-  } else {
-    await rm(flag, { force: true })
-  }
-  return { ok: true, result: { id, keepRunning: enabled } }
 }
 
 /** A handler that runs `action` on the app of a row id. The window sends the id, never a path. */
