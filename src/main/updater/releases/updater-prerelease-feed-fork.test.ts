@@ -132,15 +132,15 @@ describe('fork release feed', () => {
 
   it('accepts a stable fork version from /releases/latest', async () => {
     respond(NIGHTLY, 'v1.4.259-dlux.8')
-    const { fetchLatestStableReleaseTag } = await import('./updater-prerelease-feed')
+    const { fetchLatestStableReleaseTag } = await import('./updater-latest-stable-release')
 
-    expect(await fetchLatestStableReleaseTag()).toBe('v1.4.259-dlux.8')
+    expect(await fetchLatestStableReleaseTag('1.4.259-dlux.7')).toEqual({ tag: 'v1.4.259-dlux.8' })
   })
 
   it('refuses a nightly from /releases/latest', async () => {
     respond(NIGHTLY, NIGHTLY[0])
-    const { fetchLatestStableReleaseTag } = await import('./updater-prerelease-feed')
+    const { fetchLatestStableReleaseTag } = await import('./updater-latest-stable-release')
 
-    expect(await fetchLatestStableReleaseTag()).toBeNull()
+    expect(await fetchLatestStableReleaseTag('1.4.259-dlux.7')).toEqual({ tag: null })
   })
 })

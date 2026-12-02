@@ -4,7 +4,9 @@ const h = vi.hoisted(() => ({
   relaunch: vi.fn(),
   exit: vi.fn(),
   showErrorBox: vi.fn(),
-  spawn: vi.fn(() => ({ unref: () => {} }))
+  spawn: vi.fn((_program: string, _args: string[], _options: { detached: boolean }) => ({
+    unref: () => {}
+  }))
 }))
 vi.mock('node:child_process', async (original) => ({
   ...(await original<object>()),
@@ -19,7 +21,15 @@ vi.mock('../../cli/app-profiles/app-profile-create', () => ({
   runTool: () => ''
 }))
 
-import { noteOutdatedServingProfileApp, refreshOutdatedProfileApp } from './app-profile-refresh'
+import { execFileSync } from 'node:child_process'
+import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import {
+  START_AGAIN_SCRIPT,
+  noteOutdatedServingProfileApp,
+  refreshOutdatedProfileApp
+} from './app-profile-refresh'
 
 beforeEach(() => {
   for (const mock of Object.values(h)) {
@@ -42,21 +52,20 @@ describe('refreshOutdatedProfileApp', () => {
     expect(h.relaunch).not.toHaveBeenCalled()
   })
 
-  it('starts the new bundle with open after this process exits, not with app.relaunch', () => {
+  it('restarts the serve job and starts the new bundle with open after this process exits', () => {
     expect(refreshOutdatedProfileApp('/data/work', false, { refresh: () => true })).toBe(true)
     expect(h.exit).toHaveBeenCalledWith(0)
     expect(h.relaunch).not.toHaveBeenCalled()
-    const [program, args, options] = h.spawn.mock.calls[0] as unknown as [
-      string,
-      string[],
-      { detached: boolean }
-    ]
+    const [program, args, options] = h.spawn.mock.calls[0]
     expect(program).toBe('/bin/sh')
-    expect(args[1]).toBe(
-      'while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; exec /usr/bin/open -n "$0"'
-    )
-    // $0: the bundle of this process; $1: its pid.
-    expect(args.slice(2)).toEqual([expect.stringMatching(/[^/]$/), String(process.pid)])
+    expect(args[1]).toBe(START_AGAIN_SCRIPT)
+    // $0: the bundle of this process; $1: its pid; $2: the profile's serve job; $3: its runtime file.
+    expect(args.slice(2)).toEqual([
+      expect.stringMatching(/[^/]$/),
+      String(process.pid),
+      expect.stringMatching(/^gui\/\d+\/.+\.[0-9a-f]+$/),
+      expect.stringMatching(/^\/data\/work\/.+\.json$/)
+    ])
     expect(options.detached).toBe(true)
   })
 
@@ -124,5 +133,53 @@ describe('noteOutdatedServingProfileApp', () => {
     expect(noteOutdatedServingProfileApp('/data/work', { refresh, log })).toBe(false)
     expect(log).toHaveBeenCalledWith(expect.stringContaining('not a profile app'))
     expect(h.showErrorBox).not.toHaveBeenCalled()
+  })
+})
+
+describe('START_AGAIN_SCRIPT', () => {
+  // The real script, with stubs for launchctl and open, and an exited pid for this process.
+  function run(kickstart: 'fails' | 'restarts'): string[] {
+    const dir = mkdtempSync(join(tmpdir(), 'start-again-'))
+    const runtime = join(dir, 'orca-runtime.json')
+    const log = join(dir, 'log')
+    writeFileSync(runtime, '{"pid":1}')
+    const stub = (name: string, body: string): string => {
+      const path = join(dir, name)
+      writeFileSync(path, `#!/bin/sh\necho "${name} $*" >> "${log}"\n${body}\n`)
+      chmodSync(path, 0o755)
+      return path
+    }
+    const launchctl = stub(
+      'launchctl',
+      {
+        fails: 'exit 113',
+        restarts: `rm -f "${runtime}"; (sleep 0.3; echo '{"pid":2}' > "${runtime}") &`
+      }[kickstart]
+    )
+    // open logs the runtime file it sees, so the log shows whether it waited for the new serve.
+    const open = stub('open', `cat "${runtime}" >> "${log}"`)
+    const script = START_AGAIN_SCRIPT.replace('/bin/launchctl', launchctl).replace(
+      '/usr/bin/open',
+      open
+    )
+    const exited = execFileSync('/bin/sh', ['-c', 'echo $$']).toString().trim()
+    execFileSync('/bin/sh', ['-c', script, '/A/Work.app', exited, 'gui/501/job', runtime])
+    return readFileSync(log, 'utf8').trim().split('\n')
+  }
+
+  it('opens at once when no serve job is loaded', () => {
+    expect(run('fails')).toEqual([
+      'launchctl kickstart -k gui/501/job',
+      'open -n /A/Work.app',
+      '{"pid":1}'
+    ])
+  })
+
+  it('opens once the restarted serve has written its runtime file', () => {
+    expect(run('restarts')).toEqual([
+      'launchctl kickstart -k gui/501/job',
+      'open -n /A/Work.app',
+      '{"pid":2}'
+    ])
   })
 })

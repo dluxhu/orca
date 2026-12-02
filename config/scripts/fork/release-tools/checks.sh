@@ -5,7 +5,7 @@
 # Steps (default: all, in this order):
 #   install  pnpm install --frozen-lockfile, offline first (a new tag can change the lockfile)
 #   vitest   the targeted tests: each test file of the fork diff, the paths of the PATCHES.md
-#            "Check" column, src/shared/icon-badger and src/shared/keybindings. TESTS="<paths>"
+#            "Check" column (with src/shared/icon-badger) and src/shared/keybindings. TESTS="<paths>"
 #            runs those paths instead (a re-check of the failed files).
 #   mjs      the .mjs tests of the "Check" column
 #   oxlint, oxfmt   lint and format of the fork diff (without mobile/, it has its own config)
@@ -46,7 +46,6 @@ if want vitest; then
   targeted() {
     git diff --name-only --diff-filter=AMR "$TAG" HEAD -- '*.test.ts' '*.test.tsx' | grep -v '^mobile/'
     check_paths | grep -v '\.mjs$'
-    echo src/shared/icon-badger
     echo src/shared/keybindings
   }
   T=${TESTS:-$(targeted | sort -u)}
@@ -83,7 +82,7 @@ if want oxfmt; then
   res oxfmt $? "$O/oxfmt.log"
 fi
 if want tc; then
-  for p in config/tsconfig.node.json config/tsconfig.tc.web.json config/tsconfig.tc.cli.json; do
+  for p in config/tsconfig.node.json config/tsconfig.tc.web.json config/tsconfig.cli.json; do
     l=$O/tc-$(basename "$p" .json).log
     t0=$(date +%s)
     node config/scripts/typecheck/project-execution/run-typecheck-projects-in-parallel.mjs --project="$p" >"$l" 2>&1
