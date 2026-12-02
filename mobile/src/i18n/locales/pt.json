@@ -509,6 +509,7 @@
     },
     "notice": {
       "compaction": "Contexto compactado",
+      "compactionAutomatic": "Contexto compactado automaticamente",
       "contextCleared": "Contexto limpo",
       "plan": "Plano",
       "botCreated": "Bot criado",
