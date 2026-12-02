@@ -237,10 +237,11 @@ export function agentMcpServerBlocks(
     }
     case 'amp':
       return [{ path: ['amp.mcpServers'], dialect: 'mcp-json' }]
+    case 'pi':
+      return [{ path: ['mcpServers'], dialect: 'pi-json' }]
     case 'copilot':
     case 'cursor':
     case 'droid':
-    case 'pi':
       return [{ path: ['mcpServers'], dialect: 'mcp-json' }]
   }
 }
