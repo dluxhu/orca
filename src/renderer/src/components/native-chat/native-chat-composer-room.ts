@@ -60,6 +60,20 @@ export function useNativeChatMentionNameMatches(
   )
 }
 
+/** A composer's mention scope: its terminal tab, its structured chat, and the terminal it sends to. */
+export function nativeChatMentionScope(
+  terminalTabId: string,
+  chat: { worktreeId?: string; sessionId?: string } | undefined,
+  targetPtyId: string | null | undefined
+): NativeChatMentionScope & { terminalTabId: string; structuredWorktreeId: string | undefined } {
+  return {
+    terminalTabId,
+    structuredWorktreeId: chat?.worktreeId,
+    structuredSessionId: chat?.sessionId,
+    targetPtyId
+  }
+}
+
 /** `@` names workspace files, or in a room its members (the owner's bots above the files in any other
  *  chat), in the file menu's shape so keys are shared; a bot's row opens its chats one level down. */
 export function useNativeChatComposerMentions(
