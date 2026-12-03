@@ -43,3 +43,23 @@ describe('the Dock tile of a profile serve', () => {
     expect(h.quit).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('recordProfileWindow', () => {
+  it("writes the serve's pid while a window shows, and removes it", async () => {
+    vi.resetModules()
+    const { mkdtempSync, existsSync, readFileSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const dock = await import('./app-profile-dock')
+    const data = mkdtempSync(join(tmpdir(), 'window-'))
+    dock.recordProfileWindow(true, data)
+    expect(existsSync(join(data, 'profile-window-open'))).toBe(false)
+    dock.markProfileServe()
+    dock.recordProfileWindow(true, data)
+    await vi.waitFor(() =>
+      expect(readFileSync(join(data, 'profile-window-open'), 'utf8')).toBe(String(process.pid))
+    )
+    dock.recordProfileWindow(false, data)
+    await vi.waitFor(() => expect(existsSync(join(data, 'profile-window-open'))).toBe(false))
+  })
+})

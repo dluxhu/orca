@@ -1,6 +1,9 @@
 // A profile's serve keeps its Dock tile while it runs without a window. See
 // docs/fork/profiles-design.md, section 4.
+import { rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { app, Menu, type BrowserWindow } from 'electron'
+import { PROFILE_WINDOW_FILE } from '../../shared/app-profiles/app-profile-paths'
 import { translateMain } from '../i18n/main-i18n'
 import { quitProcess } from '../startup/quit/process-quit-request'
 
@@ -53,4 +56,15 @@ export function installProfileDockMenu(
     ])
   )
   return true
+}
+
+/** A profile's serve notes whether it shows a window, for the Profile Manager (PROFILE_WINDOW_FILE). */
+export function recordProfileWindow(open: boolean, userDataPath = app.getPath('userData')): void {
+  if (!profileServe) {
+    return
+  }
+  const file = join(userDataPath, PROFILE_WINDOW_FILE)
+  void (open ? writeFile(file, String(process.pid)) : rm(file, { force: true })).catch(
+    (error: unknown) => console.warn('[profiles] window marker:', error)
+  )
 }
