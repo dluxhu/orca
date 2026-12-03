@@ -43,7 +43,7 @@ import { NativeChatQueuedMessageList } from './queue/NativeChatQueuedMessageList
 import { cancelStructuredPrompt } from './session/structured/writes/native-chat-structured-stop-controls'
 import { useNativeChatBotHome } from './NativeChatBotHomeScope'
 import { useNativeChatPaneFork } from '@/components/native-chat/messages/actions/use-native-chat-fork'
-import { NativeChatDockTranscript } from './pane/dock/NativeChatDock'
+import { NativeChatRawDockTranscript } from './messages/diagnostics/NativeChatRawPanel'
 import { structuredAgentLabel } from '@/lib/agent-session/launch/structured-agent-session-launch-label'
 import { useNativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/use-native-chat-structured-composer-transport'
 import { NativeChatStructuredComposerTabStrips } from '@/components/native-chat/pane/actions/NativeChatStructuredComposerTabStrips'
@@ -236,7 +236,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
           <NativeChatSubagentSheetLayer {...subagents.layer}>
             {nativeChatPaneHeader(props, ownerWorktreeId, surface.appearance.colorScheme, handOff)}
             <NativeChatWorkerAutoCloseBanner pane={props} />
-            <NativeChatDockTranscript>
+            <NativeChatRawDockTranscript tabId={props.tabId} items={controller.journalItems}>
               <NativeChatWorkerChipHost chip={subagents.chip}>
                 <NativeChatContextClearFade
                   clearing={controller.contextClear.clearing && viewState.kind !== 'error'}
@@ -296,7 +296,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                   )}
                 </NativeChatContextClearFade>
               </NativeChatWorkerChipHost>
-            </NativeChatDockTranscript>
+            </NativeChatRawDockTranscript>
             <NativeChatUsageLimitActionsProvider {...usageProviderProps}>
               {subagents.dock}
               {subagents.pairedAsks}
