@@ -3,8 +3,9 @@ import { app } from 'electron'
 import { ensureAppProfileMarker } from '../../shared/app-profiles/app-profile-paths'
 import { getAppProfile, type AppProfile } from './app-profile'
 import { refreshOutdatedProfileApp } from './app-profile-refresh'
-import { openProfileInServe, profileServeJob } from './app-profile-serve-start'
+import { addJobAttribution, openProfileInServe, profileServeJob } from './app-profile-serve-start'
 import { migrateKeepRunning } from './app-profile-quit'
+import { markProfileServe } from './app-profile-dock'
 
 /** Pins the profile's own userData and writes its marker when it is missing (orcad reads only the marker). */
 export function configureAppProfileStartup(isDev: boolean): AppProfile | null {
@@ -40,7 +41,14 @@ export function endsProfileStart(profile: AppProfile | null, serveMode: boolean)
   )
   // A running server keeps its mapped runtime while the bundle changes.
   const refreshed = refreshOutdatedProfileApp(profile.userDataPath, serveMode)
-  if (serveMode || !app.isPackaged) {
+  if (serveMode) {
+    markProfileServe()
+    void addJobAttribution(profileServeJob(profile.userDataPath).unitPath, profile.bundleId).catch(
+      (error: unknown) => console.warn('[profiles] Login Items attribution:', error)
+    )
+    return false
+  }
+  if (!app.isPackaged) {
     return false
   }
   openProfileInServe(profile, refreshed)

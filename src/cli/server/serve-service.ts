@@ -9,7 +9,10 @@ import { getOptionalServeBind, resolveServeBindValue } from '../runtime/commands
 import { formatServeServiceInstall, formatServeServiceStatus } from './serve-service-format'
 import { resolveLaunchUserDataPath } from '../runtime/profile/launch-user-data-path'
 import { getPlatformUserDataPath } from '../runtime/profile/metadata'
-import { readAppProfileMarker } from '../../shared/app-profiles/app-profile-paths'
+import {
+  readAppProfileMarker,
+  readAppProfileRegistry
+} from '../../shared/app-profiles/app-profile-paths'
 import { APP_PROFILE_HOME_ENV_KEYS } from '../../shared/app-profiles/app-profile-homes'
 import {
   clearServeSupervisorBrake,
@@ -78,6 +81,15 @@ export function appProfileServiceEnv(
   )
 }
 
+/** Fork patch (app profiles): the profile app of this userData, which Login Items lists its job under. */
+function appProfileBundleIds(userDataPath: string): string[] {
+  const id = readAppProfileMarker(userDataPath)
+  const entry = id
+    ? readAppProfileRegistry(dirname(userDataPath))?.profiles.find((profile) => profile.id === id)
+    : undefined
+  return entry ? [entry.bundleId] : []
+}
+
 /** Build the platform service unit after validating all serve network options. */
 function serviceSpec(
   deps: ServeServiceDeps,
@@ -97,6 +109,7 @@ function serviceSpec(
     command: options.command,
     userDataPath,
     env: appProfileServiceEnv(userDataPath, deps.env),
+    associatedBundleIds: appProfileBundleIds(userDataPath),
     defaultUserDataPath: getPlatformUserDataPath(deps.platform, deps.homeDir),
     path: resolveServicePath(deps.env),
     port: options.port,

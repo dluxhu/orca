@@ -50,6 +50,7 @@ import {
   applyBackgroundActivationPolicy,
   applyServeDesktopWindowActivationPolicy
 } from '../../window/activation/foreground-activation-policy'
+import { keepsDockTileWithoutWindow } from '../../app-profiles/app-profile-dock'
 import type { MainWindowOpenOptions } from '../../window/main-window/main-window-contracts'
 import { argvRequestsBackgroundOpen } from '../../../shared/app-lifecycle/launch/background-open-argv'
 
@@ -207,7 +208,7 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
   window.on('closed', () => {
     if (state.mainWindow === window) {
       state.mainWindow = null
-      if (state.isServeMode) {
+      if (state.isServeMode && !keepsDockTileWithoutWindow()) {
         applyBackgroundActivationPolicy({ serveWithoutDesktopWindow: true, warn: console.warn })
       }
     }

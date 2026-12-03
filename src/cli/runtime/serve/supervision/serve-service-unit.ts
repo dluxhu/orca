@@ -31,6 +31,8 @@ export type ServeServiceInput = {
   refusePublic?: boolean
   /** More variables for the service, for example an app profile's HOME. */
   env?: Record<string, string>
+  /** Fork patch (app profiles): apps that Login Items lists the launchd job under. */
+  associatedBundleIds?: string[]
 }
 
 /** Service logs must never contain a live pairing offer. */
@@ -83,7 +85,7 @@ export function renderServeService(input: ServeServiceInput): ServeServiceSpec {
       name,
       unitPath: join(input.homeDir, 'Library', 'LaunchAgents', `${name}.plist`),
       logPath,
-      content: renderLaunchAgent(name, argv, env, logPath)
+      content: renderLaunchAgent(name, argv, env, logPath, input.associatedBundleIds)
     }
   }
   const name = suffix ? `orca-serve-${suffix}.service` : 'orca-serve.service'
@@ -104,11 +106,24 @@ function xml(value: string): string {
     .replace(/"/g, '&quot;')
 }
 
+/**
+ * Fork patch (app profiles): System Settings > Login Items lists the job under these apps' names
+ * and icons, not as a bare `orca`. Inserted after the Label.
+ */
+export function associatedBundleIdsXml(ids: readonly string[]): string {
+  if (ids.length === 0) {
+    return ''
+  }
+  const strings = ids.map((id) => `    <string>${xml(id)}</string>`).join('\n')
+  return `  <key>AssociatedBundleIdentifiers</key>\n  <array>\n${strings}\n  </array>\n`
+}
+
 function renderLaunchAgent(
   label: string,
   argv: string[],
   env: Record<string, string>,
-  logPath: string
+  logPath: string,
+  associatedBundleIds: readonly string[] = []
 ): string {
   const strings = (values: string[]): string =>
     values.map((value) => `    <string>${xml(value)}</string>`).join('\n')
@@ -122,7 +137,7 @@ function renderLaunchAgent(
 <dict>
   <key>Label</key>
   <string>${xml(label)}</string>
-  <key>ProgramArguments</key>
+${associatedBundleIdsXml(associatedBundleIds)}  <key>ProgramArguments</key>
   <array>
 ${strings(argv)}
   </array>
