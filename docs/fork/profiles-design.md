@@ -416,6 +416,23 @@ in place of the defaults.
   - **Migration** (owner, 2026-12-02). Once per profile, at its first start with this build: a
     profile that has its serve LaunchAgent also gets "Keep running in the background", so its server
     does not stop at the next Quit (`migrateKeepRunning`, marker `keep-running-migrated`).
+- **Dock tile and Login Items** (owner, phase 3, 2026-12-03).
+  - A profile's serve keeps its Dock tile and running dot with no window open: it starts as an
+    accessory app (upstream) and its runtime start switches it to the regular policy without
+    `dock.show()`, which would take the foreground (`installProfileDockMenu`, `app-profile-dock.ts`).
+    A click on the tile opens a window in the serve (upstream's activate handler). The tile's menu
+    has Open Window and Stop (the serve exits cleanly; its supervisor and a login job do not start
+    it again). Other serves still hide the tile without a window (#16061).
+  - So the Dock tile no longer tells the Profile Manager whether a profile shows a window: the serve
+    writes its pid to `profile-window-open` in userData while its main window is open
+    (`recordProfileWindow`); the list counts it only for the runtime's own pid.
+  - Login Items: the profile's serve LaunchAgent names the profile app in
+    `AssociatedBundleIdentifiers`, so System Settings > General > Login Items > Allow in the
+    Background should list it under the profile app's name and icon. A job written by an earlier
+    build gets the key at the serve's next start; launchd reads it at the next login. Not verified
+    on screen: macOS may honour the key only when the app and the job's program share a signing
+    team (profile apps are ad-hoc signed; the job runs the default app's `orca`), and the list is
+    readable only with an admin password (`sfltool dumpbtm`).
 - **Open.** Each row has "Open", the default profile's row too: `open -b <bundleId>`. It brings the
   profile to the front with a window, or starts it.
 - **Messages.** Use the profile's unix socket and token from `orca-runtime.json`, as the CLI does
