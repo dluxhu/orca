@@ -8,7 +8,7 @@ export type LogStreamChild = ChildProcessByStdio<Writable, Readable, Readable>
 // AUTHREQ_PROMPTING identifies actual dialogs, including access attributed to Orca’s terminal children (#9756).
 
 // TCC can attribute terminal access to the detached helper independently of the main app.
-// Fork patch: a prefix match accepts the fork, its nightly, each app profile and their helpers.
+// Fork patch: a prefix match accepts the fork, each app profile and their helpers.
 function isOrcaResponsibleIdentifier(identifier: string): boolean {
   return identifier === 'com.stablyai.orca' || identifier.startsWith('com.stablyai.orca.')
 }

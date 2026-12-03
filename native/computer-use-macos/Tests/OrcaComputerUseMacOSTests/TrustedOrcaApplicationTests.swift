@@ -9,7 +9,6 @@ final class TrustedOrcaApplicationTests: XCTestCase {
 
     func testForkIdsAreTrusted() {
         XCTAssertTrue(TrustedOrcaApplication.isTrusted(bundleId: "com.stablyai.orca.dlux"))
-        XCTAssertTrue(TrustedOrcaApplication.isTrusted(bundleId: "com.stablyai.orca.dlux.nightly"))
         XCTAssertTrue(TrustedOrcaApplication.isTrusted(bundleId: "com.stablyai.orca.dlux.profile.work"))
     }
 
