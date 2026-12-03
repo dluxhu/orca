@@ -25,6 +25,11 @@ export const APP_PROFILES_APPS_DIR_ENV = 'ORCA_PROFILES_APPS_DIR'
 export const KEEP_RUNNING_FILE = 'keep-running-in-background'
 /** In an app's userData: its own "Open app at login" (the macOS login item) is on. A copy for the Profile Manager. */
 export const OPEN_AT_LOGIN_FILE = 'open-at-login'
+/**
+ * In a profile's userData while its serve shows a window: that serve's pid. The Profile Manager's
+ * "Open"; the Dock tile no longer tells, as a profile's serve keeps it without a window.
+ */
+export const PROFILE_WINDOW_FILE = 'profile-window-open'
 
 export type AppProfileEntry = {
   id: string

@@ -80,6 +80,27 @@ describe('orca serve service', () => {
     )
   })
 
+  it("lists an app profile's LaunchAgent under the profile app in Login Items (fork)", async () => {
+    const profile = join(home, 'profile')
+    await mkdir(profile)
+    const d = deps('darwin')
+    const plain = String((await installServeService({ command: null, dryRun: true }, d)).content)
+    expect(plain).not.toContain('AssociatedBundleIdentifiers')
+    await writeFile(join(profile, 'orca-app-profile.json'), '{"id":"work"}')
+    // The registry is next to the profile's userData folder.
+    await writeFile(
+      join(home, 'profiles.json'),
+      JSON.stringify({
+        version: 1,
+        profiles: [{ id: 'work', bundleId: 'com.example.profile.work' }]
+      })
+    )
+    const unit = String((await installServeService({ command: null, dryRun: true }, d)).content)
+    expect(unit).toContain(
+      '<key>AssociatedBundleIdentifiers</key>\n  <array>\n    <string>com.example.profile.work</string>\n  </array>'
+    )
+  })
+
   it('uninstalls by stopping the service and removing the unit', async () => {
     const d = deps('linux')
     const result = await installServeService({ command: null, dryRun: false }, d)

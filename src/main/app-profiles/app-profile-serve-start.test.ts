@@ -25,6 +25,7 @@ vi.mock('../../cli/app-profiles/app-profile-create', () => ({
 
 import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../shared/app-lifecycle/launch/single-instance-exit-code'
 import {
+  addJobAttribution,
   OPEN_WHEN_SERVING_SCRIPT,
   SERVE_STARTED_ARG,
   openProfileInServe,
@@ -163,5 +164,26 @@ describe('OPEN_WHEN_SERVING_SCRIPT', () => {
       `open -n /A/Work.app --args ${SERVE_STARTED_ARG}`,
       `{"version":1, "pid": ${process.pid}}`
     ])
+  })
+})
+
+describe('addJobAttribution', () => {
+  it('lists an older job under the profile app once, after its Label', async () => {
+    const unit = join(dir, 'older.plist')
+    writeFileSync(
+      unit,
+      '<dict>\n  <key>Label</key>\n  <string>com.example.serve.abc</string>\n  <key>ProgramArguments</key>\n</dict>\n'
+    )
+    await addJobAttribution(unit, 'com.example.profile.work')
+    await addJobAttribution(unit, 'com.example.profile.work')
+    const text = readFileSync(unit, 'utf8')
+    expect(text).toContain(
+      '<string>com.example.serve.abc</string>\n  <key>AssociatedBundleIdentifiers</key>\n  <array>\n    <string>com.example.profile.work</string>\n  </array>\n  <key>ProgramArguments</key>'
+    )
+    expect(text.split('AssociatedBundleIdentifiers')).toHaveLength(2)
+  })
+
+  it('leaves a missing job alone', async () => {
+    await expect(addJobAttribution(join(dir, 'none.plist'), 'x')).resolves.toBeUndefined()
   })
 })
