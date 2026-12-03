@@ -502,6 +502,7 @@
     },
     "notice": {
       "compaction": "コンテキストを圧縮しました",
+      "compactionAutomatic": "コンテキストを自動的に圧縮しました",
       "contextCleared": "コンテキストをクリアしました",
       "plan": "プラン",
       "botCreated": "ボットを作成しました",

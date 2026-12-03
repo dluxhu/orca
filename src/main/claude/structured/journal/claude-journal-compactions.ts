@@ -1,6 +1,7 @@
 import { isRootClaudeFrame } from '../turns/claude-turn-opening'
 import type { ClaudeMessageJournalContext } from './claude-message-journaling'
 import { claudeText } from './claude-structured-item-translation'
+import { claudeCompactionRow } from './claude-compaction-row'
 import type { AgentJournalItemIdentity } from '../../../../shared/agent-session/journal/agent-session-journal-identity'
 
 export function claudeCompactionIdentity(
@@ -34,7 +35,12 @@ export function journalClaudeCompaction(
     // The boundary UUID upserts the same durable row on duplicate delivery or resume.
     sink.appendItem(
       identity,
-      { kind: 'status', text: 'Context compacted', presentation: 'compaction' },
+      // An automatic compaction keeps its trigger in the row text.
+      claudeCompactionRow(message) ?? {
+        kind: 'status',
+        text: 'Context compacted',
+        presentation: 'compaction'
+      },
       { turnScope: turn.turnScope, observedAt, lifecycle: true }
     )
     sink.publish()
