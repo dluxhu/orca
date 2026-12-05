@@ -59,7 +59,9 @@ export const MOBILE_WEB_APP_HOST_CATALOG_MAX_BYTES = 1024 * 1024
 // +1 MiB when React Compiler's memo caches took it from 11,530,494 to 12,657,291 (2026-11-27);
 // +16 KiB for main's growth since, 94 merges touching mobile code, to 12,699,706 (2026-11-28);
 // +240 KiB of room at 12,700,609 while the compiler's memo-cache cost is trimmed (2026-11-28).
-export const MOBILE_WEB_APP_BUNDLE_MAX_EAGER_BYTES = 12 * 1024 * 1024 + 368 * 1024
+// Fork: 32 KiB more for the fork patches' phone page code: the bare #number setting, the compaction
+// divider copy, and the shared mention, quote, raw view and launch code. Upstream's fence stays below it.
+export const MOBILE_WEB_APP_BUNDLE_MAX_EAGER_BYTES = 12 * 1024 * 1024 + 368 * 1024 + 32 * 1024
 export const MOBILE_WEB_APP_BUNDLE_MAX_ON_DEMAND_BYTES = 1024 * 1024
 export const MOBILE_WEB_APP_BUNDLE_MAX_ON_DEMAND_FILE_BYTES = 128 * 1024
 
