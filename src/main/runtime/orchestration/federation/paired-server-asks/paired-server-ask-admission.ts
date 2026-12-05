@@ -46,6 +46,8 @@ async function admit(runtime: OrcaRuntimeService, row: PairedServerAskRow): Prom
     .resolveOrchestrationWorkerServer(row.environment_id)
     .then((server) => toSafeDisplayLine(pairedServerLabel(server).name))
     .catch(() => '')
+  // Read before the checks below: an unknown identity drops the sender's link, not the ask.
+  const ownInstallationId = await runtime.readStoreInstallationId().catch(() => undefined)
   // Settled while the name was read (declined, or delivered by another pass): nothing to deliver.
   if (getPairedServerAsk(db, row.message_id)?.state !== 'admit') {
     return
@@ -69,7 +71,7 @@ async function admit(runtime: OrcaRuntimeService, row: PairedServerAskRow): Prom
         messageId: row.message_id
       },
       pairing,
-      peerMailSenderSnapshot(ask.senderLabel, ask.sender),
+      peerMailSenderSnapshot(ask.senderLabel, ask.sender, ownInstallationId),
       // Asks a server sends this computer are admitted as its own bot mail is, whoever's they are.
       null,
       {
