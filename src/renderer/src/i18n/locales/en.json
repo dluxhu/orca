@@ -22007,7 +22007,10 @@
         "modelAndEffortValue": "{{model}} · {{effort}}",
         "modelAndEffort": "Model and effort",
         "modelsLoading": "Loading models…",
-        "signInForModels": "Sign in to see the models you can use."
+        "signInForModels": "Sign in to see the models you can use.",
+        "chatCount_one": "{{count}} chat",
+        "chatCount_other": "{{count}} chats",
+        "chats": "Chats"
       },
       "tool": {
         "exitCode": "exit {{value0}}",
