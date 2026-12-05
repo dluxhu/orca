@@ -6,7 +6,7 @@ import { app, Menu, type BrowserWindow } from 'electron'
 import { PROFILE_WINDOW_FILE } from '../../shared/app-profiles/app-profile-paths'
 import { translateMain } from '../i18n/main-i18n'
 import { quitProcess } from '../startup/quit/process-quit-request'
-import type { AppMenuQuitHandlers } from '../menu/app-menu-quit-item'
+import { quitAndStopAllSessionsMenuText } from '../menu/app-menu-quit-item'
 import {
   runServeServiceManager,
   type ServeServiceRun
@@ -20,21 +20,24 @@ export function markProfileServe(): void {
 }
 
 /**
- * A profile's serve keeps its Dock tile and running dot with no window open (owner, phase 3), so
- * a click on the tile opens a window in it. Any other serve hides the tile then (#16061).
+ * True in a profile's serve. It keeps its Dock tile and running dot with no window open (owner,
+ * phase 3), so a click on the tile opens a window in it; any other serve hides the tile then
+ * (#16061). Its Quit Completely... also stops the serve (owner, 2026-12-05).
  */
-export function keepsDockTileWithoutWindow(): boolean {
+export function isProfileServe(): boolean {
   return profileServe
 }
 
 /**
  * The Dock tile of a profile's serve, which starts windowless as an accessory app: the regular
  * policy brings the tile back without dock.show(), which would take the foreground. Its menu: Open
- * Window, and Quit Completely (the serve stops; the settings stay).
+ * Window, and upstream's Quit Completely... (every terminal session and the serve stop; the
+ * settings stay).
  */
 export function installProfileDockMenu(
   openWindow: () => void,
   getWindow: () => BrowserWindow | null,
+  quitCompletely: () => void,
   target: Pick<typeof app, 'setActivationPolicy'> & { dock?: Pick<Electron.Dock, 'setMenu'> } = app
 ): boolean {
   const dock = target.dock
@@ -56,10 +59,7 @@ export function installProfileDockMenu(
           }
         }
       },
-      {
-        label: translateMain('menu.profileQuitCompletely', 'Quit Completely'),
-        click: () => void quitServeCompletely()
-      }
+      { ...quitAndStopAllSessionsMenuText(), click: () => quitCompletely() }
     ])
   )
   return true
@@ -90,9 +90,10 @@ export async function serveStopTarget(pid: number, run: ServeServiceRun): Promis
 }
 
 /**
- * Quit Completely of a profile's serve (owner, 2026-12-03): the windows close and the serve stops.
- * A supervised serve stops through its supervisor, so it does not start again; plain Quit only
- * closes the windows (upstream #15537).
+ * The end of Quit Completely... in a profile's serve, once every terminal session stopped (owner,
+ * 2026-12-03 and 2026-12-05): the windows close and the serve stops. A supervised serve stops
+ * through its supervisor, so it does not start again; plain Quit only closes the windows
+ * (upstream #15537).
  */
 export async function quitServeCompletely(
   deps: { run?: ServeServiceRun; kill?: (pid: number) => void; quit?: () => void } = {}
@@ -103,11 +104,4 @@ export async function quitServeCompletely(
     return
   }
   ;(deps.kill ?? ((supervisor: number) => process.kill(supervisor, 'SIGTERM')))(target)
-}
-
-/** The app menu's Quit handlers, plus Quit Completely in a profile's serve. */
-export function withProfileQuitCompletely(handlers: AppMenuQuitHandlers): AppMenuQuitHandlers {
-  return profileServe
-    ? { ...handlers, onQuitServeCompletely: () => void quitServeCompletely() }
-    : handlers
 }

@@ -1564,6 +1564,8 @@
     "quitAndStopAllSessions.detail",
     "quitAndStopAllSessions.message",
     "quitAndStopAllSessions.ok",
+    "quitAndStopAllSessions.serverDetail",
+    "quitAndStopAllSessions.serverMessage",
     "quitAndStopAllSessions.title",
     "quitAndStopAllSessions.unavailableDetail",
     "quitAndStopAllSessions.unavailableMessage",

@@ -439,17 +439,19 @@ in place of the defaults.
     background" setting, which is gone). macOS's Quit (the app menu's Cmd-Q and the Dock's Quit)
     closes the windows only; the profile's serve always keeps running (upstream #15537), also with
     no window open, where Quit then does nothing visible (owner: fine). Closing the last window
-    never stops the serve either. "Quit Completely" (the app menu, the Dock tile's menu and the
-    Profile Manager row's menu) closes the windows and stops the serve: a supervised serve stops
-    through its `serve --supervise` parent, which otherwise starts an exited serve again
-    (`quitServeCompletely`, `serveStopTarget`, `app-profile-dock.ts`). Unlike upstream's "Quit
-    Completely..." of the desktop app, it leaves the terminal sessions in the terminal daemon.
+    never stops the serve either. Upstream's "Quit Completely..." (the app menu, the tray and the
+    Dock tile's menu; owner, 2026-12-05: one item for both) asks first, then stops every terminal
+    session as upstream's does, and then stops the serve instead of quitting: a supervised serve
+    stops through its `serve --supervise` parent, which otherwise starts an exited serve again
+    (`quitAndStopAllSessionsFromUserCommand`, `quitServeCompletely`, `serveStopTarget`). The
+    Profile Manager row's "Quit Completely" (another process) stops only the serve; the terminal
+    sessions stay in the terminal daemon.
 - **Dock tile and Login Items** (owner, phase 3, 2026-12-03).
   - A profile's serve keeps its Dock tile and running dot with no window open: it starts as an
     accessory app (upstream) and its runtime start switches it to the regular policy without
     `dock.show()`, which would take the foreground (`installProfileDockMenu`, `app-profile-dock.ts`).
     A click on the tile opens a window in the serve (upstream's activate handler). The tile's menu
-    has Open Window and Quit Completely. Other serves still hide the tile without a window
+    has Open Window and Quit Completely.... Other serves still hide the tile without a window
     (#16061).
   - So the Dock tile no longer tells the Profile Manager whether a profile shows a window: the serve
     writes its pid to `profile-window-open` in userData while its main window is open
