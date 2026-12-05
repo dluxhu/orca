@@ -15,11 +15,6 @@ export const APP_PROFILES_ROOT_ENV = 'ORCA_PROFILES_ROOT'
 /** Overrides the folder that holds the profile apps. */
 export const APP_PROFILES_APPS_DIR_ENV = 'ORCA_PROFILES_APPS_DIR'
 /**
- * In a profile's userData: "Keep running in the background" is on while it exists. Then a Quit
- * closes the windows and the profile's serve keeps running; else a Quit stops the serve.
- */
-export const KEEP_RUNNING_FILE = 'keep-running-in-background'
-/**
  * In a profile's userData while its serve shows a window: that serve's pid. The Profile Manager's
  * "Open"; the Dock tile no longer tells, as a profile's serve keeps it without a window.
  */

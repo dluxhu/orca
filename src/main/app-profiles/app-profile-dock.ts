@@ -6,6 +6,11 @@ import { app, Menu, type BrowserWindow } from 'electron'
 import { PROFILE_WINDOW_FILE } from '../../shared/app-profiles/app-profile-paths'
 import { translateMain } from '../i18n/main-i18n'
 import { quitProcess } from '../startup/quit/process-quit-request'
+import type { AppMenuQuitHandlers } from '../menu/app-menu-quit-item'
+import {
+  runServeServiceManager,
+  type ServeServiceRun
+} from '../../shared/remote-runtime/serve-supervisor/serve-service-unit-removal'
 
 let profileServe = false
 
@@ -25,7 +30,7 @@ export function keepsDockTileWithoutWindow(): boolean {
 /**
  * The Dock tile of a profile's serve, which starts windowless as an accessory app: the regular
  * policy brings the tile back without dock.show(), which would take the foreground. Its menu: Open
- * Window, and Stop (the serve stops; the settings stay).
+ * Window, and Quit Completely (the serve stops; the settings stay).
  */
 export function installProfileDockMenu(
   openWindow: () => void,
@@ -51,8 +56,10 @@ export function installProfileDockMenu(
           }
         }
       },
-      // The serve exits cleanly: its supervisor and a login job do not start it again.
-      { label: translateMain('menu.profileDockStop', 'Stop'), click: () => quitProcess() }
+      {
+        label: translateMain('menu.profileQuitCompletely', 'Quit Completely'),
+        click: () => void quitServeCompletely()
+      }
     ])
   )
   return true
@@ -67,4 +74,40 @@ export function recordProfileWindow(open: boolean, userDataPath = app.getPath('u
   void (open ? writeFile(file, String(process.pid)) : rm(file, { force: true })).catch(
     (error: unknown) => console.warn('[profiles] window marker:', error)
   )
+}
+
+/**
+ * The process that stops a serve: its `serve --supervise` parent, which starts an exited serve
+ * again unless it is stopped itself, else the serve (one started by hand).
+ */
+export async function serveStopTarget(pid: number, run: ServeServiceRun): Promise<number> {
+  const parent = Number((await run('/bin/ps', ['-o', 'ppid=', '-p', String(pid)])).out.trim())
+  if (!(parent > 1)) {
+    return pid
+  }
+  const command = (await run('/bin/ps', ['-o', 'command=', '-p', String(parent)])).out
+  return / serve( .*)? --supervise/.test(command) ? parent : pid
+}
+
+/**
+ * Quit Completely of a profile's serve (owner, 2026-12-03): the windows close and the serve stops.
+ * A supervised serve stops through its supervisor, so it does not start again; plain Quit only
+ * closes the windows (upstream #15537).
+ */
+export async function quitServeCompletely(
+  deps: { run?: ServeServiceRun; kill?: (pid: number) => void; quit?: () => void } = {}
+): Promise<void> {
+  const target = await serveStopTarget(process.pid, deps.run ?? runServeServiceManager)
+  if (target === process.pid) {
+    ;(deps.quit ?? quitProcess)()
+    return
+  }
+  ;(deps.kill ?? ((supervisor: number) => process.kill(supervisor, 'SIGTERM')))(target)
+}
+
+/** The app menu's Quit handlers, plus Quit Completely in a profile's serve. */
+export function withProfileQuitCompletely(handlers: AppMenuQuitHandlers): AppMenuQuitHandlers {
+  return profileServe
+    ? { ...handlers, onQuitServeCompletely: () => void quitServeCompletely() }
+    : handlers
 }

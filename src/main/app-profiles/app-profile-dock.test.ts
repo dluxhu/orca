@@ -15,6 +15,9 @@ vi.mock('electron', () => ({
 }))
 vi.mock('../i18n/main-i18n', () => ({ translateMain: (_key: string, text: string) => text }))
 vi.mock('../startup/quit/process-quit-request', () => ({ quitProcess: h.quit }))
+vi.mock('../../shared/remote-runtime/serve-supervisor/serve-service-unit-removal', () => ({
+  runServeServiceManager: async () => ({ code: 0, out: ' 1\n' })
+}))
 
 describe('the Dock tile of a profile serve', () => {
   it('stays hidden for any other serve', async () => {
@@ -26,7 +29,7 @@ describe('the Dock tile of a profile serve', () => {
     expect(target.setActivationPolicy).not.toHaveBeenCalled()
   })
 
-  it('keeps the tile, and its menu opens a window or stops the serve', async () => {
+  it('keeps the tile, and its menu opens a window or quits completely', async () => {
     vi.resetModules()
     const dock = await import('./app-profile-dock')
     dock.markProfileServe()
@@ -36,11 +39,12 @@ describe('the Dock tile of a profile serve', () => {
     expect(dock.installProfileDockMenu(openWindow, () => null, target)).toBe(true)
     expect(target.setActivationPolicy).toHaveBeenCalledWith('regular')
     expect(target.dock.setMenu).toHaveBeenCalledTimes(1)
-    expect(h.items.map((item) => item.label)).toEqual(['Open Window', 'Stop'])
+    expect(h.items.map((item) => item.label)).toEqual(['Open Window', 'Quit Completely'])
     h.items[0].click()
     expect(openWindow).toHaveBeenCalledTimes(1)
+    // A serve without a supervisor (its parent is launchd here) quits itself.
     h.items[1].click()
-    expect(h.quit).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(h.quit).toHaveBeenCalledTimes(1))
   })
 })
 
@@ -61,5 +65,44 @@ describe('recordProfileWindow', () => {
     )
     dock.recordProfileWindow(false, data)
     await vi.waitFor(() => expect(existsSync(join(data, 'profile-window-open'))).toBe(false))
+  })
+})
+
+describe('Quit Completely', () => {
+  const run = (parentCommand: string) =>
+    vi.fn(async (_program: string, args: string[]) => ({
+      code: 0,
+      out: args[1] === 'ppid=' ? ' 4000\n' : `${parentCommand}\n`
+    }))
+
+  it('stops a supervised serve through its supervisor, which then does not start it again', async () => {
+    const { quitServeCompletely, serveStopTarget } = await import('./app-profile-dock')
+    const supervised = run('/A/Orca /A/cli/index.js --profile work serve --supervise --no-pairing')
+    expect(await serveStopTarget(4242, supervised)).toBe(4000)
+    const kill = vi.fn()
+    const quit = vi.fn()
+    await quitServeCompletely({ run: supervised, kill, quit })
+    expect(kill).toHaveBeenCalledWith(4000)
+    expect(quit).not.toHaveBeenCalled()
+  })
+
+  it('quits a serve started by hand itself', async () => {
+    const { quitServeCompletely, serveStopTarget } = await import('./app-profile-dock')
+    const byHand = run('-zsh')
+    expect(await serveStopTarget(4242, byHand)).toBe(4242)
+    const kill = vi.fn()
+    const quit = vi.fn()
+    await quitServeCompletely({ run: byHand, kill, quit })
+    expect(quit).toHaveBeenCalledTimes(1)
+    expect(kill).not.toHaveBeenCalled()
+  })
+
+  it("adds Quit Completely to the app menu only in a profile's serve", async () => {
+    vi.resetModules()
+    const dock = await import('./app-profile-dock')
+    const onQuit = vi.fn()
+    expect(dock.withProfileQuitCompletely({ onQuit })).toEqual({ onQuit })
+    dock.markProfileServe()
+    expect(dock.withProfileQuitCompletely({ onQuit }).onQuitServeCompletely).toBeTypeOf('function')
   })
 })
