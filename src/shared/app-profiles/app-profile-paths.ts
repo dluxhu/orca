@@ -16,6 +16,8 @@ export const APP_PROFILE_PLIST_ROOT_KEY = 'OrcaAppProfilesRoot'
 export const APP_PROFILES_ROOT_ENV = 'ORCA_PROFILES_ROOT'
 /** The argument that makes an Orca app open its Profile Manager window. */
 export const PROFILE_MANAGER_ARG = '--orca-profile-manager'
+/** The argument that makes an Orca app's serve run its Quit Completely... (the Profile Manager row). */
+export const QUIT_COMPLETELY_ARG = '--orca-quit-completely'
 /** Overrides the folder that holds the profile apps. */
 export const APP_PROFILES_APPS_DIR_ENV = 'ORCA_PROFILES_APPS_DIR'
 /** In an app's userData: its own "Open app at login" (the macOS login item) is on. A copy for the Profile Manager. */
@@ -25,6 +27,12 @@ export const OPEN_AT_LOGIN_FILE = 'open-at-login'
  * "Open"; the Dock tile no longer tells, as a profile's serve keeps it without a window.
  */
 export const PROFILE_WINDOW_FILE = 'profile-window-open'
+/**
+ * In the default app's userData while its own serve runs (one that an app start started, or its
+ * Restart service at login job): that serve's pid. Any other default serve, such as one that
+ * another launch agent runs, keeps upstream's behaviour.
+ */
+export const APP_SERVE_FILE = 'app-serve'
 
 export type AppProfileEntry = {
   id: string

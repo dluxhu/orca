@@ -13,10 +13,20 @@ import {
 } from '../../shared/remote-runtime/serve-supervisor/serve-service-unit-removal'
 
 let profileServe = false
+let appStartedServe = false
 
-/** Set once at the start of a profile's serve (endsProfileStart). */
-export function markProfileServe(): void {
+/**
+ * Set once at the start of a profile's serve, or of the default app's own serve (endsProfileStart).
+ * `appStarted`: an app start started this default app's serve.
+ */
+export function markProfileServe(appStarted = false): void {
   profileServe = true
+  appStartedServe = appStarted
+}
+
+/** The default app's serve that an app start started: it listens like the desktop app. */
+export function isAppStartedServe(): boolean {
+  return appStartedServe
 }
 
 /**

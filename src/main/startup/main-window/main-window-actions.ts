@@ -281,7 +281,11 @@ export function getAppMenuQuitHandlers(): AppMenuQuitHandlers {
 // Every caller waits for the saved rollout block so the launch's icon owner is decided once, correctly.
 export function syncMacMenuBarIcon(showMenuBarIcon: boolean, onCreated?: () => void): void {
   void loadCachedRolloutConfig().then(() => {
-    const options = process.platform === 'darwin' && !state.isServeMode && getSystemTrayOptions()
+    // Fork patch (app profiles): an app's own serve keeps the desktop app's menu bar icon (item 82).
+    const options =
+      process.platform === 'darwin' &&
+      (!state.isServeMode || isProfileServe()) &&
+      getSystemTrayOptions()
     if (options && !state.isQuitting) {
       setMacMenuBarIconVisible(showMenuBarIcon, { ...options, onCreated })
     }
