@@ -3,7 +3,7 @@
 // into, and the unpack that lays the old bot's home, chats and rows under the new bot.
 import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import { copyPath } from '../../../shared/copy-path'
 import * as z from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
@@ -25,7 +25,10 @@ import { botMoveNewRowIds } from './bot-move-row-ids'
 import { readBotMovePackage } from './bot-move-package-read'
 import { BotMovePackageError } from './bot-move-package'
 import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable-file-write'
+import { botMoveCodexRolloutPath, codexRolloutDestination } from './bot-move-codex-chats'
+import { structuredAgentRuntimeMetadata } from '../../runtime/agent-session/installation/structured-agent-runtime-metadata'
 import {
+  type BotMoveChat,
   BotMoveChatsSchema,
   botMoveChatDestination,
   botMoveGrokSessionPath,
@@ -126,6 +129,38 @@ async function forgetUnpackLeftovers(moveId: string): Promise<void> {
   }
 }
 
+/** Each file or folder a carried chat places here, by its package path; null when the chat can't
+ *  be placed for this home (it starts fresh). */
+async function botMoveChatPlacements(
+  runtime: OrcaRuntimeService,
+  chat: BotMoveChat,
+  home: string,
+  roots: { claudeProjects: string; grokSessions: string }
+): Promise<{ source: string; destination: string }[] | null> {
+  if (chat.agent === 'codex') {
+    const codexHome = await botMoveCodexHome(runtime)
+    return codexHome && chat.codexRollouts
+      ? chat.codexRollouts.map((homePath) => ({
+          source: botMoveCodexRolloutPath(chat, homePath),
+          destination: codexRolloutDestination(codexHome, homePath)
+        }))
+      : null
+  }
+  const destination = botMoveChatDestination(chat, home, roots)
+  const source = chat.agent === 'claude' ? botMoveTranscriptPath(chat) : botMoveGrokSessionPath(chat)
+  return destination ? [{ source, destination }] : null
+}
+
+/** The Codex home a bot's new chat resumes from here: the account home a new chat picks. */
+async function botMoveCodexHome(runtime: OrcaRuntimeService): Promise<string | null> {
+  const accountHome = await runtime.resolveStructuredAgentAccountHome('codex')
+  const store = structuredAgentRuntimeMetadata('codex')?.transcriptImport?.conversationStore({
+    accountHome,
+    launchEnv: process.env
+  })
+  return store ? dirname(store) : null
+}
+
 async function unpack(
   runtime: OrcaRuntimeService,
   bot: Bot,
@@ -180,28 +215,24 @@ async function unpack(
     }
     // A chat on another agent than the bot's can't be adopted as the bot's: it starts fresh.
     for (const chat of carried.chats.filter((entry) => entry.agent === bot.agent)) {
-      const destination = botMoveChatDestination(chat, home, roots)
-      if (!destination) {
+      const placements = await botMoveChatPlacements(runtime, chat, home, roots)
+      if (!placements) {
         continue
       }
-      const temp = `${destination}.orca-move-${state.moveId}`
-      const entry: BotMoveUnpacking['written'][number] = { agent: chat.agent, temp, destination }
-      // Listed before anything is made: the temp name is this move's alone, so undo may always
-      // remove it; the destination only by what the move records it made there.
-      await record({ written: [...done.written, entry] })
-      await publishBotMoveChat({
-        source: join(
-          staging,
-          ...(chat.agent === 'claude'
-            ? botMoveTranscriptPath(chat)
-            : botMoveGrokSessionPath(chat)
-          ).split('/')
-        ),
-        written: entry,
-        oldHome: carried.oldHome,
-        newHome: home,
-        owned: () => record({ written: [...done.written] })
-      })
+      for (const { source, destination } of placements) {
+        const temp = `${destination}.orca-move-${state.moveId}`
+        const entry: BotMoveUnpacking['written'][number] = { agent: chat.agent, temp, destination }
+        // Listed before anything is made: the temp name is this move's alone, so undo may always
+        // remove it; the destination only by what the move records it made there.
+        await record({ written: [...done.written, entry] })
+        await publishBotMoveChat({
+          source: join(staging, ...source.split('/')),
+          written: entry,
+          oldHome: carried.oldHome,
+          newHome: home,
+          owned: () => record({ written: [...done.written] })
+        })
+      }
       const sessionId = randomUUID()
       await record({ chats: [...done.chats, sessionId] })
       await startBotSession(runtime, bot, {

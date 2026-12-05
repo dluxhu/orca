@@ -1,11 +1,13 @@
-// A moved bot's chats, Claude's and Grok's for now: each conversation found from Orca's own records,
+// A moved bot's chats, Claude's, Grok's and Codex's for now: each conversation found from Orca's own records,
 // carried, and re-homed on the new computer. Claude files a transcript under its working folder and
 // records that folder in its lines; Grok files a session folder under it and records the folder in
 // its summary. Only that one path is rewritten; anything else naming the old home stays as history.
+// Codex's rollouts move unchanged (`bot-move-codex-chats.ts`).
 // Native chat then adopts the re-homed conversation, which rebuilds Orca's view of it.
 import { createHash } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import {
+  copyFile,
   link,
   lstat,
   mkdir,
@@ -30,8 +32,12 @@ import { copyPath } from '../../../shared/copy-path'
 // Claude cuts longer bucket names to `<first 200>-<hash>`; such a home's chats aren't carried yet.
 const CLAUDE_BUCKET_NAME_MAX_LENGTH = 200
 
+/** A Codex rollout's path in Codex's home, as a package names it. */
+export const CODEX_ROLLOUT_HOME_PATH =
+  /^(?:sessions|archived_sessions)\/\d{4}\/\d{2}\/\d{2}\/rollout-[A-Za-z0-9_.-]{1,200}\.jsonl(?:\.zst)?$/
+
 /** Agents whose chats a move carries; another agent's start fresh on the new computer. */
-export const BOT_MOVE_CHAT_AGENTS = ['claude', 'grok'] as const
+export const BOT_MOVE_CHAT_AGENTS = ['claude', 'grok', 'codex'] as const
 export type BotMoveChatAgent = (typeof BOT_MOVE_CHAT_AGENTS)[number]
 
 export function isBotMoveChatAgent(agent: string): agent is BotMoveChatAgent {
@@ -46,7 +52,9 @@ export const BotMoveChatSchema = lazyZodSchema(() =>
     providerSessionId: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
     home: z.boolean(),
     /** Absent in a package from the first builds, which carried Claude's only. */
-    agent: z.enum(BOT_MOVE_CHAT_AGENTS).default('claude')
+    agent: z.enum(BOT_MOVE_CHAT_AGENTS).default('claude'),
+    /** Codex: each rollout the chat reads, its own first, by its path in Codex's home. */
+    codexRollouts: z.array(z.string().regex(CODEX_ROLLOUT_HOME_PATH)).min(1).max(1000).optional()
   })
 )
 export type BotMoveChat = z.infer<typeof BotMoveChatSchema>
@@ -135,9 +143,9 @@ export async function reserveBotMoveChat(
 ): Promise<void> {
   await mkdir(dirname(destination), { recursive: true })
   try {
-    await (agent === 'claude'
-      ? open(destination, 'wx', 0o600).then((handle) => handle.close())
-      : mkdir(destination))
+    await (agent === 'grok'
+      ? mkdir(destination)
+      : open(destination, 'wx', 0o600).then((handle) => handle.close()))
   } catch (error) {
     throw isExists(error) ? new Error('bot-move-transcript-exists') : error
   }
@@ -270,10 +278,24 @@ export async function publishBotMoveChat(input: {
   const homes = { oldHome: input.oldHome, newHome: input.newHome }
   const placed: Record<string, string> = {}
   input.written.placed = placed
-  if (agent === 'claude') {
-    await rehomeClaudeTranscript({ sourcePath: input.source, destinationPath: temp, ...homes })
+  if (agent !== 'grok') {
+    if (agent === 'claude') {
+      await rehomeClaudeTranscript({ sourcePath: input.source, destinationPath: temp, ...homes })
+    } else {
+      await reserveBotMoveChat(agent, temp)
+      await copyFile(input.source, temp)
+    }
     const sha256 = (await sha256Of(temp)) ?? ''
-    await placeNew(temp, destination)
+    try {
+      await placeNew(temp, destination)
+    } catch (error) {
+      // A Codex fork's parent may already be here (a chat moved back): the same bytes are kept.
+      if (agent !== 'codex' || (await sha256Of(destination)) !== sha256) {
+        throw error
+      }
+      await rm(temp, { force: true })
+      return
+    }
     placed['.'] = sha256
     await input.owned()
     return

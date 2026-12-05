@@ -258,6 +258,7 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
             sessionId: chat.sessionId,
             providerSessionId: chat.providerSessionId,
             agent: chat.agent,
+            ...(chat.codexRollouts ? { codexRollouts: chat.codexRollouts } : {}),
             home: chat.sessionId === bot.chatSessionId
           }))
         }

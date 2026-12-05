@@ -1,4 +1,5 @@
-// The old bot's chats as a move carries them: Claude's transcript, or Grok's session folder, found
+// The old bot's chats as a move carries them: Claude's transcript, Grok's session folder or Codex's
+// rollouts, found
 // from Orca's own records of the bot's chats, never from a path a client sends.
 import { lstat, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
@@ -10,6 +11,7 @@ import { resolveSessionFilePath } from '../../native-chat/session-file-resolver'
 import { botHomeFolder } from '../bot-home'
 import { isBotOwnChat } from '../bot-own-chat'
 import type { BotMovePackageEntry } from './bot-move-package'
+import { botMoveCodexRolloutPath, readCodexChatRollouts } from './bot-move-codex-chats'
 import {
   botMoveGrokSessionPath,
   botMoveTranscriptPath,
@@ -55,8 +57,9 @@ export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: B
   for (const record of botMoveBotChats(runtime, bot)) {
     const providerSessionId = record.providerHandleChain.at(-1)?.handle.nativeId
     const agent = record.provider
-    // Another agent's chats start fresh on the new computer.
-    if (!isBotMoveChatAgent(agent) || !providerSessionId) {
+    // Another agent's chats start fresh on the new computer, and the new bot adopts only chats on
+    // its own agent.
+    if (!isBotMoveChatAgent(agent) || agent !== bot.agent || !providerSessionId) {
       continue
     }
     const path = await resolveSessionFilePath(agent, providerSessionId, { cwd: home }).catch(
@@ -66,6 +69,18 @@ export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: B
       continue
     }
     const chat = { sessionId: record.sessionId, providerSessionId, agent }
+    if (agent === 'codex') {
+      const rollouts = await readCodexChatRollouts(path)
+      found.push({
+        ...chat,
+        codexRollouts: rollouts.map((rollout) => rollout.homePath),
+        files: rollouts.map((rollout) => ({
+          path: botMoveCodexRolloutPath(chat, rollout.homePath),
+          sourcePath: rollout.sourcePath
+        }))
+      })
+      continue
+    }
     // Claude keeps one transcript; Grok a session folder, its summary beside the history.
     const files =
       agent === 'claude'
