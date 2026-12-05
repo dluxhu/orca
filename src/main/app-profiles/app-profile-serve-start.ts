@@ -34,7 +34,7 @@ export const OPEN_WHEN_SERVING_SCRIPT = [
 export type ProfileServeJob = {
   /** `gui/<uid>/<label>` */
   target: string
-  /** The LaunchAgent: "Keep running in the background" is on while it exists. */
+  /** The LaunchAgent: "Restart service at login" is on while it exists. */
   unitPath: string
   logPath: string
 }
