@@ -5,8 +5,8 @@ import { homedir } from 'node:os'
 import { basename, join, dirname } from 'node:path'
 import {
   appProfilesRoot,
-  KEEP_RUNNING_FILE,
   OPEN_AT_LOGIN_FILE,
+  PROFILE_WINDOW_FILE,
   locateAppProfileApp,
   readAppProfileRegistry,
   type AppProfileRegistry
@@ -42,7 +42,7 @@ export type AppProfileListDeps = {
 
 export type ServeServiceUnit = {
   label: string
-  /** The LaunchAgent: "Keep running in the background" is on while its file exists. */
+  /** The LaunchAgent: "Restart service at login" is on while its file exists. */
   unitPath: string
 }
 
@@ -169,7 +169,16 @@ async function classifyOwner(
   return file.runtime.role === 'serve' || file.runtime.role === 'orcad' ? 'server' : 'app'
 }
 
-/** True when the process has a Dock tile: a server gets one while it shows a desktop window. */
+/** The pid of a profile's serve while it shows a window (PROFILE_WINDOW_FILE), else null. */
+function readWindowPid(userDataPath: string): number | null {
+  try {
+    return Number(readFileSync(join(userDataPath, PROFILE_WINDOW_FILE), 'utf8')) || null
+  } catch {
+    return null
+  }
+}
+
+/** True when the process has a Dock tile: the default app's server gets one while it shows a window. */
 async function hasDockTile(pid: number, run: ServeServiceRun): Promise<boolean> {
   const result = await run('/usr/bin/lsappinfo', ['info', '-only', 'ApplicationType', String(pid)])
   return result.code === 0 && /type="Foreground"/.test(result.out)
@@ -204,9 +213,12 @@ export async function readAppProfileRuntime(
     file && isAlive(file.runtime.pid) ? await classifyOwner(file, servicePid, run) : 'none'
   const serviceRuns = servicePid !== null && isAlive(servicePid)
   // A Dock click on a profile app whose server runs activates that server, which opens a window.
+  // A profile's serve keeps its Dock tile without a window, so it notes its window itself.
   const serverWindow =
     file !== null && (owner === 'server' || owner === 'service')
-      ? await hasDockTile(file.runtime.pid, run)
+      ? isDefault
+        ? await hasDockTile(file.runtime.pid, run)
+        : readWindowPid(profile.userDataPath) === file.runtime.pid
       : false
   return {
     state:
@@ -275,11 +287,7 @@ export async function listAppProfiles(
         startAtLogin: existsSync(
           serveServiceUnitOf(row.userDataPath, row.id === 'default', home).unitPath
         ),
-        openAtLogin: existsSync(join(row.userDataPath, OPEN_AT_LOGIN_FILE)),
-        // The default app is a desktop app: a Quit quits it, so it has no such setting.
-        ...(row.id === 'default'
-          ? {}
-          : { keepRunning: existsSync(join(row.userDataPath, KEEP_RUNNING_FILE)) })
+        openAtLogin: existsSync(join(row.userDataPath, OPEN_AT_LOGIN_FILE))
       }
     })
   )

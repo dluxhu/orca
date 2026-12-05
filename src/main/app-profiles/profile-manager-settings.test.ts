@@ -62,7 +62,6 @@ describe('ownAppProfile', () => {
       otherPorts: [],
       defaultPort: 6769,
       serverRuns: false,
-      keepRunning: false,
       openAtLogin: false,
       userDataPath: '/data/work'
     })

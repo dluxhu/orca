@@ -68,7 +68,6 @@ export type ProfileForm =
       name: string
       port: string
       startAtLogin: boolean
-      keepRunning: boolean
       icon: IconSource
     }
 
@@ -140,9 +139,6 @@ export function ProfileFormDialog(props: {
           // After set-port: the service installs on the new port.
           ...(form.startAtLogin !== form.row.startAtLogin
             ? [{ kind: 'start-at-login' as const, id: form.row.id, enabled: form.startAtLogin }]
-            : []),
-          ...(form.keepRunning !== (form.row.keepRunning === true)
-            ? [{ kind: 'keep-running' as const, id: form.row.id, enabled: form.keepRunning }]
             : [])
         ]
   const serverRuns = form.mode === 'edit' && form.row.state === 'background'
@@ -261,20 +257,6 @@ export function ProfileFormDialog(props: {
                 />
                 <Label htmlFor="profile-start-at-login">
                   {t('profileManager.restartAtLogin', 'Restart service at login')}
-                </Label>
-              </div>
-            ) : null}
-            {form.mode === 'edit' && form.row.keepRunning !== undefined ? (
-              <div className="flex items-center gap-2">
-                <Checkbox
-                  id="profile-keep-running"
-                  checked={form.keepRunning}
-                  onCheckedChange={(checked) =>
-                    onChange({ ...form, keepRunning: checked === true })
-                  }
-                />
-                <Label htmlFor="profile-keep-running">
-                  {t('profileManager.keepRunning', 'Keep running in the background')}
                 </Label>
               </div>
             ) : null}

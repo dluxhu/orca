@@ -80,6 +80,27 @@ describe('orca serve service', () => {
     )
   })
 
+  it("lists an app profile's LaunchAgent under the profile app in Login Items (fork)", async () => {
+    const profile = join(home, 'profile')
+    await mkdir(profile)
+    const d = deps('darwin')
+    const plain = String((await installServeService({ command: null, dryRun: true }, d)).content)
+    expect(plain).not.toContain('AssociatedBundleIdentifiers')
+    await writeFile(join(profile, 'orca-app-profile.json'), '{"id":"work"}')
+    // The registry is next to the profile's userData folder.
+    await writeFile(
+      join(home, 'profiles.json'),
+      JSON.stringify({
+        version: 1,
+        profiles: [{ id: 'work', bundleId: 'com.example.profile.work' }]
+      })
+    )
+    const unit = String((await installServeService({ command: null, dryRun: true }, d)).content)
+    expect(unit).toContain(
+      '<key>AssociatedBundleIdentifiers</key>\n  <array>\n    <string>com.example.profile.work</string>\n  </array>'
+    )
+  })
+
   it('uninstalls by stopping the service and removing the unit', async () => {
     const d = deps('linux')
     const result = await installServeService({ command: null, dryRun: false }, d)
@@ -92,7 +113,7 @@ describe('orca serve service', () => {
     ])
   })
 
-  it('a terminal serve of a profile writes its login job and keeps it running (fork)', async () => {
+  it('a terminal serve of a profile writes its login job (fork)', async () => {
     const d = deps('darwin')
     await mkdir(join(home, 'profile'), { recursive: true })
     await writeFile(join(home, 'profile', 'orca-app-profile.json'), JSON.stringify({ id: 'work' }))
@@ -104,7 +125,8 @@ describe('orca serve service', () => {
     expect(content).toContain('<string>--refuse-public</string>')
     // Written, not started.
     expect(calls).toEqual([])
-    expect(existsSync(join(home, 'profile', 'keep-running-in-background'))).toBe(true)
+    // Only "Restart service at login": Quit never stops a profile's serve.
+    expect(existsSync(join(home, 'profile', 'keep-running-in-background'))).toBe(false)
   })
 
   it('a terminal serve of the default app changes nothing (fork)', async () => {

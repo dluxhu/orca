@@ -14,7 +14,6 @@ const own: OwnAppProfile = {
   otherPorts: [],
   defaultPort: 6768,
   serverRuns: false,
-  keepRunning: null,
   openAtLogin: false,
   userDataPath: '/data/default',
   icon: { kind: 'badge', text: 'D', style: 'sticker', color: '#dc2626' }
