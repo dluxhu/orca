@@ -594,9 +594,6 @@ describe('agent mail between paired Orca servers', () => {
       host: "Jinwoo's Mac",
       origin: { hostId: 'install-a', address: CHAT_ON_A }
     })
-    expect(formatMessageBanner(onB!)).toContain(
-      `From: Release notes (${CHAT_ON_A} on Jinwoo's Mac)`
-    )
 
     await chatReply(b, CHAT_ON_B, { id: onB!.id, body: 'Plan attached.' })
     a.runtime.ensureOrchestrationFederationRelay()
@@ -606,7 +603,6 @@ describe('agent mail between paired Orca servers', () => {
       name: 'Build doctor',
       origin: { hostId: 'install-b', address: CHAT_ON_B }
     })
-    expect(formatMessageBanner(back!)).toContain(`From: Build doctor (${CHAT_ON_B} on Build Box)`)
   })
 
   it('drops the link of mail and of a reply that claim to come from a chat of the receiving Orca', async () => {

@@ -33,11 +33,15 @@ async function admit(runtime: OrcaRuntimeService, row: PairedServerAskRow): Prom
     decline()
     return
   }
-  // Named as this computer's own catalog names it, never as the server says.
-  const serverName = await runtime
-    .resolveOrchestrationWorkerServer(row.environment_id)
-    .then((server) => toSafeDisplayLine(server.name))
-    .catch(() => '')
+  const [serverName, ownInstallationId] = await Promise.all([
+    // Named as this computer's own catalog names it, never as the server says.
+    runtime
+      .resolveOrchestrationWorkerServer(row.environment_id)
+      .then((server) => toSafeDisplayLine(server.name))
+      .catch(() => ''),
+    // An unknown identity drops the sender's link, not the ask.
+    runtime.readStoreInstallationId().catch(() => undefined)
+  ])
   try {
     const routed = await deliverPeerMailToBot(
       runtime,
@@ -49,11 +53,7 @@ async function admit(runtime: OrcaRuntimeService, row: PairedServerAskRow): Prom
         messageId: row.message_id
       },
       pairing,
-      peerMailSenderSnapshot(
-        ask.senderLabel,
-        ask.sender,
-        await runtime.readStoreInstallationId().catch(() => undefined)
-      ),
+      peerMailSenderSnapshot(ask.senderLabel, ask.sender, ownInstallationId),
       {
         environmentId: row.environment_id,
         serverName,
