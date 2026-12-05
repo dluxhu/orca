@@ -327,10 +327,7 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
         className={cn((member || chat) && 'items-center', opens && '!pr-20')}
       >
         {chat ? (
-          <NativeChatChatNameOption
-            match={chat}
-            icon={room?.mentions.find((entry) => entry.id === chat.botId)?.icon}
-          />
+          <NativeChatChatNameOption match={chat} mentions={room?.mentions} />
         ) : (
           <NativeChatMentionOption
             value={path}
