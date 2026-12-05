@@ -1,5 +1,5 @@
 import { reenterPackagedElectron } from '../runtime/app-launch/packaged-cli-interpreter'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname } from 'node:path'
 import type { CommandHandler } from '../dispatch/dispatch'
@@ -34,7 +34,7 @@ export type ServeServiceDeps = {
   run: ServeServiceRun
 }
 
-function defaultDeps(): ServeServiceDeps {
+export function defaultServeServiceDeps(): ServeServiceDeps {
   return {
     platform: process.platform,
     env: process.env,
@@ -122,14 +122,19 @@ export async function installServeService(
     allowPublic?: boolean
     refusePublic?: boolean
     dryRun: boolean
+    /** Fork patch: false writes the unit (the login item) and starts or stops nothing. */
+    start?: boolean
   },
-  deps: ServeServiceDeps = defaultDeps()
+  deps: ServeServiceDeps = defaultServeServiceDeps()
 ): Promise<Record<string, unknown>> {
   requireManager(deps.platform)
   const spec = serviceSpec(deps, {
     ...options,
     command: resolveServiceCommand(options.command, deps)
   })
+  if (options.start === false && spec.manager !== 'launchd') {
+    throw new RuntimeClientError('invalid_argument', '--no-start is available on macOS only.')
+  }
   if (options.dryRun) {
     return { installed: false, dryRun: true, ...spec }
   }
@@ -141,8 +146,11 @@ export async function installServeService(
   // Reinstalling retries a supervisor stopped by the crash-loop brake.
   clearServeSupervisorBrake(resolveLaunchUserDataPath(deps.env))
   if (spec.manager === 'launchd') {
-    await deps.run('launchctl', ['bootout', `gui/${deps.uid}/${spec.name}`])
-    await mustRun(deps, 'launchctl', ['bootstrap', `gui/${deps.uid}`, spec.unitPath])
+    // Fork patch: --no-start writes only the LaunchAgent, the login item of the app profiles.
+    if (options.start !== false) {
+      await deps.run('launchctl', ['bootout', `gui/${deps.uid}/${spec.name}`])
+      await mustRun(deps, 'launchctl', ['bootstrap', `gui/${deps.uid}`, spec.unitPath])
+    }
     return {
       installed: true,
       manager: spec.manager,
@@ -176,7 +184,7 @@ export type ServeServiceStatus = {
 }
 
 export async function readServeServiceStatus(
-  deps: ServeServiceDeps = defaultDeps()
+  deps: ServeServiceDeps = defaultServeServiceDeps()
 ): Promise<ServeServiceStatus> {
   requireManager(deps.platform)
   const spec = serviceSpec(deps, { command: 'orca' })
@@ -235,10 +243,20 @@ export async function readServeServiceStatus(
 }
 
 export async function uninstallServeService(
-  deps: ServeServiceDeps = defaultDeps()
+  deps: ServeServiceDeps = defaultServeServiceDeps(),
+  /** Fork patch: keepRunning removes only the LaunchAgent file; a loaded job keeps running. */
+  options: { keepRunning?: boolean } = {}
 ): Promise<Record<string, unknown>> {
   requireManager(deps.platform)
   const spec = serviceSpec(deps, { command: 'orca' })
+  if (options.keepRunning) {
+    if (spec.manager !== 'launchd') {
+      throw new RuntimeClientError('invalid_argument', '--keep-running is available on macOS only.')
+    }
+    const existed = existsSync(spec.unitPath)
+    rmSync(spec.unitPath, { force: true })
+    return { removed: existed, manager: spec.manager, name: spec.name, unitPath: spec.unitPath }
+  }
   const existed = await removeServeServiceUnit(spec, deps.run, deps.uid)
   return { removed: existed, manager: spec.manager, name: spec.name, unitPath: spec.unitPath }
 }
@@ -267,7 +285,8 @@ export const SERVE_SERVICE_HANDLERS: Record<string, CommandHandler> = {
       pairingAddress: optionalString(flags.get('pairing-address')),
       allowPublic: flags.get('allow-public') === true,
       refusePublic: flags.get('refuse-public') === true,
-      dryRun: flags.has('dry-run')
+      dryRun: flags.has('dry-run'),
+      start: !flags.has('no-start')
     }
     reenterPackagedElectron()
     const result = await installServeService(options)
@@ -277,8 +296,10 @@ export const SERVE_SERVICE_HANDLERS: Record<string, CommandHandler> = {
     const result = await readServeServiceStatus()
     emit(result, json, formatServeServiceStatus)
   },
-  'serve service uninstall': async ({ json }) => {
-    const result = await uninstallServeService()
+  'serve service uninstall': async ({ flags, json }) => {
+    const result = await uninstallServeService(undefined, {
+      keepRunning: flags.has('keep-running')
+    })
     emit(result, json, (value) =>
       value.removed ? `Removed ${String(value.name)}.` : `${String(value.name)} was not installed.`
     )
