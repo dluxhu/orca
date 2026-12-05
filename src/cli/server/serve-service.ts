@@ -9,8 +9,7 @@ import { getOptionalServeBind, resolveServeBindValue } from '../runtime/commands
 import { formatServeServiceInstall, formatServeServiceStatus } from './serve-service-format'
 import { resolveLaunchUserDataPath } from '../runtime/profile/launch-user-data-path'
 import { getPlatformUserDataPath } from '../runtime/profile/metadata'
-import { readAppProfileMarker } from '../../shared/app-profiles/app-profile-paths'
-import { APP_PROFILE_HOME_ENV_KEYS } from '../../shared/app-profiles/app-profile-homes'
+import { appProfileBundleIds, appProfileServiceEnv } from './serve-service-profile'
 import {
   clearServeSupervisorBrake,
   readServeSupervisorBrake
@@ -62,22 +61,6 @@ function resolveServeServiceBind(raw: string | null | undefined): string | null 
   return resolveServeBindValue(raw)
 }
 
-// The service manager starts the unit with the login HOME. A profile's server must see the
-// same home and agent folders as the profile's terminal, or it writes to the shared ones.
-const APP_PROFILE_SERVICE_ENV_KEYS = ['HOME', 'ORCA_PROFILES_ROOT', ...APP_PROFILE_HOME_ENV_KEYS]
-
-export function appProfileServiceEnv(
-  userDataPath: string,
-  env: NodeJS.ProcessEnv
-): Record<string, string> {
-  if (readAppProfileMarker(userDataPath) === null) {
-    return {}
-  }
-  return Object.fromEntries(
-    APP_PROFILE_SERVICE_ENV_KEYS.flatMap((key) => (env[key] ? [[key, env[key]]] : []))
-  )
-}
-
 /** Build the platform service unit after validating all serve network options. */
 function serviceSpec(
   deps: ServeServiceDeps,
@@ -97,6 +80,7 @@ function serviceSpec(
     command: options.command,
     userDataPath,
     env: appProfileServiceEnv(userDataPath, deps.env),
+    associatedBundleIds: appProfileBundleIds(userDataPath),
     defaultUserDataPath: getPlatformUserDataPath(deps.platform, deps.homeDir),
     path: resolveServicePath(deps.env),
     port: options.port,

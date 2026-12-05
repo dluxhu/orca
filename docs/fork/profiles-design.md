@@ -418,8 +418,8 @@ in place of the defaults.
     the serve opens the desktop window in its own process (upstream's second-instance activation,
     which also shows the Dock tile while a window is open). One process and one port, so remote
     clients stay connected.
-  - No serve runs: the start starts one and exits. With the LaunchAgent ("Keep running in the
-    background") the job starts (`launchctl kickstart`, else `bootstrap` for a job that Stop booted
+  - No serve runs: the start starts one and exits. With the LaunchAgent ("Restart service at
+    login") the job starts (`launchctl kickstart`, else `bootstrap` for a job that Stop booted
     out); else a supervised `orca --profile <id> serve --supervise --no-pairing` on the saved port,
     logged to the job's log file. A detached shell waits up to 30 s until the serve has written its
     runtime file, then opens the app again (`open -n … --args --orca-profile-serve-started`), and
@@ -433,36 +433,53 @@ in place of the defaults.
     does: on loopback until a device pairs, then on the network, never for public addresses unless
     `--allow-public` (`serveNetworkOf`, `app-profile-serve-network.ts`). With `--bind`, upstream's
     serve rule: on the network from the start.
-  - **Quit** (owner, 2026-12-02). "Keep running in the background" is the file
-    `keep-running-in-background` in the profile's userData. On: a Quit closes the serve's windows and
-    the serve keeps running (upstream #15537). Off: a Quit stops the serve, a clean exit, so a login
-    job does not restart it. Closing the last window never stops the serve; with no window it has
-    no Dock tile until phase 3 (owner: fine). The check is async, on the app menu, the native Quit
-    and the window Quit (`profileAwareQuit`, `app-profile-quit.ts`).
-  - **Migration** (owner, 2026-12-02). Once per profile, at its first start with this build: a
-    profile that has its serve LaunchAgent also gets "Keep running in the background", so its server
-    does not stop at the next Quit (`migrateKeepRunning`, marker `keep-running-migrated`).
-- **Three settings** (owner, 2026-12-02; all off by default), each in the app's own Settings >
-  General and, but for "Open app at login", in the Profile Manager row's "…" menu and Edit dialog.
+  - **Quit and Quit Completely** (owner, 2026-12-03; replaces phase 2's "Keep running in the
+    background" setting, which is gone). macOS's Quit (the app menu's Cmd-Q and the Dock's Quit)
+    closes the windows only; the profile's serve always keeps running (upstream #15537), also with
+    no window open, where Quit then does nothing visible (owner: fine). Closing the last window
+    never stops the serve either. "Quit Completely" (the app menu, the Dock tile's menu and the
+    Profile Manager row's menu) closes the windows and stops the serve: a supervised serve stops
+    through its `serve --supervise` parent, which otherwise starts an exited serve again
+    (`quitServeCompletely`, `serveStopTarget`, `app-profile-dock.ts`). Unlike upstream's "Quit
+    Completely..." of the desktop app, it leaves the terminal sessions in the terminal daemon.
+- **Dock tile and Login Items** (owner, phase 3, 2026-12-03).
+  - A profile's serve keeps its Dock tile and running dot with no window open: it starts as an
+    accessory app (upstream) and its runtime start switches it to the regular policy without
+    `dock.show()`, which would take the foreground (`installProfileDockMenu`, `app-profile-dock.ts`).
+    A click on the tile opens a window in the serve (upstream's activate handler). The tile's menu
+    has Open Window and Quit Completely. Other serves still hide the tile without a window
+    (#16061).
+  - So the Dock tile no longer tells the Profile Manager whether a profile shows a window: the serve
+    writes its pid to `profile-window-open` in userData while its main window is open
+    (`recordProfileWindow`); the list counts it only for the runtime's own pid.
+  - Login Items: the profile's serve LaunchAgent names the profile app in
+    `AssociatedBundleIdentifiers`, so System Settings > General > Login Items > Allow in the
+    Background should list it under the profile app's name and icon. A job written by an earlier
+    build gets the key at the serve's next start; launchd reads it at the next login. Not verified
+    on screen: macOS may honour the key only when the app and the job's program share a signing
+    team (profile apps are ad-hoc signed; the job runs the default app's `orca`), and the list is
+    readable only with an admin password (`sfltool dumpbtm`).
+- **Two settings** (owner, 2026-12-02 and 2026-12-03; both off by default), each in the app's own
+  Settings > General and, but for "Open app at login", in the Profile Manager row's "…" menu and
+  Edit dialog. ("Keep running in the background" is gone: Quit never stops the serve.)
   - **Restart service at login**: the profile's serve LaunchAgent (RunAtLoad). On writes it, off
     removes it (`serve service install --no-start`, `serve service uninstall --keep-running`);
     nothing starts or stops.
-  - **Keep running in the background**: whether a Quit keeps the serve running (see above). Not on
-    the default app, which is still a desktop app (moving it to serve is its own item).
   - **Open app at login**: the app's own macOS login item, as the Dock's Options > Open at Login.
     macOS lets an app set only its own, so only the app's Settings sets it, the default app's too.
     The app keeps a copy (`open-at-login` in its userData) at its start and in Settings; the Profile
     Manager shows that copy, disabled ("in its Settings").
-  - A profile's `orca serve` from a terminal (not `--supervise`, so not a launch job) turns on the
-    first two: it writes the LaunchAgent with the same flags, without starting it, and the flag
-    file (`rememberTerminalProfileServe`). The default app's serve changes nothing.
+  - A profile's `orca serve` from a terminal (not `--supervise`, so not a launch job) turns on
+    "Restart service at login": it writes the LaunchAgent with the same flags, without starting it
+    (`rememberTerminalProfileServe`). The default app's serve changes nothing.
   - No one-off job without a login item, and no copy of the unit in userData (owner, 2026-11-28).
     `rename` and `set-port` update the LaunchAgent (`serveJobFileOf`). A loaded job without its
     file is not stopped: it keeps running on the old path or port.
-- **Stop and Start in background** (the row's "…" menu, not on the default app). Stop sends SIGTERM
-  to the profile's serve: its windows close, it exits cleanly, a login job does not restart it,
-  and the settings stay, so the next login starts it again. Start in background starts the serve
-  without a window, as an app start does (`startProfileServe`).
+- **Quit Completely and Start in background** (the row's "…" menu, not on the default app). Quit
+  Completely sends SIGTERM to the profile's serve supervisor (or to a serve started by hand): its
+  windows close, it exits cleanly, a login job does not restart it, and the settings stay, so the
+  next login starts it again. Start in background starts the serve without a window, as an app
+  start does (`startProfileServe`).
 - **States** in the words of the design: "Open" (a window is open, in the profile's serve or, for
   the default app, in the app), "Background" (a server runs without a window), "Off". The row's
   button says "Show" for an open profile, else "Open".

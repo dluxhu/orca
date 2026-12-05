@@ -12,12 +12,10 @@ let own: {
   otherPorts: number[]
   defaultPort: number
   serverRuns: boolean
-  keepRunning: boolean | null
   openAtLogin: boolean
 }
 const setOwnStartAtLogin = vi.fn()
 const setOwnPort = vi.fn()
-const setOwnKeepRunning = vi.fn(async () => ({ ok: true, result: {} }))
 const setOwnOpenAtLogin = vi.fn(async () => ({ ok: true, result: {} }))
 const getOwnProfile = vi.fn(async () => ({ ...own, enabled }))
 
@@ -29,7 +27,6 @@ beforeEach(() => {
     otherPorts: [6832],
     defaultPort: 6768,
     serverRuns: false,
-    keepRunning: false,
     openAtLogin: false
   }
   setOwnPort.mockReset().mockImplementation(async (port: number) => {
@@ -46,7 +43,6 @@ beforeEach(() => {
       appProfiles: {
         getOwnProfile,
         setOwnStartAtLogin,
-        setOwnKeepRunning,
         setOwnOpenAtLogin,
         setOwnPort
       }
@@ -76,19 +72,8 @@ describe('StartAtLoginSetting', () => {
     await waitFor(() => expect(toggle.getAttribute('aria-checked')).toBe('true'))
   })
 
-  it('sets Keep running in the background for a profile; the default app has none', async () => {
-    show('')
-    fireEvent.click(await screen.findByRole('switch', { name: 'Keep running in the background' }))
-    expect(setOwnKeepRunning).toHaveBeenCalledWith(true)
-    cleanup()
-    own = { ...own, id: 'default', keepRunning: null }
-    show('')
-    await screen.findByRole('switch', { name: 'Restart service at login' })
-    expect(screen.queryByRole('switch', { name: 'Keep running in the background' })).toBeNull()
-  })
-
   it("sets Open app at login, this app's own login item, also in the default app", async () => {
-    own = { ...own, id: 'default', keepRunning: null }
+    own = { ...own, id: 'default' }
     show('')
     fireEvent.click(await screen.findByRole('switch', { name: 'Open app at login' }))
     expect(setOwnOpenAtLogin).toHaveBeenCalledWith(true)
@@ -151,7 +136,6 @@ describe('StartAtLoginSetting', () => {
       otherPorts: [6800],
       defaultPort: 6768,
       serverRuns: false,
-      keepRunning: null,
       openAtLogin: false
     }
     show('')

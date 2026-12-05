@@ -348,15 +348,9 @@ describe.skipIf(process.platform !== 'darwin')('setAppProfilePort', () => {
     file(unit.unitPath, '<string>--port</string>\n    <string>6800</string>')
     servicePid = 777
     writeRuntimePid(work.userDataPath, 778, { role: 'serve', ppid: 777 })
-    const result = await setAppProfilePort({
-      id: 'work',
-      port: 7000,
-      ...deps(),
-      serviceRun: async (program, args) =>
-        program === '/usr/bin/lsappinfo'
-          ? { code: 0, out: lsappinfoOut('Foreground') }
-          : serviceRun(program, args)
-    })
+    // A profile's serve notes its window itself: it keeps its Dock tile without one.
+    file(join(work.userDataPath, 'profile-window-open'), '778')
+    const result = await setAppProfilePort({ id: 'work', port: 7000, ...deps() })
     expect(result.serveService).toBe('updated')
     expect(calls.filter((call) => call[0].endsWith('launchctl'))).toEqual([])
     expect(readFileSync(unit.unitPath, 'utf8')).toContain('<string>7000</string>')
@@ -649,7 +643,7 @@ describe.skipIf(process.platform !== 'darwin')('listAppProfiles', () => {
     ])
   })
 
-  it('shows a server that hosts a desktop window as running', async () => {
+  it("shows a profile's server that hosts a desktop window as running", async () => {
     const work = makeProfile('Work')
     const home = makeProfile('Home')
     // A Dock click on the profile app brings its running server to the front with a window.
@@ -657,6 +651,9 @@ describe.skipIf(process.platform !== 'darwin')('listAppProfiles', () => {
     processes.set(11, '9 00:02')
     writeRuntimePid(home.userDataPath, 20, { role: 'serve', ppid: 21 })
     processes.set(21, '19 00:02')
+    file(join(work.userDataPath, 'profile-window-open'), '10')
+    // A marker left by an earlier serve (another pid) is no window.
+    file(join(home.userDataPath, 'profile-window-open'), '999')
     const label = (userDataPath: string) => serveServiceUnitOf(userDataPath, false, dir).label
     const rows = await listAppProfiles({
       defaultAppPath: app,
@@ -664,7 +661,8 @@ describe.skipIf(process.platform !== 'darwin')('listAppProfiles', () => {
       ...deps(),
       serviceRun: async (program, args) => {
         if (program === '/usr/bin/lsappinfo') {
-          return { code: 0, out: lsappinfoOut(args.at(-1) === '10' ? 'Foreground' : 'UIElement') }
+          // Both serves keep their Dock tile; only the marker tells.
+          return { code: 0, out: lsappinfoOut('Foreground') }
         }
         if (program === '/bin/ps') {
           return serviceRun(program, args)
