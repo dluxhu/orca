@@ -67,6 +67,13 @@ export type BotMoveTargetDeps = {
   undoUnpack(bot: Bot, unpacking: BotMoveUnpacking): Promise<void>
   /** The move's carried copy and unpack leftovers off this computer. */
   forgetFiles(moveId: string): Promise<void>
+  /** How much of the package the inbox holds, carried over the pairing. */
+  inboxReceived(moveId: string, total: number): Promise<number>
+  /** Writes one carried piece; answers what the inbox holds after it. */
+  receiveChunk(
+    moveId: string,
+    piece: { offset: number; bytes: Buffer; total: number }
+  ): Promise<number>
   /** The new bot's first turn once it runs. */
   started(bot: Bot, state: BotMoveTargetState): Promise<void>
   now(): number
@@ -179,6 +186,25 @@ export async function answerBotMovePeer(
           }))
         }
         return { ok: true }
+      }
+      case 'received':
+      case 'chunk': {
+        const known = assertSource(state, device)
+        // The key comes first (the pack's offer): a piece for no offered package has no size to fill.
+        if (!known.package || known.done || known.abandoned || !movingBot(deps, params.moveId)) {
+          throw new BotMoveError('The new bot isn’t waiting for a package.')
+        }
+        const total = known.package.bytes
+        return {
+          received:
+            params.action === 'received'
+              ? await deps.inboxReceived(params.moveId, total)
+              : await deps.receiveChunk(params.moveId, {
+                  offset: params.offset,
+                  bytes: Buffer.from(params.data, 'base64'),
+                  total
+                })
+        }
       }
       case 'abandon': {
         const bot = movingBot(deps, params.moveId)

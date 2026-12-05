@@ -27,6 +27,7 @@ import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable
 import { BotMoveChatsSchema } from './bot-move-chats'
 import { publishBotMoveChat, unpublishBotMoveChat } from './bot-move-chat-publish'
 import { noteBotMoveChatJournal } from './bot-move-chat-journal-runtime'
+import { botMoveInboxReceived, receiveBotMoveChunk } from './bot-move-orca-carry'
 import {
   botMoveChatPlacements,
   botMoveChatRootsHere,
@@ -306,6 +307,8 @@ export function botMoveTargetDeps(runtime: OrcaRuntimeService): BotMoveTargetDep
       await forgetUnpackLeftovers(moveId)
     },
     undoUnpack: (bot, unpacking) => undoUnpack(runtime, bot, unpacking),
+    inboxReceived: (moveId, total) => botMoveInboxReceived(botMoveInbox(moveId), total),
+    receiveChunk: (moveId, piece) => receiveBotMoveChunk(botMoveInbox(moveId), piece),
     started: async (bot, state) => {
       await rm(botMoveInbox(state.moveId), { recursive: true, force: true }).catch(
         (error: unknown) => console.warn('[bots] a moved bot’s inbox stayed behind:', error)

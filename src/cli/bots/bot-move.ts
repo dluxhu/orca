@@ -81,6 +81,18 @@ export const BOT_MOVE_HANDLERS: Record<string, CommandHandler> = {
         `Packed (${value.bytes} bytes, encrypted): ${value.path}\nCarry this file over the agreed channel and tell the new bot where it is.`
     )
   },
+  'bot move carry': async ({ client, json }) => {
+    const result = await callBots<{ bytes: number }>(client, 'bots.move.step', {
+      step: 'carry',
+      callerSessionId: requireCaller()
+    })
+    printResult(
+      result,
+      json,
+      (value) =>
+        `Carried (${value.bytes} bytes) into the new bot's inbox. Tell it to run orca bot move unpack.`
+    )
+  },
   'bot move unpack': async ({ client, json }) => {
     const result = await callBots<{ started: string }>(client, 'bots.move.step', {
       step: 'unpack',

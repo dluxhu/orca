@@ -85,6 +85,7 @@ export const BotMoveStep = lazyZodSchema(() =>
       setup: z.array(z.string().trim().min(1).max(200)).max(10).optional()
     }),
     z.object({ step: z.literal('pack'), callerSessionId: z.string().min(1) }),
+    z.object({ step: z.literal('carry'), callerSessionId: z.string().min(1) }),
     z.object({ step: z.literal('unpack'), callerSessionId: z.string().min(1) })
   ])
 )
@@ -101,7 +102,19 @@ export const BotMovePeer = lazyZodSchema(() =>
       key: z.string().regex(/^[A-Za-z0-9_-]{43}$/),
       bytes: z.number().int().positive()
     }),
-    z.object({ action: z.literal('abandon'), moveId: MoveId })
+    z.object({ action: z.literal('abandon'), moveId: MoveId }),
+    /** How much of the package the new computer holds, carried over the pairing. */
+    z.object({ action: z.literal('received'), moveId: MoveId }),
+    /** One piece of the package at `offset`, base64 (at most 512 KiB). */
+    z.object({
+      action: z.literal('chunk'),
+      moveId: MoveId,
+      offset: z.number().int().nonnegative(),
+      data: z
+        .string()
+        .max(700_000)
+        .regex(/^[A-Za-z0-9+/]*={0,2}$/)
+    })
   ])
 )
 export type BotMovePeerParams = z.infer<typeof BotMovePeer>

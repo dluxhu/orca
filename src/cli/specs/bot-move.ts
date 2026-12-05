@@ -40,6 +40,15 @@ export const BOT_MOVE_COMMAND_SPECS: CommandSpec[] = [
     ]
   },
   {
+    path: ['bot', 'move', 'carry'],
+    summary: 'Carry your packed package over the Orca connection to the new computer',
+    usage: 'orca bot move carry [--json]',
+    allowedFlags: [...GLOBAL_FLAGS],
+    notes: [
+      'The old bot runs it after pack when the owner chose the Orca connection. A carry that stops goes on where it stopped when run again; the new bot then runs orca bot move unpack.'
+    ]
+  },
+  {
     path: ['bot', 'move', 'unpack'],
     summary: 'Check and unpack your carried package, and start working here',
     usage: 'orca bot move unpack [--json]',

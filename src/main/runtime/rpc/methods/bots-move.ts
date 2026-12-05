@@ -29,7 +29,8 @@ import {
 import { botMoveInbox, botMoveTargetDeps } from '../../../bots/moving/bot-move-target-runtime'
 import { botMoveOldTurn } from '../../../bots/moving/bot-move-texts'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
-import { forgetSentPackage } from '../../../bots/moving/bot-move-sent-package'
+import { forgetSentPackage, readSentPackage } from '../../../bots/moving/bot-move-sent-package'
+import { carryBotMoveOverOrca } from '../../../bots/moving/bot-move-orca-carry'
 import { BOT_MOVE_READ_METHOD, botMovePeerStep, botMoveProposal } from './bots-move-reads'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { ownerOnly } from './bots-caller-gates'
@@ -229,6 +230,12 @@ export const BOT_MOVE_METHODS = [
           }
         case 'pack':
           return await packBotMove(botMoveSourceDeps(runtime), { botId: bot.id })
+        case 'carry':
+          return await carryBotMoveOverOrca(
+            botMoveSourceDeps(runtime),
+            { botId: bot.id },
+            readSentPackage
+          )
         case 'unpack': {
           const started = await unpackBotMove(botMoveTargetDeps(runtime), { botId: bot.id })
           return { started: started.id }
