@@ -67,7 +67,7 @@
 1 src/main/antigravity/native-wsl-credentials.ts
 1 src/main/app-profiles/app-profile-serve-network.ts # app profiles (fork): getAppProfile, memoized, once when the serve runtime starts
 2 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready: the runtime pid and the LaunchAgent check
-5 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start; +2 the default app's serve start (item 82), one runtime file read
+5 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start; +2 the default app's serve start (item 82), one runtime file read (Tech Lead sign-off, 2026-12-05)
 1 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed, once when the store loads at ready
 10 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile and isProfileManagerApp read Info.plist and the marker once, memoized, before ready
 6 src/main/app-profiles/profile-manager-app.ts # app profiles (fork): the Profile Manager app's start, before ready: getAppProfile and the Info.plist read, memoized
