@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import {
   type BotMoveChatAgent,
+  isBotMoveFolderChat,
   isExists,
   rehomeClaudeTranscript,
   rehomeGrokSession,
@@ -71,8 +72,8 @@ export async function publishBotMoveChat(input: {
   const homes = { oldHome: input.oldHome, newHome: input.newHome }
   const placed: Record<string, string> = {}
   input.written.placed = placed
-  if (agent !== 'grok') {
-    if (agent === 'claude' || agent === 'droid') {
+  if (!isBotMoveFolderChat(agent)) {
+    if (agent !== 'codex') {
       await rehomeClaudeTranscript({ sourcePath: input.source, destinationPath: temp, ...homes })
     } else {
       await reserveBotMoveChat(agent, temp)
@@ -93,7 +94,12 @@ export async function publishBotMoveChat(input: {
     await input.owned()
     return
   }
-  await rehomeGrokSession({ sourceFolder: input.source, destination: temp, ...homes })
+  await rehomeGrokSession({
+    agent: agent === 'kimi' ? 'kimi' : 'grok',
+    sourceFolder: input.source,
+    destination: temp,
+    ...homes
+  })
   await mkdir(dirname(destination), { recursive: true })
   await mkdir(destination).catch((error: unknown) => {
     throw isExists(error) ? new Error('bot-move-transcript-exists') : error
@@ -158,7 +164,7 @@ export async function unpublishBotMoveChat(written: BotMoveWrittenChat): Promise
     const path = file === '.' ? written.destination : join(written.destination, ...file.split('/'))
     await takeBackFile(path, sha256, `${written.temp}.undo-${index}`)
   }
-  if (written.agent !== 'grok') {
+  if (!isBotMoveFolderChat(written.agent)) {
     return
   }
   const folders = [...new Set(placed.flatMap(([file]) => parentsOf(file)))].sort(

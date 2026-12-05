@@ -91,7 +91,10 @@ describe('re-homing a Claude transcript', () => {
     const roots = {
       claudeProjects: join(folder, 'claude'),
       grokSessions: join(folder, 'grok'),
-      droidSessions: join(folder, 'droid')
+      droidSessions: join(folder, 'droid'),
+      piSessions: join(folder, 'pi'),
+      ompSessions: join(folder, 'omp'),
+      kimiSessions: join(folder, 'kimi')
     }
     const destination = botMoveChatDestination(
       { agent: 'droid', providerSessionId: 'd1' },
@@ -137,7 +140,10 @@ describe('re-homing a Claude transcript', () => {
       {
         claudeProjects: join(folder, 'claude'),
         grokSessions: join(folder, 'grok'),
-        droidSessions: join(folder, 'droid')
+        droidSessions: join(folder, 'droid'),
+        piSessions: join(folder, 'pi'),
+        ompSessions: join(folder, 'omp'),
+        kimiSessions: join(folder, 'kimi')
       }
     )!
     expect(destination).toBe(join(folder, 'grok', encodeURIComponent(newHome), 's1'))

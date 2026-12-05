@@ -2,14 +2,12 @@
 // or Codex's rollouts, found
 // from Orca's own records of the bot's chats, never from a path a client sends.
 import { lstat, readdir } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { DROID_TRANSCRIPT_IMPORT } from '../../droid/droid-transcript-import'
 import type { Bot } from '../../../shared/bot-types'
 import { botOfHomeWorkspace } from '../../../shared/bots/bot-homes'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
-import { resolveSessionFilePath } from '../../native-chat/session-file-resolver'
+import { findBotMoveChatFile } from './bot-move-source-chat-files'
 import { botHomeFolder } from '../bot-home'
 import { isBotOwnChat } from '../bot-own-chat'
 import type { BotMovePackageEntry } from './bot-move-package'
@@ -18,6 +16,7 @@ import {
   botMoveGrokSessionPath,
   botMoveTranscriptPath,
   isBotMoveChatAgent,
+  isBotMoveFolderChat,
   type BotMoveChat
 } from './bot-move-chats'
 
@@ -57,27 +56,19 @@ export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: B
   const home = botHomeFolder(bot)
   const found: (Omit<BotMoveChat, 'home'> & { files: BotMovePackageEntry[] })[] = []
   for (const record of botMoveBotChats(runtime, bot)) {
-    const providerSessionId = record.providerHandleChain.at(-1)?.handle.nativeId
+    const nativeId = record.providerHandleChain.at(-1)?.handle.nativeId
     const agent = record.provider
     // Another agent's chats start fresh on the new computer, and the new bot adopts only chats on
     // its own agent.
-    if (!isBotMoveChatAgent(agent) || agent !== bot.agent || !providerSessionId) {
+    if (!isBotMoveChatAgent(agent) || agent !== bot.agent || !nativeId) {
       continue
     }
-    const path = await (
-      agent === 'droid'
-        ? DROID_TRANSCRIPT_IMPORT.findTranscript({
-            providerSessionId,
-            store: join(homedir(), '.factory', 'sessions'),
-            launchEnv: process.env,
-            workspaceCwd: home
-          })
-        : resolveSessionFilePath(agent, providerSessionId, { cwd: home })
-    ).catch(() => null)
-    if (!path) {
+    const file = await findBotMoveChatFile(agent, nativeId, home).catch(() => null)
+    if (!file) {
       continue
     }
-    const chat = { sessionId: record.sessionId, providerSessionId, agent }
+    const { path, ...ids } = file
+    const chat = { sessionId: record.sessionId, agent, ...ids }
     if (agent === 'codex') {
       const rollouts = await readCodexChatRollouts(path)
       found.push({
@@ -90,11 +81,10 @@ export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: B
       })
       continue
     }
-    // Claude and Droid keep one transcript; Grok a session folder, its summary beside the history.
-    const files =
-      agent !== 'grok'
-        ? [{ path: botMoveTranscriptPath(chat), sourcePath: path }]
-        : await folderEntries(dirname(path), botMoveGrokSessionPath(chat))
+    // One transcript, or a session folder (Grok's summary beside its history, Kimi's state).
+    const files = !isBotMoveFolderChat(agent)
+      ? [{ path: botMoveTranscriptPath(chat), sourcePath: path }]
+      : await folderEntries(dirname(path), botMoveGrokSessionPath(chat))
     if (files.length > 0) {
       found.push({ ...chat, files })
     }

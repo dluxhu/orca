@@ -16,6 +16,7 @@ import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { encodeClaudeProjectPath } from '../../ai-vault/scanners/claude/claude-project-dir-encoding'
 import { grokEncodedCwdDirName } from '../../../shared/agent-hook-listener/providers/grok/grok-session-paths'
 import { copyPath } from '../../../shared/copy-path'
+import { kimiWorkspaceFolder } from '../../kimi/kimi-transcript-import'
 
 // Claude cuts longer bucket names to `<first 200>-<hash>`; such a home's chats aren't carried yet.
 const CLAUDE_BUCKET_NAME_MAX_LENGTH = 200
@@ -25,8 +26,21 @@ export const CODEX_ROLLOUT_HOME_PATH =
   /^(?:sessions|archived_sessions)\/\d{4}\/\d{2}\/\d{2}\/rollout-[A-Za-z0-9_.-]{1,200}\.jsonl(?:\.zst)?$/
 
 /** Agents whose chats a move carries; another agent's start fresh on the new computer. */
-export const BOT_MOVE_CHAT_AGENTS = ['claude', 'grok', 'codex', 'droid'] as const
+export const BOT_MOVE_CHAT_AGENTS = [
+  'claude',
+  'grok',
+  'codex',
+  'droid',
+  'pi',
+  'omp',
+  'kimi'
+] as const
 export type BotMoveChatAgent = (typeof BOT_MOVE_CHAT_AGENTS)[number]
+
+/** Agents whose conversation is a folder (a session folder); the others' is one file. */
+export function isBotMoveFolderChat(agent: BotMoveChatAgent): boolean {
+  return agent === 'grok' || agent === 'kimi'
+}
 
 export function isBotMoveChatAgent(agent: string): agent is BotMoveChatAgent {
   return BOT_MOVE_CHAT_AGENTS.some((entry) => entry === agent)
@@ -42,7 +56,14 @@ export const BotMoveChatSchema = lazyZodSchema(() =>
     /** Absent in a package from the first builds, which carried Claude's only. */
     agent: z.enum(BOT_MOVE_CHAT_AGENTS).default('claude'),
     /** Codex: each rollout the chat reads, its own first, by its path in Codex's home. */
-    codexRollouts: z.array(z.string().regex(CODEX_ROLLOUT_HOME_PATH)).min(1).max(1000).optional()
+    codexRollouts: z.array(z.string().regex(CODEX_ROLLOUT_HOME_PATH)).min(1).max(1000).optional(),
+    /** Pi and omp: the transcript's file name, which starts with its time. */
+    fileName: z
+      .string()
+      .regex(/^[A-Za-z0-9_.:+-]{1,250}\.jsonl$/)
+      .optional(),
+    /** Kimi: the session's line in Kimi's session index, laid in again for the new home. */
+    kimiIndex: z.record(z.string(), z.unknown()).optional()
   })
 )
 export type BotMoveChat = z.infer<typeof BotMoveChatSchema>
@@ -56,23 +77,43 @@ export const BotMoveChatsSchema = lazyZodSchema(() =>
 )
 export type BotMoveChats = z.infer<typeof BotMoveChatsSchema>
 
-/** A Claude or Droid chat's transcript in the package. */
+/** A Claude, Droid, pi or omp chat's transcript in the package. */
 export function botMoveTranscriptPath(chat: Pick<BotMoveChat, 'sessionId'>): string {
   return `chat/${chat.sessionId}/transcript.jsonl`
 }
 
-/** A Grok chat's session folder in the package. */
+/** A Grok or Kimi chat's session folder in the package. */
 export function botMoveGrokSessionPath(chat: Pick<BotMoveChat, 'sessionId'>): string {
   return `chat/${chat.sessionId}/session`
 }
 
-/** Where the conversation goes for the new home: Claude's or Droid's transcript file, or Grok's
- *  session folder. Null when the home's name is too long for the agent's folder names. */
+export type BotMoveChatRoots = {
+  claudeProjects: string
+  grokSessions: string
+  droidSessions: string
+  piSessions: string
+  ompSessions: string
+  kimiSessions: string
+}
+
+/** Where the conversation goes for the new home: a transcript file (Claude, Droid, pi, omp) or a
+ *  session folder (Grok, Kimi). Null when the home's name is too long for the agent's folder names. */
 export function botMoveChatDestination(
-  chat: Pick<BotMoveChat, 'agent' | 'providerSessionId'>,
+  chat: Pick<BotMoveChat, 'agent' | 'providerSessionId' | 'fileName'>,
   home: string,
-  roots: { claudeProjects: string; grokSessions: string; droidSessions: string }
+  roots: BotMoveChatRoots
 ): string | null {
+  if (chat.agent === 'pi' || chat.agent === 'omp') {
+    // Pi's folder per working folder, which omp still reads: `--<path, separators as dashes>--`.
+    const bucket = `--${home.replace(/^[\\/]/, '').replace(/[\\/:]/g, '-')}--`
+    const root = chat.agent === 'pi' ? roots.piSessions : roots.ompSessions
+    return Buffer.byteLength(bucket) > 255 || !root
+      ? null
+      : join(root, bucket, chat.fileName ?? `${chat.providerSessionId}.jsonl`)
+  }
+  if (chat.agent === 'kimi') {
+    return join(roots.kimiSessions, kimiWorkspaceFolder(home), chat.providerSessionId)
+  }
   if (chat.agent === 'claude') {
     return claudeTranscriptFileFor(roots.claudeProjects, home, chat.providerSessionId)
   }
@@ -87,9 +128,10 @@ export function botMoveChatDestination(
   return bucket ? join(roots.grokSessions, bucket, chat.providerSessionId) : null
 }
 
-/** Copies a Grok session folder to `destination`, its summary's recorded folder rewritten from
- *  `oldHome` to `newHome`. Refuses to overwrite a session. */
+/** Copies a Grok or Kimi session folder to `destination`, its recorded folder rewritten from
+ *  `oldHome` to `newHome` (Grok's summary, Kimi's state). Refuses to overwrite a session. */
 export async function rehomeGrokSession(input: {
+  agent?: 'grok' | 'kimi'
   sourceFolder: string
   destination: string
   oldHome: string
@@ -98,7 +140,7 @@ export async function rehomeGrokSession(input: {
   reserved?: true
 }): Promise<void> {
   if (!input.reserved) {
-    await reserveBotMoveChat('grok', input.destination)
+    await reserveBotMoveChat(input.agent ?? 'grok', input.destination)
   }
   try {
     // Into the folder made for it, entry by entry: fs.cp refuses an existing destination folder.
@@ -108,6 +150,10 @@ export async function rehomeGrokSession(input: {
         errorOnExist: true,
         force: false
       })
+    }
+    if (input.agent === 'kimi') {
+      await rehomeKimiState(join(input.destination, 'state.json'), input.oldHome, input.newHome)
+      return
     }
     const summaryPath = join(input.destination, 'summary.json')
     const text = await readFile(summaryPath, 'utf8').catch(() => null)
@@ -138,11 +184,31 @@ export async function reserveBotMoveChat(
 ): Promise<void> {
   await mkdir(dirname(destination), { recursive: true })
   try {
-    await (agent === 'grok'
+    await (isBotMoveFolderChat(agent)
       ? mkdir(destination)
       : open(destination, 'wx', 0o600).then((handle) => handle.close()))
   } catch (error) {
     throw isExists(error) ? new Error('bot-move-transcript-exists') : error
+  }
+}
+
+/** Kimi's state names its working folder among its top-level values: that one is rewritten. */
+async function rehomeKimiState(path: string, oldHome: string, newHome: string): Promise<void> {
+  const text = await readFile(path, 'utf8').catch(() => null)
+  const state: unknown = text === null ? null : JSON.parse(text)
+  if (!state || typeof state !== 'object' || Array.isArray(state)) {
+    return
+  }
+  const entries = Object.entries(state)
+  if (entries.some(([, value]) => value === oldHome)) {
+    await writeFile(
+      path,
+      JSON.stringify(
+        Object.fromEntries(
+          entries.map(([key, value]) => [key, value === oldHome ? newHome : value])
+        )
+      )
+    )
   }
 }
 
