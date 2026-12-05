@@ -111,6 +111,15 @@ function decodeClaudeTranscriptRecord(
       ...parent
     }
   }
+  if (role === 'system' && record.subtype === 'compact_boundary') {
+    return {
+      id: recordMessageId,
+      role: 'system',
+      blocks: [{ type: 'text', text: 'Context compacted', presentation: 'compaction' }],
+      timestamp,
+      source: 'transcript'
+    }
+  }
   if (role !== 'user' && role !== 'assistant') {
     return null
   }
