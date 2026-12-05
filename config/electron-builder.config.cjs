@@ -865,6 +865,11 @@ module.exports = {
         from: 'native/menu-bar-macos/.build/release/Orca Menu Bar.app',
         to: 'Orca Menu Bar.app'
       },
+      // Fork patch: the app profile variant of the notification helper. It does not run from here.
+      {
+        from: 'native/notification-status-macos/.build/release/profile-template/orca-notification-status',
+        to: 'profile-template/orca-notification-status'
+      },
       featureWallResources
     ],
     // macOS 26 UNUserNotificationCenter aborts helpers launched from Resources; execute from Contents/MacOS (#7929).
