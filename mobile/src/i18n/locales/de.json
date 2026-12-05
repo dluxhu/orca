@@ -502,7 +502,6 @@
     },
     "notice": {
       "compaction": "Kontext komprimiert",
-      "compactionAutomatic": "Kontext automatisch komprimiert",
       "contextCleared": "Kontext geleert",
       "plan": "Plan",
       "botCreated": "Bot erstellt",

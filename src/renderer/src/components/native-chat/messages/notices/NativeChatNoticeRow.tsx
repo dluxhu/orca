@@ -35,7 +35,6 @@ import {
   type BotContextChange
 } from '../../../../../../shared/bots/bot-context-note'
 import { NativeChatDividerRow } from '../../NativeChatDividerRow'
-import { nativeChatDividerLabel } from './native-chat-divider-label'
 import { NativeChatCompactionRow } from './NativeChatCompactionRow'
 import { NativeChatHostStatusLine } from './NativeChatHostStatusLine'
 import { agentSessionRestartNoteText } from './agent-session-restart-note-text'
@@ -107,8 +106,12 @@ export function NativeChatNoticeRow({
     return <NativeChatForkedFromRow look={look} />
   }
   if (look.kind === 'divider') {
-    const Row = look.label === 'contextCleared' ? NativeChatDividerRow : NativeChatCompactionRow
-    return <Row label={nativeChatDividerLabel(t, look.label)} />
+    const label =
+      look.label === 'contextCleared'
+        ? t('components.native-chat.notices.contextCleared', NATIVE_CHAT_NOTICE_COPY.contextCleared)
+        : t('components.native-chat.notices.compaction', NATIVE_CHAT_NOTICE_COPY.compaction)
+    const Row = look.label === 'compaction' ? NativeChatCompactionRow : NativeChatDividerRow
+    return <Row label={label} />
   }
   if (look.kind === 'command-output') {
     // Why: command output is laid out in columns; proportional type breaks its grid.

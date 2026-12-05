@@ -24,14 +24,12 @@ function boundary(trigger: 'auto' | 'manual'): string {
 }
 
 describe('Claude transcript compact boundary', () => {
-  it('decodes an automatic compaction as a context boundary row', () => {
+  it('decodes an automatic compaction as a divider row', () => {
     const decoded = decodeClaudeTranscriptLine(boundary('auto'), 'fallback')
     expect(decoded).toEqual({
       id: 'auto-boundary',
       role: 'system',
-      blocks: [
-        { type: 'text', text: 'Context compacted automatically', presentation: 'compaction' }
-      ],
+      blocks: [{ type: 'text', text: 'Context compacted', presentation: 'compaction' }],
       timestamp: Date.parse('2026-11-21T10:00:00.000Z'),
       source: 'transcript'
     })

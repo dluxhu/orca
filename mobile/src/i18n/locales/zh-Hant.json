@@ -502,7 +502,6 @@
     },
     "notice": {
       "compaction": "已壓縮上下文",
-      "compactionAutomatic": "已自動壓縮上下文",
       "contextCleared": "上下文已清除",
       "plan": "計畫",
       "botCreated": "已建立機器人",
