@@ -461,6 +461,18 @@ in place of the defaults.
     on screen: macOS may honour the key only when the app and the job's program share a signing
     team (profile apps are ad-hoc signed; the job runs the default app's `orca`), and the list is
     readable only with an admin password (`sfltool dumpbtm`).
+  - End to end (2026-12-05, a throwaway profile under a temp HOME; a copy of the installed
+    1.4.287-dlux.1 app with this stack's `out/` in its `app.asar`). Opening the profile with no
+    serve started a supervised serve whose window opened in it, with the marker holding the serve's
+    pid (state Open). Closing the window removed the marker and kept the Dock tile and running dot
+    (state Background); reopening the app gave a window in the same serve. Quit (the quit Apple
+    Event that the Dock's Quit sends) closed the window and kept the serve; a second Quit with no
+    window did nothing. The tile's menu showed Open Window and Quit Completely above macOS's items;
+    Open Window opened a window; Quit Completely stopped the serve and its supervisor (state Off).
+    A terminal `orca --profile <id> serve` wrote the LaunchAgent, not loaded, with RunAtLoad and the
+    profile app's bundle id in `AssociatedBundleIdentifiers`, and turned on only "Restart service at
+    login". It needs an `orca` command on PATH for that, else it says so and serves anyway. Not
+    driven: the Login Items list itself and "Open app at login".
 - **Two settings** (owner, 2026-12-02 and 2026-12-03; both off by default), each in the app's own
   Settings > General and, but for "Open app at login", in the Profile Manager row's "…" menu and
   Edit dialog. ("Keep running in the background" is gone: Quit never stops the serve.)
