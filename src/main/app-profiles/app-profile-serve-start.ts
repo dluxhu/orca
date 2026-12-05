@@ -7,7 +7,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { app, dialog } from 'electron'
 import { defaultAppOf } from '../../cli/app-profiles/app-profile-create'
-import { associatedBundleIdsXml } from '../../cli/runtime/serve/supervision/serve-service-unit'
+import { associatedBundleIdsXml } from '../../shared/app-profiles/app-profile-login-items'
 import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import {
   SERVE_LAUNCHD_LABEL_PREFIX,
