@@ -439,17 +439,19 @@ in place of the defaults.
     background" setting, which is gone). macOS's Quit (the app menu's Cmd-Q and the Dock's Quit)
     closes the windows only; the profile's serve always keeps running (upstream #15537), also with
     no window open, where Quit then does nothing visible (owner: fine). Closing the last window
-    never stops the serve either. "Quit Completely" (the app menu, the Dock tile's menu and the
-    Profile Manager row's menu) closes the windows and stops the serve: a supervised serve stops
-    through its `serve --supervise` parent, which otherwise starts an exited serve again
-    (`quitServeCompletely`, `serveStopTarget`, `app-profile-dock.ts`). Unlike upstream's "Quit
-    Completely..." of the desktop app, it leaves the terminal sessions in the terminal daemon.
+    never stops the serve either. Upstream's "Quit Completely..." (the app menu, the tray and the
+    Dock tile's menu; owner, 2026-12-05: one item for both) asks first, then stops every terminal
+    session as upstream's does, and then stops the serve instead of quitting: a supervised serve
+    stops through its `serve --supervise` parent, which otherwise starts an exited serve again
+    (`quitAndStopAllSessionsFromUserCommand`, `quitServeCompletely`, `serveStopTarget`). The
+    Profile Manager row's "Quit Completely" (another process) stops only the serve; the terminal
+    sessions stay in the terminal daemon.
 - **Dock tile and Login Items** (owner, phase 3, 2026-12-03).
   - A profile's serve keeps its Dock tile and running dot with no window open: it starts as an
     accessory app (upstream) and its runtime start switches it to the regular policy without
     `dock.show()`, which would take the foreground (`installProfileDockMenu`, `app-profile-dock.ts`).
     A click on the tile opens a window in the serve (upstream's activate handler). The tile's menu
-    has Open Window and Quit Completely. Other serves still hide the tile without a window
+    has Open Window and Quit Completely.... Other serves still hide the tile without a window
     (#16061).
   - So the Dock tile no longer tells the Profile Manager whether a profile shows a window: the serve
     writes its pid to `profile-window-open` in userData while its main window is open
@@ -489,11 +491,49 @@ in place of the defaults.
   - No one-off job without a login item, and no copy of the unit in userData (owner, 2026-11-28).
     `rename` and `set-port` update the LaunchAgent (`serveJobFileOf`). A loaded job without its
     file is not stopped: it keeps running on the old path or port.
-- **Quit Completely and Start in background** (the row's "…" menu, not on the default app). Quit
-  Completely sends SIGTERM to the profile's serve supervisor (or to a serve started by hand): its
-  windows close, it exits cleanly, a login job does not restart it, and the settings stay, so the
-  next login starts it again. Start in background starts the serve without a window, as an app
-  start does (`startProfileServe`).
+- **Quit Completely and Start in background** (the row's "…" menu, the default app's row too).
+  Quit Completely... starts the app again with `--orca-quit-completely` (`open -n -a`); its serve
+  gets the request (second-instance) and runs its own Quit Completely...: it asks, stops every
+  terminal session in its window, then stops itself through its supervisor, so a login job does
+  not restart it; the settings stay, so the next login starts it again (owner, 2026-12-05: one
+  Quit Completely for both). The Kill all of the sessions runs in that serve's renderer, so it is
+  that serve's request rather than a signal from the Profile Manager. Start in background starts
+  the serve without a window, as an app start does (`startProfileServe`).
+- **The default app runs as its serve too** (owner, item 82, 2026-12-05: "the same as the
+  profile apps"). On macOS, a packaged default app start (not a background, test or
+  `--user-data-dir` start) opens its window in the serve that holds the default userData, as a
+  profile app does (`endsDefaultAppStart`, `app-profile-startup.ts`; `openProfileInServe` with id
+  `default`). No serve runs: it starts its "Restart service at login" job
+  (`com.stablyai.orca.serve`), else a supervised `orca serve --supervise --no-pairing` on the
+  default app's saved port, marked `ORCA_APP_STARTED_SERVE=1`. A serve that holds the default
+  userData but that the app did not start (another launch agent, such as a bots server with
+  `--bind 0.0.0.0`, or a terminal) still gets the window, as upstream does, and keeps upstream's
+  behaviour otherwise.
+  - **The app's own serve** is the one an app start started, or its own login job (launchd names
+    the job in `XPC_SERVICE_NAME`; `isDefaultAppOwnServe`). It writes its pid to `app-serve` in
+    userData, and behaves as a profile's serve: Dock tile kept without a window, Open Window and
+    Quit Completely... on the tile, the window marker for the Profile Manager, Quit closes only
+    the windows. Only the serve that an app start started listens as the desktop app (loopback
+    until a device pairs); the login job and terminal serves keep upstream's network rule.
+  - **Not the app's own serve:** no kept Dock tile, no Quit Completely..., and the Profile
+    Manager's Quit Completely refuses it ("Stop it where it was started"). Nothing in the app can
+    stop such a server.
+  - **No serve comes up** within 30 s: unlike a profile, the default app then runs as today's
+    desktop app, rather than not at all.
+  - **Menu bar icon:** an app's own serve (a profile's or the default app's) shows the desktop
+    app's menu bar icon; upstream showed it only without serve. Its Quit closes the windows.
+  - **Cold start links and files:** macOS hands an `orca:` link or an Open With file to a start
+    only after will-finish-launching, so a start that hands over waits for ready and passes them
+    on as arguments (the open script, or `open -n` to the running serve), with its own arguments.
+  - **Chat agents across a restart:** upstream runs chat agents under the terminal daemon only in
+    the desktop app (#47783), not in serve. In the serve model, closing the windows or Quit does
+    not restart anything, so running chat agents keep running. Quit Completely..., an update or
+    a crash restarts the serve, and the chat agents running in it end, as in a profile.
+  - **Updates:** the default app's serve installs updates through upstream's supervised serve
+    path (`supervised-headless-serve`): the supervisor restarts the serve from the new bundle,
+    without a window. Profiles have the updater off.
+  - **Migration:** nothing writes a login job or a login item. A user's "Open at Login" opens the
+    app, which starts its serve; a user's existing default serve job is used as is.
 - **States** in the words of the design: "Open" (a window is open, in the profile's serve or, for
   the default app, in the app), "Background" (a server runs without a window), "Off". The row's
   button says "Show" for an open profile, else "Open".

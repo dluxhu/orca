@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join, dirname } from 'node:path'
 import {
+  APP_SERVE_FILE,
   appProfilesRoot,
   OPEN_AT_LOGIN_FILE,
   PROFILE_WINDOW_FILE,
@@ -169,10 +170,10 @@ async function classifyOwner(
   return file.runtime.role === 'serve' || file.runtime.role === 'orcad' ? 'server' : 'app'
 }
 
-/** The pid of a profile's serve while it shows a window (PROFILE_WINDOW_FILE), else null. */
-function readWindowPid(userDataPath: string): number | null {
+/** The pid in a marker file of the userData (PROFILE_WINDOW_FILE, APP_SERVE_FILE), else null. */
+export function readPidFile(userDataPath: string, name: string): number | null {
   try {
-    return Number(readFileSync(join(userDataPath, PROFILE_WINDOW_FILE), 'utf8')) || null
+    return Number(readFileSync(join(userDataPath, name), 'utf8')) || null
   } catch {
     return null
   }
@@ -213,12 +214,13 @@ export async function readAppProfileRuntime(
     file && isAlive(file.runtime.pid) ? await classifyOwner(file, servicePid, run) : 'none'
   const serviceRuns = servicePid !== null && isAlive(servicePid)
   // A Dock click on a profile app whose server runs activates that server, which opens a window.
-  // A profile's serve keeps its Dock tile without a window, so it notes its window itself.
+  // A profile's serve, and the default app's own, keep their Dock tile without a window, so they
+  // note their window themselves; another default serve shows the tile only with a window.
   const serverWindow =
     file !== null && (owner === 'server' || owner === 'service')
-      ? isDefault
+      ? isDefault && readPidFile(profile.userDataPath, APP_SERVE_FILE) !== file.runtime.pid
         ? await hasDockTile(file.runtime.pid, run)
-        : readWindowPid(profile.userDataPath) === file.runtime.pid
+        : readPidFile(profile.userDataPath, PROFILE_WINDOW_FILE) === file.runtime.pid
       : false
   return {
     state:

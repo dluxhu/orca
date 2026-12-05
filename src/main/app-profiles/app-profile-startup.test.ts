@@ -143,3 +143,15 @@ describe('applyAppProfileSettingsSeed', () => {
     warn.mockRestore()
   })
 })
+
+describe('isDefaultAppOwnServe', () => {
+  it("is the serve an app start started, or the default app's own login job, nothing else", async () => {
+    const { isDefaultAppOwnServe } = await import('./app-profile-startup')
+    expect(isDefaultAppOwnServe({ ORCA_APP_STARTED_SERVE: '1' })).toBe(true)
+    expect(isDefaultAppOwnServe({ XPC_SERVICE_NAME: 'com.stablyai.orca.serve' })).toBe(true)
+    // Another launch agent's serve (a bots server) and a terminal serve keep upstream's serve.
+    expect(isDefaultAppOwnServe({ XPC_SERVICE_NAME: 'com.example.orca-serve' })).toBe(false)
+    expect(isDefaultAppOwnServe({ XPC_SERVICE_NAME: 'com.stablyai.orca.serve.abc123' })).toBe(false)
+    expect(isDefaultAppOwnServe({ XPC_SERVICE_NAME: '0' })).toBe(false)
+  })
+})

@@ -603,6 +603,7 @@ describe.skipIf(process.platform !== 'darwin')('listAppProfiles', () => {
     writeRuntimePid(legacy.userDataPath, 40, { role: null })
     // A process that started after the file was written took the pid of its old owner.
     writeRuntimePid(reused.userDataPath, 50, { etime: '00:05' })
+    // ast-grep-ignore: test-no-wall-clock -- the owner check compares ps elapsed time with the real clock
     const hourAgo = new Date(Date.now() - 3_600_000)
     utimesSync(join(reused.userDataPath, 'orca-runtime.json'), hourAgo, hourAgo)
     // The pid of the runtime file is dead.
@@ -612,10 +613,12 @@ describe.skipIf(process.platform !== 'darwin')('listAppProfiles', () => {
     writeRuntimePid(orcad.userDataPath, 70, { role: 'orcad' })
     // An elapsed time with days: the pid started a day ago, after a file of three days ago.
     writeRuntimePid(days.userDataPath, 80, { etime: '1-02:00:00' })
+    // ast-grep-ignore: test-no-wall-clock -- the owner check compares ps elapsed time with the real clock
     const threeDaysAgo = new Date(Date.now() - 3 * 86_400_000)
     utimesSync(join(days.userDataPath, 'orca-runtime.json'), threeDaysAgo, threeDaysAgo)
     // The same days format for a file older than its pid's start: the owner.
     writeRuntimePid(older.userDataPath, 90, { etime: '3-00:00:00' })
+    // ast-grep-ignore: test-no-wall-clock -- the owner check compares ps elapsed time with the real clock
     const dayAgo = new Date(Date.now() - 86_400_000)
     utimesSync(join(older.userDataPath, 'orca-runtime.json'), dayAgo, dayAgo)
     const rows = await listAppProfiles({
@@ -680,6 +683,30 @@ describe.skipIf(process.platform !== 'darwin')('listAppProfiles', () => {
       ['work', 'running'],
       ['home', 'background']
     ])
+  })
+
+  it("tells the default app's own serve by its marker, and another default serve by its Dock tile", async () => {
+    makeProfile()
+    const data = join(dir, 'default-data')
+    mkdirSync(data, { recursive: true })
+    writeRuntimePid(data, 30, { role: 'serve' })
+    const list = () =>
+      listAppProfiles({
+        defaultAppPath: app,
+        defaultUserDataPath: data,
+        ...deps(),
+        serviceRun: async (program, args) =>
+          program === '/usr/bin/lsappinfo'
+            ? { code: 0, out: lsappinfoOut('Foreground') }
+            : serviceRun(program, args)
+      })
+    // Another launch agent's serve (no marker) shows its Dock tile only with a window: Open.
+    expect((await list())[0].state).toBe('running')
+    // The app's own serve keeps its tile without a window: only its window marker tells.
+    file(join(data, 'app-serve'), '30')
+    expect((await list())[0].state).toBe('background')
+    file(join(data, 'profile-window-open'), '30')
+    expect((await list())[0].state).toBe('running')
   })
 
   it("gives the port of the profile's live app or server, not the saved port", async () => {
