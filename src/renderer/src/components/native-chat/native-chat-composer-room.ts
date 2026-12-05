@@ -41,6 +41,7 @@ import {
   useNativeChatSessionMentionPick,
   type NativeChatSessionMentionPicker
 } from './composer/pickers/use-native-chat-session-mention-pick'
+import { nativeChatChatNameMatches } from './composer/pickers/native-chat-mention-chat-search'
 
 const memberOf = (room: NativeChatComposerRoom | undefined, value: string) =>
   room?.mentions.find((mention) => nativeChatMentionValue(mention) === value)
@@ -139,9 +140,29 @@ export function useNativeChatComposerMentions(
     () => (room && query !== null ? rankNativeChatRoomMembers(room.mentions, query, recent) : null),
     [room, query, recent]
   )
+  // A query also finds a bot's chat by its name, listed after the bots.
+  const searchChats = drillPicker?.search
+  const chatQuery = drill.open === null && query?.trim() ? query : null
+  const findsChats = chatQuery !== null
+  useEffect(() => {
+    if (!searchChats || !findsChats) {
+      return
+    }
+    searchChats(true)
+    return () => searchChats(false)
+  }, [searchChats, findsChats])
+  const namedChats = drillPicker?.named
+  const chatMatches = useMemo(
+    () =>
+      chatQuery !== null && namedChats ? nativeChatChatNameMatches(namedChats, chatQuery) : [],
+    [chatQuery, namedChats]
+  )
   const pickable = useMemo(
-    () => ranked?.matches.filter((match) => !match.unavailable).map((match) => match.value) ?? [],
-    [ranked]
+    () => [
+      ...(ranked?.matches.filter((match) => !match.unavailable).map((match) => match.value) ?? []),
+      ...chatMatches.map((match) => match.value)
+    ],
+    [ranked, chatMatches]
   )
   const mentionFiles = useMemo<NativeChatMentionFiles>(() => {
     if (!room) {
@@ -157,6 +178,14 @@ export function useNativeChatComposerMentions(
   const botIdOf = useCallback((value: string) => memberOf(room, value)?.id ?? null, [room])
   const chooseOther = useCallback(
     (value: string) => {
+      const chat = chatMatches.find((match) => match.value === value)
+      if (chat) {
+        const token = drillPicker?.token(chat.botId, chat.chat)
+        if (token) {
+          completeMention(value, token, drill.parent?.from)
+        }
+        return
+      }
       const id = botIdOf(value)
       // The chat's own bot alone is this chat's bot: its row opens its other chats instead.
       if (id !== null && drillPicker && id === drillPicker.selfId) {
@@ -177,7 +206,7 @@ export function useNativeChatComposerMentions(
         completeMention(value, picked)
       }
     },
-    [botIdOf, drillPicker, drill, completeMention, room, ownRoom, botChatRoom]
+    [chatMatches, botIdOf, drillPicker, drill, completeMention, room, ownRoom, botChatRoom]
   )
   const chooseMention = useNativeChatSessionMentionPick(mentionFiles.sessions, picker, chooseOther)
 
@@ -195,10 +224,11 @@ export function useNativeChatComposerMentions(
             matches: ranked?.matches,
             recentCount: ranked?.recentCount ?? 0,
             query: query ?? '',
+            chatMatches,
             ...(drillPicker ? { chats: { picker: drillPicker, drill } } : {})
           }
         : null,
-    [room, draft, ranked, query, drillPicker, drill]
+    [room, draft, ranked, query, chatMatches, drillPicker, drill]
   )
 
   const handleKey = useCallback(
