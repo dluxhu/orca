@@ -30,7 +30,6 @@ Select **Always Allow**. Then your stored sign-ins work in both apps.
 Features:
 
 - **Claude Code chat mode.** Turn Claude Remote Control on and off in a chat tab, and resume a Claude session by its id as a chat ([#3](https://github.com/dluxhu/orca/pull/3)).
-- **Chat CLI.** `orca chat list`, `orca chat read` and `orca chat send` let an agent read and message other chats ([#2](https://github.com/dluxhu/orca/pull/2)).
 - **Mention chats and terminals.** Type `@` in a chat to mention another chat or terminal of the same host ([#10](https://github.com/dluxhu/orca/pull/10)).
 - **Mention chats on other hosts.** The `@` menu also lists the chats and terminals of the host's saved environments, and the agent gets the `--environment` to reach them ([#29](https://github.com/dluxhu/orca/pull/29)).
 - **Open a mentioned chat.** In a sent message, a click on a mention chip opens that chat or terminal ([#42](https://github.com/dluxhu/orca/pull/42)).
