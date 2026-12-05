@@ -217,12 +217,6 @@ describe('profileCommandArgs for the background settings', () => {
       profileCommandArgs({ kind: 'start-at-login', id: 'work', enabled: false }, { service })
     ).toEqual([...base, 'uninstall', '--keep-running', '--json'])
   })
-
-  it('Keep running in the background is no command', () => {
-    expect(() => profileCommandArgs({ kind: 'keep-running', id: 'work', enabled: true })).toThrow(
-      'not as a command'
-    )
-  })
 })
 
 describe('readAppProfilesState', () => {
@@ -258,7 +252,6 @@ describe('registerProfileManagerIpc', () => {
       'appProfiles:ownProfile',
       'appProfiles:setOwnOpenAtLogin',
       'appProfiles:setOwnStartAtLogin',
-      'appProfiles:setOwnKeepRunning',
       'appProfiles:setOwnPort'
     ])
     await expect(handlers.get('appProfiles:state')?.({ sender: {} })).resolves.toMatchObject({

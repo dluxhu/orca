@@ -1,4 +1,4 @@
-// "Restart service at login", "Keep running in the background" and "Port" of this app's own profile. See docs/fork/profiles-design.md, section 4.
+// "Restart service at login", "Open app at login" and "Port" of this app's own profile. See docs/fork/profiles-design.md, section 4.
 import { useEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import {
@@ -37,11 +37,6 @@ export function StartAtLoginSetting({ query }: { query: string }): React.JSX.Ele
     'settings.general.restartAtLogin.description',
     "Starts this profile's server at login, without a window, so your phone, remote clients and bots can connect."
   )
-  const keepLabel = t('settings.general.keepRunning.label', 'Keep running in the background')
-  const keepDescription = t(
-    'settings.general.keepRunning.description',
-    "When you quit, this profile's server keeps running without a window. Off: Quit stops it."
-  )
   const openLabel = t('settings.general.openAtLogin.label', 'Open app at login')
   const openDescription = t(
     'settings.general.openAtLogin.description',
@@ -57,7 +52,6 @@ export function StartAtLoginSetting({ query }: { query: string }): React.JSX.Ele
     own === null ||
     !matchesSettingsSearch(query, [
       { title: label, description },
-      { title: keepLabel, description: keepDescription },
       { title: openLabel, description: openDescription },
       { title: portLabel, description: portDescription }
     ])
@@ -126,15 +120,6 @@ export function StartAtLoginSetting({ query }: { query: string }): React.JSX.Ele
         disabled={busy}
         onChange={() => void apply(() => api.setOwnStartAtLogin(!own.enabled), setError)}
       />
-      {own.keepRunning === null ? null : (
-        <SettingsSwitchRow
-          label={keepLabel}
-          description={keepDescription}
-          checked={own.keepRunning}
-          disabled={busy}
-          onChange={() => void apply(() => api.setOwnKeepRunning(!own.keepRunning), setError)}
-        />
-      )}
       <SettingsSwitchRow
         label={openLabel}
         description={openDescription}

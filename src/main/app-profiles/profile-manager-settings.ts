@@ -1,5 +1,5 @@
-// Settings of this app's own profile: Restart service at login, Keep running in the background,
-// Open app at login and the saved port.
+// Settings of this app's own profile: Restart service at login, Open app at login and the saved
+// port.
 // See docs/fork/profiles-design.md, section 4.
 import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -26,7 +26,6 @@ export function ownAppProfile({ rows, currentId }: AppProfilesState): OwnAppProf
   return {
     id: own.id,
     enabled: own.startAtLogin,
-    keepRunning: own.id === 'default' ? null : own.keepRunning === true,
     openAtLogin: own.openAtLogin === true,
     port: own.port,
     // appProfilePortError checks the default app's range itself.
@@ -84,12 +83,6 @@ export function registerOwnProfileIpc(
     'appProfiles:setOwnStartAtLogin',
     fromSettings(async (enabled: unknown) =>
       change({ kind: 'start-at-login', id: await ownId(), enabled: enabled === true })
-    )
-  )
-  ipcMain.handle(
-    'appProfiles:setOwnKeepRunning',
-    fromSettings(async (enabled: unknown) =>
-      change({ kind: 'keep-running', id: await ownId(), enabled: enabled === true })
     )
   )
   // The CLI checks the port: its range, and the ports of the other profiles.

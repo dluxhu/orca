@@ -7,6 +7,7 @@ import {
 import { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { resolveServePinnedBindHost } from '../serve-launch/serve-pinned-bind-host'
 import { serveNetworkOf } from '../../app-profiles/app-profile-serve-network'
+import { installProfileDockMenu } from '../../app-profiles/app-profile-dock'
 import { isOrcadSidecarLaunch } from '../../window/activation/foreground-activation-policy'
 import type { MainWindowOpenOptions } from '../../window/main-window/main-window-contracts'
 import { registerLazyMobileHandlers } from '../../ipc/register-lazy-mobile-handlers'
@@ -245,6 +246,8 @@ export async function initializeMainProcessRuntimeLaunch(
   }
   beginChatJournalStartup(runtime, serveOptions !== null)
   app.on('activate', options.handleMacAppActivation)
+  // Fork patch (app profiles): Open Window and Stop on the Dock tile of a profile's serve.
+  installProfileDockMenu(options.handleMacAppActivation, () => state.mainWindow)
   if (serveOptions) {
     const { launchServeMode } = await import('./launch-serve-mode')
     await launchServeMode(runtime, runtimeRpc, serveOptions)

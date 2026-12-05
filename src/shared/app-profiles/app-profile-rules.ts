@@ -26,8 +26,6 @@ export type AppProfileRow = {
   state: AppProfileState
   /** "Restart service at login": the profile's own serve LaunchAgent exists. */
   startAtLogin: boolean
-  /** "Keep running in the background": a Quit keeps the serve. Absent on the default app's row. */
-  keepRunning?: boolean
   /** "Open app at login", as the app last saw its macOS login item. Only the app's Settings sets it. */
   openAtLogin?: boolean
   /** The profile's own serve service job runs. */
@@ -115,8 +113,6 @@ export type OwnAppProfile = {
   id: string
   /** Restart service at login. */
   enabled: boolean
-  /** Keep running in the background; null for the default app, which has no such setting. */
-  keepRunning: boolean | null
   /** Open app at login: this app's own macOS login item. */
   openAtLogin: boolean
   /** The saved port. */
@@ -146,9 +142,7 @@ export type AppProfileChange =
   | { kind: 'remove'; id: string; keepData: boolean }
   /** "Restart service at login": writes or removes the serve LaunchAgent. Nothing starts or stops. */
   | { kind: 'start-at-login'; id: string; enabled: boolean }
-  /** "Keep running in the background": whether a Quit keeps the profile's serve running. */
-  | { kind: 'keep-running'; id: string; enabled: boolean }
-  /** Stops the profile's serve now (its windows close); the settings stay. */
+  /** Quit Completely: stops the profile's serve now (its windows close); the settings stay. */
   | { kind: 'stop'; id: string }
   /** Starts the profile's serve now, without a window. */
   | { kind: 'start'; id: string }

@@ -2,10 +2,12 @@
 // See docs/fork/profiles-design.md, section 4.
 import { runProcessSync, spawnProcess } from '@orca/process-host'
 import { existsSync, mkdirSync, openSync, readFileSync } from 'node:fs'
+import { readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { app, dialog } from 'electron'
 import { defaultAppOf } from '../../cli/app-profiles/app-profile-create'
+import { associatedBundleIdsXml } from '../../cli/runtime/serve/supervision/serve-service-unit'
 import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import {
   SERVE_LAUNCHD_LABEL_PREFIX,
@@ -32,7 +34,7 @@ export const OPEN_WHEN_SERVING_SCRIPT = [
 export type ProfileServeJob = {
   /** `gui/<uid>/<label>` */
   target: string
-  /** The LaunchAgent: "Keep running in the background" is on while it exists. */
+  /** The LaunchAgent: "Restart service at login" is on while it exists. */
   unitPath: string
   logPath: string
 }
@@ -143,4 +145,19 @@ export function openProfileInServe(
     stdio: 'ignore'
   }).unref()
   app.exit(0)
+}
+
+/**
+ * Once, for a job written by an earlier build: Login Items lists the profile's serve job under the
+ * profile app (AssociatedBundleIdentifiers). launchd reads the file again at the next login.
+ */
+export async function addJobAttribution(unitPath: string, bundleId: string): Promise<void> {
+  const unit = await readFile(unitPath, 'utf8').catch(() => null)
+  if (unit === null || unit.includes('<key>AssociatedBundleIdentifiers</key>')) {
+    return
+  }
+  const label = /( {2}<key>Label<\/key>\n {2}<string>[^<]*<\/string>\n)/.exec(unit)
+  if (label) {
+    await writeFile(unitPath, unit.replace(label[1], label[1] + associatedBundleIdsXml([bundleId])))
+  }
 }
