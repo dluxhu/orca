@@ -68,6 +68,12 @@ it("keeps a Home Chat's agent to the general window", async () => {
   expect(running()).toBeDefined()
 })
 
+it('releases a finished background chat early only when the general window allows it', async () => {
+  await idleBackgroundChat([], null)
+  await rig.host.releaseIdleSession(SESSION)
+  expect(running()).toBeDefined()
+})
+
 it('keeps a background chat whose agent says it is still working', async () => {
   await idleBackgroundChat()
   rig.adapter.confirmIdle.mockResolvedValue('busy')
