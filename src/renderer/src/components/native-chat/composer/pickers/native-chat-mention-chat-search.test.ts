@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { rankNativeChatRoomMembers } from '../../../../../../shared/native-chat/input/native-chat-room-mentions'
 import {
   nativeChatChatNameMatches,
+  nativeChatMentionKeepsQuery,
   nativeChatNamedChatValue
 } from './native-chat-mention-chat-search'
 
@@ -67,6 +68,32 @@ describe('nativeChatChatNameMatches', () => {
       'support',
       'builder'
     ])
+  })
+})
+
+describe('nativeChatMentionKeepsQuery', () => {
+  const keeps = (query: string, chats = CHATS) =>
+    nativeChatMentionKeepsQuery([{ name: 'Support' }, { name: 'Builder' }], chats, query)
+
+  it('keeps a bot name query open as before', () => {
+    expect(keeps('sup ')).toBe(true)
+  })
+
+  it('keeps a query with a space open while a chat name matches it', () => {
+    expect(keeps('routine j')).toBe(true)
+    expect(keeps('r j')).toBe(true)
+    expect(keeps('routine ')).toBe(true)
+  })
+
+  it('closes a run-together query, as the chat rows do', () => {
+    expect(keeps('rj ')).toBe(false)
+  })
+
+  it('closes after a finished bot or chat name and a space', () => {
+    const triage = [...CHATS, named('support', 'Support', 'c5', 'Support triage')]
+    expect(keeps('Support ', triage)).toBe(false)
+    expect(keeps('Map tiles ')).toBe(false)
+    expect(keeps('support tri', triage)).toBe(true)
   })
 })
 

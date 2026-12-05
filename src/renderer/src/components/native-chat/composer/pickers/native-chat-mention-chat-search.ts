@@ -1,4 +1,5 @@
 import {
+  nativeChatRoomNameMatches,
   rankNativeChatRoomMembers,
   type NativeChatMentionHit
 } from '../../../../../../shared/native-chat/input/native-chat-room-mentions'
@@ -47,4 +48,27 @@ export function nativeChatChatNameMatches<Chat extends { id: string; title: stri
       const named = byValue.get(match.value)
       return named ? [{ ...named, value: match.value, hits: match.nameHits }] : []
     })
+}
+
+/** Whether an `@` query with a space stays open: a pickable bot name or a bot's chat name still
+ *  matches it. A finished bot or chat name plus a space is message text, even when a longer chat
+ *  name starts with it. */
+export function nativeChatMentionKeepsQuery<Chat extends { id: string; title: string }>(
+  bots: Parameters<typeof nativeChatRoomNameMatches>[0],
+  chats: readonly NativeChatNamedChat<Chat>[],
+  query: string
+): boolean {
+  if (nativeChatRoomNameMatches(bots, query)) {
+    return true
+  }
+  const typed = query.trim().toLowerCase()
+  const finished = (name: string) => name.toLowerCase() === typed
+  if (
+    /\s$/.test(query) &&
+    (bots.some((bot) => !bot.unavailable && finished(bot.name)) ||
+      chats.some(({ chat }) => finished(chat.title)))
+  ) {
+    return false
+  }
+  return nativeChatChatNameMatches(chats, query).length > 0
 }

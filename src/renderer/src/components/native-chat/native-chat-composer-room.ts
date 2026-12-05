@@ -7,10 +7,7 @@ import {
   type KeyboardEvent
 } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import {
-  nativeChatRoomNameMatches,
-  rankNativeChatRoomMembers
-} from '../../../../shared/native-chat/input/native-chat-room-mentions'
+import { rankNativeChatRoomMembers } from '../../../../shared/native-chat/input/native-chat-room-mentions'
 import {
   nativeChatMentionValue,
   type NativeChatComposerRoom
@@ -41,7 +38,10 @@ import {
   useNativeChatSessionMentionPick,
   type NativeChatSessionMentionPicker
 } from './composer/pickers/use-native-chat-session-mention-pick'
-import { nativeChatChatNameMatches } from './composer/pickers/native-chat-mention-chat-search'
+import {
+  nativeChatChatNameMatches,
+  nativeChatMentionKeepsQuery
+} from './composer/pickers/native-chat-mention-chat-search'
 
 const memberOf = (room: NativeChatComposerRoom | undefined, value: string) =>
   room?.mentions.find((mention) => nativeChatMentionValue(mention) === value)
@@ -59,14 +59,13 @@ export function useNativeChatMentionNameMatches(
   const mentions = (ownRoom ?? botChatRoom)?.mentions
   // A group room lists no chats by name.
   const named = ownRoom ? undefined : chatPicker?.named
-  return useMemo(() => {
-    if (!mentions) {
-      return undefined
-    }
-    const chats = named?.map((entry) => ({ name: entry.chat.title })) ?? []
-    return (query: string) =>
-      nativeChatRoomNameMatches(mentions, query) || nativeChatRoomNameMatches(chats, query)
-  }, [mentions, named])
+  return useMemo(
+    () =>
+      mentions
+        ? (query: string) => nativeChatMentionKeepsQuery(mentions, named ?? [], query)
+        : undefined,
+    [mentions, named]
+  )
 }
 
 /** A composer's mention scope: its terminal tab, its structured chat, and the terminal it sends to. */
@@ -151,7 +150,8 @@ export function useNativeChatComposerMentions(
   // A query also finds a bot's chat by its name, listed after the bots.
   const searchChats = drillPicker?.search
   const chatQuery = drill.open === null && query?.trim() ? query : null
-  const findsChats = chatQuery !== null
+  // Chat names are read from a bare `@` on, so a space typed later can keep a chat name's query open.
+  const findsChats = drill.open === null && query !== null
   useEffect(() => {
     if (!searchChats || !findsChats) {
       return
