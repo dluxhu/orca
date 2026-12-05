@@ -2,8 +2,14 @@ import { nativeImage, type NativeImage } from 'electron'
 import menuBarIconPath from '../../../resources/tray/orca-menu-barTemplate.png?asset&asarUnpack'
 import menuBarIconRetinaPath from '../../../resources/tray/orca-menu-barTemplate@2x.png?asset&asarUnpack'
 import { stampTrayDevBadge } from './tray-dev-badge'
+import { ownMenuBarImage } from '../app-profiles/app-profile-dock-icon'
 
 export function createMacMenuBarImage(): NativeImage | null {
+  // A profile app shows its own template (fork patch).
+  const own = ownMenuBarImage()
+  if (own) {
+    return own
+  }
   const image = nativeImage.createFromPath(menuBarIconPath)
   const { width, height } = image.getSize()
   if (width <= 0 || height <= 0) {
