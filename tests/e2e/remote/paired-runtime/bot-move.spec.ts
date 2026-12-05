@@ -2,19 +2,12 @@
  * Moving a bot to a paired computer, pressed the way its owner does. This desktop (A) is paired to a
  * headless server (B). The owner presses Move on the card in A's bot's chat; the new bot on B
  * proposes a channel and the owner presses its card, opened in this same window over the pairing;
- * the package is carried as a local copy and unpacked on B. A second move is cancelled from its
+ * the package is carried over the Orca connection itself and unpacked on B, with the bot's scheduled
+ * automation made again there, turned off. A second move is cancelled from its
  * card, which deletes the new bot before the old one works again. Both agents are the repo's
  * stream-json Claude stub, so no real agent or account is touched.
  */
-import {
-  chmodSync,
-  copyFileSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  writeFileSync
-} from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -196,6 +189,15 @@ test('a bot moves to a paired computer by its cards, and a second move is cancel
       agent: 'claude',
       takingOver: true
     })
+    await local(page, 'automation.create', {
+      name: 'Morning digest',
+      prompt: 'Sum up yesterday',
+      agentId: 'claude',
+      bot: { botId: mover.id, runsIn: 'new', resultsTo: 'chat' },
+      rrule: 'FREQ=DAILY;BYHOUR=9',
+      dtstart: Date.now(),
+      enabled: true
+    })
     await local(page, 'bots.move.propose', { bot: 'mover', to: 'host-b' })
 
     // The owner presses Move on the card in the bot's chat.
@@ -249,14 +251,27 @@ test('a bot moves to a paired computer by its cards, and a second move is cancel
       .poll(async () => (await botsOn('b')).find((bot) => bot.id === newBot.id)?.move?.step)
       .toBe('carry')
 
-    // Packed, carried as a copy, unpacked: the new bot works and the old one only answers.
-    const packed = await local<{ path: string }>(page, 'bots.move.owner', {
+    // Packed, carried over the pairing, unpacked: the new bot works and the old one only answers.
+    const packed = await local<{ path: string; bytes: number }>(page, 'bots.move.owner', {
       action: 'pack',
       botId: mover.id
     })
+    await expect(
+      local(page, 'bots.move.owner', { action: 'carry', botId: mover.id })
+    ).resolves.toEqual({ bytes: packed.bytes })
     const inbox = path.join(server.userDataDir, 'bot-moves', newBot.move!.id, 'inbox')
-    copyFileSync(packed.path, path.join(inbox, path.basename(packed.path)))
+    expect(
+      readFileSync(path.join(inbox, 'package.orcamove')).equals(readFileSync(packed.path))
+    ).toBe(true)
     await onB(page, environmentId, 'bots.move.owner', { action: 'unpack', botId: newBot.id })
+    const { automations: onBAutomations } = await onB<{
+      automations: { name: string; enabled: boolean; bot?: { botId: string } }[]
+    }>(page, environmentId, 'automation.list', {})
+    expect(
+      onBAutomations
+        .filter((automation) => automation.bot?.botId === newBot.id)
+        .map(({ name, enabled }) => ({ name, enabled }))
+    ).toEqual([{ name: 'Morning digest', enabled: false }])
     const moved = (await botsOn('b')).find((bot) => bot.id === newBot.id)!
     expect(moved.paused).toBe(false)
     expect(moved.move).toBeUndefined()

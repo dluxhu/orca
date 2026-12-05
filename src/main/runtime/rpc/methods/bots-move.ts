@@ -155,6 +155,8 @@ export const BOT_MOVE_METHODS = [
         }
         case 'pack':
           return await packBotMove(botMoveSourceDeps(runtime), params)
+        case 'carry':
+          return await carryBotMoveOverOrca(botMoveSourceDeps(runtime), params, readSentPackage)
         case 'unpack':
           return { bot: await unpackBotMove(botMoveTargetDeps(runtime), params) }
         case 'keep-old': {
