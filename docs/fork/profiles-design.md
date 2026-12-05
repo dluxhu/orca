@@ -392,8 +392,8 @@ in place of the defaults.
     the serve opens the desktop window in its own process (upstream's second-instance activation,
     which also shows the Dock tile while a window is open). One process and one port, so remote
     clients stay connected.
-  - No serve runs: the start starts one and exits. With the LaunchAgent ("Keep running in the
-    background") the job starts (`launchctl kickstart`, else `bootstrap` for a job that Stop booted
+  - No serve runs: the start starts one and exits. With the LaunchAgent ("Restart service at
+    login") the job starts (`launchctl kickstart`, else `bootstrap` for a job that Stop booted
     out); else a supervised `orca --profile <id> serve --supervise --no-pairing` on the saved port,
     logged to the job's log file. A detached shell waits up to 30 s until the serve has written its
     runtime file, then opens the app again (`open -n … --args --orca-profile-serve-started`), and
@@ -407,22 +407,22 @@ in place of the defaults.
     does: on loopback until a device pairs, then on the network, never for public addresses unless
     `--allow-public` (`serveNetworkOf`, `app-profile-serve-network.ts`). With `--bind`, upstream's
     serve rule: on the network from the start.
-  - **Quit** (owner, 2026-12-02). "Keep running in the background" is the file
-    `keep-running-in-background` in the profile's userData. On: a Quit closes the serve's windows and
-    the serve keeps running (upstream #15537). Off: a Quit stops the serve, a clean exit, so a login
-    job does not restart it. Closing the last window never stops the serve; with no window it has
-    no Dock tile until phase 3 (owner: fine). The check is async, on the app menu, the native Quit
-    and the window Quit (`profileAwareQuit`, `app-profile-quit.ts`).
-  - **Migration** (owner, 2026-12-02). Once per profile, at its first start with this build: a
-    profile that has its serve LaunchAgent also gets "Keep running in the background", so its server
-    does not stop at the next Quit (`migrateKeepRunning`, marker `keep-running-migrated`).
+  - **Quit and Quit Completely** (owner, 2026-12-03; replaces phase 2's "Keep running in the
+    background" setting, which is gone). macOS's Quit (the app menu's Cmd-Q and the Dock's Quit)
+    closes the windows only; the profile's serve always keeps running (upstream #15537), also with
+    no window open, where Quit then does nothing visible (owner: fine). Closing the last window
+    never stops the serve either. "Quit Completely" (the app menu, the Dock tile's menu and the
+    Profile Manager row's menu) closes the windows and stops the serve: a supervised serve stops
+    through its `serve --supervise` parent, which otherwise starts an exited serve again
+    (`quitServeCompletely`, `serveStopTarget`, `app-profile-dock.ts`). Unlike upstream's "Quit
+    Completely..." of the desktop app, it leaves the terminal sessions in the terminal daemon.
 - **Dock tile and Login Items** (owner, phase 3, 2026-12-03).
   - A profile's serve keeps its Dock tile and running dot with no window open: it starts as an
     accessory app (upstream) and its runtime start switches it to the regular policy without
     `dock.show()`, which would take the foreground (`installProfileDockMenu`, `app-profile-dock.ts`).
     A click on the tile opens a window in the serve (upstream's activate handler). The tile's menu
-    has Open Window and Stop (the serve exits cleanly; its supervisor and a login job do not start
-    it again). Other serves still hide the tile without a window (#16061).
+    has Open Window and Quit Completely. Other serves still hide the tile without a window
+    (#16061).
   - So the Dock tile no longer tells the Profile Manager whether a profile shows a window: the serve
     writes its pid to `profile-window-open` in userData while its main window is open
     (`recordProfileWindow`); the list counts it only for the runtime's own pid.
