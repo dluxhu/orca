@@ -722,10 +722,13 @@ describe('ProfileManager', () => {
     await waitFor(() =>
       expect(change).toHaveBeenCalledWith({ kind: 'start-at-login', id: 'default', enabled: true })
     )
-    // Work runs in the background: its menu quits it completely.
+    // Work runs in the background: its menu quits it completely; so does the default app's.
     openMore('Orca - Work')
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Quit Completely' }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Quit Completely...' }))
     await waitFor(() => expect(change).toHaveBeenCalledWith({ kind: 'stop', id: 'work' }))
+    openMore('Orca')
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Quit Completely...' }))
+    await waitFor(() => expect(change).toHaveBeenCalledWith({ kind: 'stop', id: 'default' }))
     openMore('Orca - Work')
     fireEvent.click(await screen.findByRole('menuitem', { name: 'Show in Finder' }))
     expect(showInFinder).toHaveBeenCalledWith('work')
