@@ -33,7 +33,6 @@ import { botMoveBotChats, readBotMoveTranscripts } from './bot-move-source-chats
 import { writeBotMovePackage, type BotMovePackageEntry } from './bot-move-package'
 import type { BotMoveChats } from './bot-move-chats'
 import { botMoveChecklist, type BotMoveFacts } from './bot-move-texts'
-import { botMoveChatJournalEntries } from './bot-move-chat-journal-runtime'
 import { botMoveRegistrationEntries, readBotMoveAutomations } from './bot-move-source-registrations'
 
 /** The row stores a package carries, at the schema version each is written in. */
@@ -286,10 +285,13 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
           },
           ...home.entries,
           ...transcripts.flatMap((chat) => chat.files),
-          // An upload a move before already put in the home is in it once.
-          ...(await botMoveChatJournalEntries(transcripts.map((chat) => chat.sessionId))).filter(
-            (entry) => !home.entries.some((own) => own.path === entry.path)
-          )
+          // An upload a move before already put in the home is in it once. Loaded here only: it
+          // reaches the native-chat host, which stays out of the startup chunks.
+          ...(
+            await (
+              await import('./bot-move-chat-journal-runtime')
+            ).botMoveChatJournalEntries(transcripts.map((chat) => chat.sessionId))
+          ).filter((entry) => !home.entries.some((own) => own.path === entry.path))
         ]
         const name = `${bot.move?.peerBot ?? bot.name}`.replace(/[^A-Za-z0-9_-]+/g, '-') || 'bot'
         const written = await writeBotMovePackage({

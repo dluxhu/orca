@@ -26,7 +26,6 @@ import { BotMovePackageError } from './bot-move-package'
 import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable-file-write'
 import { BotMoveChatsSchema } from './bot-move-chats'
 import { publishBotMoveChat, unpublishBotMoveChat } from './bot-move-chat-publish'
-import { noteBotMoveChatJournal } from './bot-move-chat-journal-runtime'
 import { botMoveInboxReceived, receiveBotMoveChunk } from './bot-move-orca-carry'
 import {
   botMoveChatPlacements,
@@ -206,6 +205,8 @@ async function unpack(
         actsFor: { actsFor: [...OWNER_ACTS_FOR] },
         resumeFrom: { providerSessionId: chat.providerSessionId }
       })
+      // Loaded here only: it reaches the native-chat host, which stays out of the startup chunks.
+      const { noteBotMoveChatJournal } = await import('./bot-move-chat-journal-runtime')
       await noteBotMoveChatJournal(runtime, {
         staging,
         oldSessionId: chat.sessionId,
