@@ -77,7 +77,7 @@ export function ProfileRow(props: {
   onShowInFinder: () => void
   /** "Restart service at login": the profile's serve LaunchAgent. */
   onStartAtLogin: (enabled: boolean) => void
-  /** Quit Completely: stops the profile's serve now; the settings stay. */
+  /** Quit Completely...: the profile's serve asks, then stops its sessions and itself; the settings stay. */
   onStop: () => void
   /** Starts the profile's serve now, without a window. */
   onStart: () => void
@@ -136,13 +136,13 @@ export function ProfileRow(props: {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {isDefault ? null : row.state === 'stopped' ? (
+            {row.state === 'stopped' ? (
               <DropdownMenuItem disabled={props.busy} onSelect={props.onStart}>
                 {t('profileManager.startInBackground', 'Start in background')}
               </DropdownMenuItem>
             ) : (
               <DropdownMenuItem disabled={props.busy} onSelect={props.onStop}>
-                {t('profileManager.quitCompletely', 'Quit Completely')}
+                {t('profileManager.quitCompletely', 'Quit Completely...')}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onSelect={props.onShowInFinder}>

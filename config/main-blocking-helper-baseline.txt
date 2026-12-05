@@ -69,7 +69,7 @@
 4 src/main/app-profiles/app-profile-missing-icon.ts # app profiles (fork): once at ready; getAppProfile and ownDockIcon cache their first read, runCli is async
 1 src/main/app-profiles/app-profile-serve-network.ts # app profiles (fork): getAppProfile, memoized, once when the serve runtime starts
 2 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready: the runtime pid and the LaunchAgent check
-3 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start
+5 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start; +2 the default app's serve start (item 82), one runtime file read
 2 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed and the missing-icon check, once when the store loads at ready
 10 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile and isProfileManagerApp read Info.plist and the marker once, memoized, before ready
 6 src/main/app-profiles/profile-manager-app.ts # app profiles (fork): the Profile Manager app's start, before ready: getAppProfile and the Info.plist read, memoized

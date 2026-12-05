@@ -1,18 +1,16 @@
-// The Profile Manager's changes of a profile's serve that run in its own process: Quit Completely
-// (kind `stop`) and Start in background. See docs/fork/profiles-design.md, section 4.
+// The Profile Manager's changes of a profile's serve: Quit Completely (kind `stop`) and Start in
+// background. See docs/fork/profiles-design.md, section 4.
+import { runProcess } from '@orca/process-host'
 import { readFile } from 'node:fs/promises'
+import { APP_SERVE_FILE, QUIT_COMPLETELY_ARG } from '../../shared/app-profiles/app-profile-paths'
 import type {
   AppProfileChange,
   AppProfileReply,
   AppProfileRow
 } from '../../shared/app-profiles/app-profile-rules'
 import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
-import { startProfileServe } from './app-profile-serve-start'
-import { serveStopTarget } from './app-profile-dock'
-import {
-  runServeServiceManager,
-  type ServeServiceRun
-} from '../../shared/remote-runtime/serve-supervisor/serve-service-unit-removal'
+import { readPidFile } from '../../cli/app-profiles/app-profile-list'
+import { DEFAULT_APP_ID, startProfileServe } from './app-profile-serve-start'
 
 type ServeChange = Extract<AppProfileChange, { kind: 'stop' | 'start' }>
 
@@ -29,22 +27,31 @@ async function runtimePid(userDataPath: string): Promise<number> {
   }
 }
 
+/** A new start of the app, whose request its serve gets (second-instance): Quit Completely... */
+async function askQuitCompletely(appPath: string): Promise<void> {
+  const { code, stderr } = await runProcess({
+    program: '/usr/bin/open',
+    args: ['-n', '-a', appPath, '--args', QUIT_COMPLETELY_ARG]
+  })
+  if (code !== 0) {
+    throw new Error(stderr.trim() || `open exited with ${code}`)
+  }
+}
+
 /**
- * Quit Completely (`stop`): a SIGTERM to the profile's serve supervisor (or a hand-started serve),
- * which stops the serve (its windows close) and exits cleanly, so a login job does not restart it; the settings stay, so the next login starts it again. Start: as an app start does,
- * without a window. Not for the default app, a desktop app.
+ * Quit Completely (`stop`): the app's serve runs its own Quit Completely... (owner, 2026-12-05):
+ * it asks, stops every terminal session, then stops itself through its supervisor, so a login job
+ * does not restart it; the settings stay. The Kill all of the sessions runs in that serve's window,
+ * so it is that serve's request, not a signal from here. Start: as an app start does, without a
+ * window. The default app only for its own serve: Orca leaves another launch agent's serve alone.
  */
 export async function changeProfileServe(
   change: ServeChange,
   rows: readonly AppProfileRow[],
-  deps: {
-    start?: typeof startProfileServe
-    kill?: (pid: number) => void
-    run?: ServeServiceRun
-  } = {}
+  deps: { start?: typeof startProfileServe; quitCompletely?: typeof askQuitCompletely } = {}
 ): Promise<AppProfileReply> {
   const row = rows.find((candidate) => candidate.id === change.id)
-  if (!row || row.id === 'default') {
+  if (!row) {
     return { ok: false, error: { message: `No profile "${change.id}".` } }
   }
   if (change.kind === 'start') {
@@ -55,7 +62,19 @@ export async function changeProfileServe(
   if (!(pid > 0)) {
     return { ok: false, error: { message: `"${row.name}" has no running server.` } }
   }
-  const target = await serveStopTarget(pid, deps.run ?? runServeServiceManager)
-  ;(deps.kill ?? ((process_: number) => process.kill(process_, 'SIGTERM')))(target)
-  return { ok: true, result: { id: row.id, pid: target } }
+  if (row.id === DEFAULT_APP_ID && readPidFile(row.userDataPath, APP_SERVE_FILE) !== pid) {
+    return {
+      ok: false,
+      error: {
+        message:
+          'This server was not started by the app or its Restart service at login, so Orca leaves it running. Stop it where it was started.'
+      }
+    }
+  }
+  try {
+    await (deps.quitCompletely ?? askQuitCompletely)(row.appPath)
+  } catch (error) {
+    return { ok: false, error: { message: error instanceof Error ? error.message : String(error) } }
+  }
+  return { ok: true, result: { id: row.id, pid } }
 }
