@@ -2,10 +2,12 @@
 // same calls and answers as Orca Cloud's (webhook-cloud-routes.ts), from the local store.
 import type { ConnectorResult } from '../../connector-cloud/connector-cloud-request'
 import type { WebhookCloudCalls } from '../webhook-cloud-routes'
+import {
+  webhookAdapterGeneratesSecret,
+  webhookAdapterTakesPastedSecret
+} from '../../../shared/bots/webhook-card-view'
+import { newSigningSecret, standardWebhookKey } from './local-webhook-signatures'
 import type { LocalCall, LocalHook, LocalWebhookStore } from './local-webhook-store'
-
-/** Signatures (setSecret) are not checked by local webhooks yet; the key alone admits a call. */
-export const LOCAL_SIGNATURES_UNSUPPORTED = 'local_webhook_signatures_unsupported'
 
 const answer = <T>(value: T): ConnectorResult<T> => ({ ok: true, value })
 const refuse = <T>(status: number, error: string): ConnectorResult<T> => ({
@@ -88,7 +90,22 @@ export function localWebhookCalls(deps: LocalWebhookRoutesDeps): WebhookCloudCal
         const cancelledCalls = await store.rotate(hookId, operationId, stopNow)
         return cancelledCalls === null ? refuse(404, 'not_found') : answer({ cancelledCalls })
       }),
-    setSecret: (hookId) => withHook(hookId, async () => refuse(400, LOCAL_SIGNATURES_UNSUPPORTED)),
+    setSecret: (hookId, { adapter, secret, generate }) =>
+      withHook(hookId, async () => {
+        // Generated or pasted, as the sender allows (webhook-card-view.ts).
+        const made = generate ? newSigningSecret() : secret
+        const allowed = generate
+          ? webhookAdapterGeneratesSecret(adapter)
+          : webhookAdapterTakesPastedSecret(adapter)
+        if (!made || !allowed || (adapter === 'standard' && !standardWebhookKey(made))) {
+          return refuse(400, 'invalid_secret')
+        }
+        const changed = await store.setSecret(hookId, adapter, made)
+        if (!changed) {
+          return refuse(404, 'not_found')
+        }
+        return answer(generate ? { secret: made } : {})
+      }),
     sample: (hookId, operationId) =>
       withHook(hookId, async (hook) => {
         // One sample per operation, also for a repeat that overlaps the first.

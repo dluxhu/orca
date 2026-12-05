@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { createServer, request, type Server } from 'node:http'
 import { tmpdir } from 'node:os'
@@ -89,6 +90,30 @@ describe('local webhook listener', () => {
     expect(missing.status).toBe(401)
     expect(await missing.text()).toBe(await missingUnknown.text())
     expect(received).toHaveLength(0)
+  })
+
+  it('with a secret set, takes only calls the sender signed; without one, the key alone', async () => {
+    const body = JSON.stringify({ action: 'opened' })
+    const signature = (secret: string) =>
+      `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`
+    const url = `/hooks/${hook.hookId}/${hook.key}`
+    expect((await post(url, body)).status).toBe(200)
+    // The store's own hook, which later calls update in place.
+    const secured = await store.setSecret(hook.hookId, 'github', 'test-signing-secret')
+    expect((await post(url, body)).status).toBe(404)
+    const tampered = await post(url, body, { 'x-hub-signature-256': signature('other secret') })
+    expect(tampered.status).toBe(404)
+    const signed = await post(url, body, {
+      'x-hub-signature-256': signature('test-signing-secret')
+    })
+    expect(signed.status).toBe(200)
+    expect(received).toHaveLength(2)
+    expect(await store.history(hook.hookId)).toContainEqual(
+      expect.objectContaining({ kind: 'refused', count: 2 })
+    )
+    const view = await store.view(secured ?? hook, base)
+    expect(view).toMatchObject({ adapter: 'github', lastCall: { signatureValid: true } })
+    expect(JSON.stringify(view)).not.toContain('test-signing-secret')
   })
 
   it('takes POST only', async () => {

@@ -422,11 +422,32 @@ describe('local webhook routes', () => {
     ).toMatchObject({ state: 'paused', epoch: 2 })
     expect((await new LocalWebhookStore(dir, () => now).hook(hook.hookId))?.state).toBe('paused')
   })
-  it('refuses sender signatures, and forgets a removed hook', async () => {
+  it('sets a sender secret as the sender allows, never shows it again, and forgets a removed hook', async () => {
     const hook = await mint()
+    const generated = await value(
+      routes.setSecret(hook.hookId, { operationId: 's-1', adapter: 'github', generate: true })
+    )
+    expect(generated.secret).toMatch(/^whsec_/)
+    expect(await value(routes.get(hook.hookId))).toMatchObject({ adapter: 'github' })
+    expect(JSON.stringify(await value(routes.get(hook.hookId)))).not.toContain(generated.secret)
+    // GitHub takes only a generated secret; Stripe only its own; Standard Webhooks only base64.
+    for (const body of [
+      { adapter: 'github', secret: 'pasted' },
+      { adapter: 'stripe', generate: true },
+      { adapter: 'standard', secret: 'whsec_not base64!' },
+      { adapter: 'stripe' }
+    ] as const) {
+      expect(await routes.setSecret(hook.hookId, { operationId: 's-2', ...body })).toMatchObject({
+        ok: false,
+        status: 400
+      })
+    }
     expect(
-      await routes.setSecret(hook.hookId, { operationId: 's-1', adapter: 'github', generate: true })
-    ).toMatchObject({ ok: false, status: 400 })
+      await value(
+        routes.setSecret(hook.hookId, { operationId: 's-3', adapter: 'stripe', secret: 'whsec_x' })
+      )
+    ).toEqual({})
+    expect((await new LocalWebhookStore(dir, () => now).hook(hook.hookId))?.secret).toBe('whsec_x')
     await value(routes.remove(hook.hookId))
     expect(await routes.get(hook.hookId)).toMatchObject({ ok: false, status: 404 })
     expect(await value(routes.list('b-1'))).toEqual({ hooks: [] })

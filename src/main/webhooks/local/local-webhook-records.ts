@@ -9,6 +9,7 @@ import type {
   WebhookView
 } from '../../../shared/connector-webhook-routes'
 import {
+  WEBHOOK_ADAPTERS,
   WEBHOOK_CALL_STATES,
   WEBHOOK_HOOK_ID_PATTERN,
   type WebhookCallState
@@ -29,9 +30,17 @@ export const LocalHook = lazyZodSchema(() =>
     mintOperationId: z.string().min(1),
     rotateOperationId: z.string().optional(),
     rotateCancelled: z.number().int().nonnegative().optional(),
+    // With both set, a call must carry this sender's valid signature too; without, the key alone admits it.
+    adapter: z.enum(WEBHOOK_ADAPTERS).optional(),
+    secret: z.string().min(1).optional(),
     // callId is the store's own, to tell which call is the last; the hook's view leaves it out.
     lastCall: z
-      .object({ at: z.number(), state: z.enum(WEBHOOK_CALL_STATES), callId: z.string().optional() })
+      .object({
+        at: z.number(),
+        state: z.enum(WEBHOOK_CALL_STATES),
+        callId: z.string().optional(),
+        signatureValid: z.boolean().optional()
+      })
       .nullable()
   })
 )
@@ -97,6 +106,22 @@ export const newHookId = (): string => `wh_${randomAlphanumeric(16)}`
 export const newCallId = (): string => `call_${randomAlphanumeric(20)}`
 export const newWebhookKey = (): string => `orcawh_${randomBytes(32).toString('base64url')}`
 
+/** A live hook with a fresh key, as a create makes it. */
+export function newLocalHook(operationId: string, automationId: string, botId: string): LocalHook {
+  return {
+    hookId: newHookId(),
+    automationId,
+    botId,
+    state: 'live',
+    epoch: 1,
+    keyGeneration: 1,
+    key: newWebhookKey(),
+    previousKeyExpiresAt: null,
+    mintOperationId: operationId,
+    lastCall: null
+  }
+}
+
 const digest = (text: string): Buffer => createHash('sha256').update(text).digest()
 
 /** Whether `candidate` is `key`, in time that doesn't depend on where they differ. */
@@ -138,7 +163,7 @@ export function historyRows(calls: LocalCall[], counters: LocalCounter[]): Webho
 export const PENDING: readonly WebhookCallState[] = ['queued', 'delivered']
 export const isPending = (call: LocalCall): boolean => PENDING.includes(call.state) && !call.runId
 
-/** A hook as every route answering one returns it; never its key. */
+/** A hook as every route answering one returns it; never its key or secret. */
 export function hookView(
   hook: LocalHook,
   pendingCalls: number,
@@ -155,10 +180,14 @@ export function hookView(
     hostGen: 1,
     keyGeneration: hook.keyGeneration,
     url: `${baseUrl}/hooks/${hook.hookId}`,
-    adapter: null,
+    adapter: hook.adapter ?? null,
     previousKeyExpiresAt: previousLive ? hook.previousKeyExpiresAt : null,
     lastCall: hook.lastCall
-      ? { at: hook.lastCall.at, state: hook.lastCall.state, signatureValid: false }
+      ? {
+          at: hook.lastCall.at,
+          state: hook.lastCall.state,
+          signatureValid: hook.lastCall.signatureValid ?? false
+        }
       : null,
     pendingCalls
   }

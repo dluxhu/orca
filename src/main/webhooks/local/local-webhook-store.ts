@@ -2,6 +2,7 @@
 // userData, each call's envelope in its own file. It answers what Orca Cloud keeps for a hook.
 import { readFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import type { WebhookAdapterId } from '../../../shared/connector-webhook-contract'
 import { WebhookEnvelope, type WebhookView } from '../../../shared/connector-webhook-routes'
 import {
   type StoredLocalWebhooks,
@@ -14,7 +15,7 @@ import {
   keyMatches,
   loadLocalWebhooks,
   newCallId,
-  newHookId,
+  newLocalHook,
   newWebhookKey,
   pruneSettledCalls,
   queuedCalls,
@@ -134,18 +135,7 @@ export class LocalWebhookStore {
       if (made) {
         return made
       }
-      const hook: LocalHook = {
-        hookId: newHookId(),
-        automationId,
-        botId,
-        state: 'live',
-        epoch: 1,
-        keyGeneration: 1,
-        key: newWebhookKey(),
-        previousKeyExpiresAt: null,
-        mintOperationId: operationId,
-        lastCall: null
-      }
+      const hook = newLocalHook(operationId, automationId, botId)
       data.hooks.push(hook)
       return hook
     })
@@ -167,6 +157,14 @@ export class LocalWebhookStore {
     })
     await this.removeEnvelopes(files)
     return hook
+  }
+
+  /** Sets the sender whose signature every later call must carry, with its secret. */
+  setSecret(hookId: string, adapter: WebhookAdapterId, secret: string): Promise<LocalHook | null> {
+    return this.inTurn((data) => {
+      const found = data.hooks.find((entry) => entry.hookId === hookId)
+      return found ? Object.assign(found, { adapter, secret }) : null
+    })
   }
 
   async remove(hookId: string): Promise<void> {
@@ -240,7 +238,7 @@ export class LocalWebhookStore {
     hook: LocalHook,
     call: Omit<LocalCall, 'callId' | 'hookId' | 'hasEnvelope' | 'epoch'>,
     envelope: WebhookEnvelope | null,
-    sender: { key?: string; deliveryId?: string } = {}
+    sender: { key?: string; deliveryId?: string; signatureValid?: boolean } = {}
   ): Promise<LocalCall | 'queue_full' | null> {
     const entry: LocalCall = {
       ...call,
@@ -275,7 +273,12 @@ export class LocalWebhookStore {
         data.deliveries = data.deliveries.filter((other) => other.at > at - REPLAY_MS)
         data.deliveries.push({ hookId: hook.hookId, id: deliveryHash(deliveryId), at })
       }
-      current.lastCall = { at: call.receivedAt, state: call.state, callId: entry.callId }
+      current.lastCall = {
+        at: call.receivedAt,
+        state: call.state,
+        callId: entry.callId,
+        ...(sender.signatureValid ? { signatureValid: true } : {})
+      }
       return pruneSettledCalls(data, hook.hookId)
     }).catch(async (error: unknown) => {
       await this.removeEnvelopes([entry])

@@ -15,6 +15,7 @@ import {
   withoutKeys,
   type LocalWebhookDeliverDeps
 } from './local-webhook-delivery'
+import { signatureValid } from './local-webhook-signatures'
 import type { LocalCall, LocalHook } from './local-webhook-store'
 
 // As Orca Cloud's WEBHOOK_ENVELOPE_LIMITS (connector-contract/src/webhook-envelope.ts).
@@ -37,7 +38,7 @@ const KEPT_HEADERS = [
   'x-request-id'
 ]
 // A sender's own delivery id: a repeat of one is dropped for a day.
-const DELIVERY_ID_HEADERS = ['x-github-delivery', 'idempotency-key']
+const DELIVERY_ID_HEADERS = ['x-github-delivery', 'webhook-id', 'idempotency-key']
 
 const TOO_LARGE_CLOSE_MS = 2000
 
@@ -205,6 +206,14 @@ export function createLocalWebhookHandler(
       tooLarge()
       return
     }
+    // With a secret set, the key alone no longer admits a call; a bad signature is a wrong key.
+    const { adapter, secret } = hook
+    const signed = adapter !== undefined && secret !== undefined
+    if (signed && !signatureValid(adapter, secret, req.headers, raw, now())) {
+      await deps.store.count(hook.hookId, 'refused')
+      notFound(res)
+      return
+    }
     const contentType = headerValue(req, 'content-type') ?? null
     const parsed = parseWebhookBody(contentType, raw.toString('utf8'))
     if (!parsed) {
@@ -243,16 +252,21 @@ export function createLocalWebhookHandler(
         send(res, 200, { status: 'duplicate' })
         return
       }
-      taken = await admit({ ...hook, epoch }, found, key, deliveryId, {
-        contentType,
-        body: parsed,
-        headers: Object.fromEntries(
-          KEPT_HEADERS.flatMap((name) => {
-            const value = headerValue(req, name)
-            return value === undefined ? [] : [[name, value]]
-          })
-        )
-      })
+      taken = await admit(
+        { ...hook, epoch },
+        found,
+        { key, deliveryId, signed },
+        {
+          contentType,
+          body: parsed,
+          headers: Object.fromEntries(
+            KEPT_HEADERS.flatMap((name) => {
+              const value = headerValue(req, name)
+              return value === undefined ? [] : [[name, value]]
+            })
+          )
+        }
+      )
     } finally {
       if (claim) {
         admitting.delete(claim)
@@ -279,8 +293,7 @@ export function createLocalWebhookHandler(
   const admit = async (
     hook: LocalHook,
     found: NonNullable<ReturnType<typeof hookAutomation>>,
-    key: string,
-    deliveryId: string | undefined,
+    { key, deliveryId, signed }: { key: string; deliveryId: string | undefined; signed: boolean },
     request: Pick<WebhookEnvelope, 'contentType' | 'headers' | 'body'>
   ): Promise<
     { call: LocalCall; status: 'queued' | 'ignored' | 'paused' } | 'queue_full' | null
@@ -296,7 +309,7 @@ export function createLocalWebhookHandler(
         hook,
         { receivedAt, state, ...(subject === undefined ? {} : { subject }) },
         state === 'queued' ? envelope : null,
-        { key, ...(deliveryId === undefined ? {} : { deliveryId }) }
+        { key, signatureValid: signed, ...(deliveryId === undefined ? {} : { deliveryId }) }
       )
       return call === 'queue_full' ? call : call && { call, status: state }
     }
