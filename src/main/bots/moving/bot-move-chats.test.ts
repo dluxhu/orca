@@ -5,12 +5,14 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   botMoveChatDestination,
   claudeTranscriptFileFor,
+  rehomeClaudeTranscript,
+  rehomeGrokSession
+} from './bot-move-chats'
+import {
   publishBotMoveChat,
   type BotMoveWrittenChat,
-  rehomeClaudeTranscript,
-  rehomeGrokSession,
   unpublishBotMoveChat
-} from './bot-move-chats'
+} from './bot-move-chat-publish'
 
 let folder: string
 
@@ -79,6 +81,44 @@ describe('re-homing a Claude transcript', () => {
     expect(await readFile(destination, 'utf8')).toBe(text)
   })
 
+  it('files a Droid transcript in the new home’s folder, its session start pointing there', async () => {
+    const oldHome = '/Users/a/.orca/bots/reviewer'
+    const newHome = '/home/b/.orca/bots/reviewer'
+    const source = join(folder, 'droid-source.jsonl')
+    const start = { type: 'session_start', id: 'd1', title: 'hi', cwd: oldHome }
+    const message = { type: 'message', message: { role: 'user', content: `in ${oldHome}` } }
+    await writeFile(source, `${JSON.stringify(start)}\n${JSON.stringify(message)}\n`)
+    const roots = {
+      claudeProjects: join(folder, 'claude'),
+      grokSessions: join(folder, 'grok'),
+      droidSessions: join(folder, 'droid')
+    }
+    const destination = botMoveChatDestination(
+      { agent: 'droid', providerSessionId: 'd1' },
+      newHome,
+      roots
+    )!
+    expect(destination).toBe(join(folder, 'droid', '-home-b-.orca-bots-reviewer', 'd1.jsonl'))
+    const written: BotMoveWrittenChat = {
+      agent: 'droid',
+      temp: `${destination}.orca-move-m1`,
+      destination
+    }
+    await publishBotMoveChat({ source, written, oldHome, newHome, owned: async () => {} })
+    const [first, second] = (await readFile(destination, 'utf8')).trimEnd().split('\n')
+    expect(JSON.parse(first!)).toEqual({ ...start, cwd: newHome })
+    expect(JSON.parse(second!)).toEqual(message)
+    expect(
+      botMoveChatDestination(
+        { agent: 'droid', providerSessionId: 'd1' },
+        `/${'x'.repeat(300)}`,
+        roots
+      )
+    ).toBeNull()
+    await unpublishBotMoveChat(written)
+    await expect(stat(destination)).rejects.toThrow()
+  })
+
   it('files a Grok session under the new home, its summary pointing there, the rest as it was', async () => {
     const oldHome = '/Users/a/.orca/bots/reviewer'
     const newHome = '/home/b/.orca/bots/reviewer'
@@ -96,7 +136,8 @@ describe('re-homing a Claude transcript', () => {
       newHome,
       {
         claudeProjects: join(folder, 'claude'),
-        grokSessions: join(folder, 'grok')
+        grokSessions: join(folder, 'grok'),
+        droidSessions: join(folder, 'droid')
       }
     )!
     expect(destination).toBe(join(folder, 'grok', encodeURIComponent(newHome), 's1'))

@@ -2,6 +2,7 @@
 // record that doesn't parse fails the step that reads it, never reads as no move.
 import * as z from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
+import { BOT_MOVE_CHAT_AGENTS } from './bot-move-chats'
 
 export const BotMoveStateSchema = lazyZodSchema(() =>
   z.object({
@@ -18,7 +19,7 @@ export const BotMoveStateSchema = lazyZodSchema(() =>
         chats: z.array(z.string()),
         written: z.array(
           z.object({
-            agent: z.enum(['claude', 'grok']),
+            agent: z.enum(BOT_MOVE_CHAT_AGENTS),
             temp: z.string(),
             destination: z.string(),
             placed: z.record(z.string(), z.string()).optional(),
@@ -27,7 +28,9 @@ export const BotMoveStateSchema = lazyZodSchema(() =>
         ),
         homeCopied: z.boolean().optional(),
         itemUids: z.array(z.string()),
-        workIds: z.array(z.string())
+        workIds: z.array(z.string()),
+        automationIds: z.array(z.string()).optional(),
+        lookAround: z.literal(true).optional()
       })
       .optional(),
     imported: z.literal(true).optional(),

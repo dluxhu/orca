@@ -7,7 +7,10 @@ export type BotMoveFacts = {
   linearWorkspaces: number
   github: boolean
   googleAccounts: boolean
+  /** Event automations: made again by the owner. */
   automations: string[]
+  /** Scheduled automations: made again, turned off, by the move. */
+  carriedAutomations?: string[]
   /** Folders in the home that are workspaces: not moved. */
   workspaces: string[]
   handedPairedWorkspaces: number
@@ -28,6 +31,11 @@ export function botMoveChecklist(facts: BotMoveFacts, target: string): string[] 
       : []),
     // Sealed under this computer's keychain, so they never travel: their names show in the bot's Tools.
     `Saved tool keys: paste each again on ${target}.`,
+    ...(facts.carriedAutomations?.length
+      ? [
+          `Automations come back turned off on ${target}; turn on each you want: ${facts.carriedAutomations.join(', ')}.`
+        ]
+      : []),
     ...(facts.automations.length
       ? [`Automations: create again on ${target}: ${facts.automations.join(', ')}.`]
       : []),

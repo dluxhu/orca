@@ -5,7 +5,7 @@ import type { Bot } from '../../../shared/bot-types'
 import { type BotMove, BotMoveStateError, nextBotMove } from '../../../shared/bots/bot-move'
 import type { BotMoveFromParams, BotMovePeerParams } from '../../../shared/bots/bot-move-params'
 import { BotMoveError, type BotMoveBotEdit } from './bot-move-flow'
-import type { BotMoveWrittenChat } from './bot-move-chats'
+import type { BotMoveWrittenChat } from './bot-move-chat-publish'
 
 /** What the target keeps about a move outside the bot record: who started it and the package's key. */
 export type BotMoveTargetState = {
@@ -38,6 +38,10 @@ export type BotMoveUnpacking = {
   written: BotMoveWrittenChat[]
   itemUids: string[]
   workIds: string[]
+  /** Automations made again, turned off; absent in a record from the first builds. */
+  automationIds?: string[]
+  /** The carried look-around record was laid in: undo forgets the new bot's. */
+  lookAround?: true
 }
 
 export const EMPTY_BOT_MOVE_UNPACKING: BotMoveUnpacking = {

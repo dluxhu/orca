@@ -3,7 +3,8 @@
 // into, and the unpack that lays the old bot's home, chats and rows under the new bot.
 import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { copyPath } from '../../../shared/copy-path'
 import * as z from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
@@ -25,19 +26,17 @@ import { botMoveNewRowIds } from './bot-move-row-ids'
 import { readBotMovePackage } from './bot-move-package-read'
 import { BotMovePackageError } from './bot-move-package'
 import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable-file-write'
-import { botMoveCodexRolloutPath, codexRolloutDestination } from './bot-move-codex-chats'
-import { structuredAgentRuntimeMetadata } from '../../runtime/agent-session/installation/structured-agent-runtime-metadata'
-import {
-  type BotMoveChat,
-  BotMoveChatsSchema,
-  botMoveChatDestination,
-  botMoveGrokSessionPath,
-  botMoveTranscriptPath,
-  publishBotMoveChat,
-  unpublishBotMoveChat
-} from './bot-move-chats'
+import { BotMoveChatsSchema } from './bot-move-chats'
+import { publishBotMoveChat, unpublishBotMoveChat } from './bot-move-chat-publish'
+import { botMoveChatPlacements } from './bot-move-chat-placements'
 import { resolveGrokSessionsDir } from '../../../shared/agent-hook-listener/providers/grok/grok-session-paths'
 import { BOT_MOVE_GENERATED_HOME_FILES } from './bot-move-home'
+import {
+  layBotMoveRegistrations,
+  readBotMoveRegistrations,
+  readJson,
+  undoBotMoveRegistrations
+} from './bot-move-target-registrations'
 import { BotMoveHeldMailSchema, botMoveFolder, botMoveRowSchemas } from './bot-move-source-runtime'
 import { botMoveStartedTurn } from './bot-move-texts'
 
@@ -79,10 +78,6 @@ async function inboxPackage(moveId: string): Promise<string> {
   return join(inbox, names[0]!)
 }
 
-async function readJson<T>(path: string, schema: z.ZodType<T>): Promise<T> {
-  return schema.parse(JSON.parse(await readFile(path, 'utf8')))
-}
-
 /** Back to the home as bots.create made it: the move's files out, the starter files back. */
 async function resetHome(bot: Bot, home: string): Promise<void> {
   for (const name of await readdir(home).catch(() => [])) {
@@ -108,6 +103,7 @@ async function undoUnpack(
   if (done.workIds.length > 0) {
     await runtime.botWork.moveStore().dropMoveRows(done.workIds)
   }
+  await undoBotMoveRegistrations(runtime, bot, done)
   for (const sessionId of done.chats) {
     await closeBotSession(runtime, sessionId).catch(() => undefined)
   }
@@ -127,38 +123,6 @@ async function forgetUnpackLeftovers(moveId: string): Promise<void> {
       await rm(join(botMoveFolder(moveId), name), { recursive: true, force: true })
     }
   }
-}
-
-/** Each file or folder a carried chat places here, by its package path; null when the chat can't
- *  be placed for this home (it starts fresh). */
-async function botMoveChatPlacements(
-  runtime: OrcaRuntimeService,
-  chat: BotMoveChat,
-  home: string,
-  roots: { claudeProjects: string; grokSessions: string }
-): Promise<{ source: string; destination: string }[] | null> {
-  if (chat.agent === 'codex') {
-    const codexHome = await botMoveCodexHome(runtime)
-    return codexHome && chat.codexRollouts
-      ? chat.codexRollouts.map((homePath) => ({
-          source: botMoveCodexRolloutPath(chat, homePath),
-          destination: codexRolloutDestination(codexHome, homePath)
-        }))
-      : null
-  }
-  const destination = botMoveChatDestination(chat, home, roots)
-  const source = chat.agent === 'claude' ? botMoveTranscriptPath(chat) : botMoveGrokSessionPath(chat)
-  return destination ? [{ source, destination }] : null
-}
-
-/** The Codex home a bot's new chat resumes from here: the account home a new chat picks. */
-async function botMoveCodexHome(runtime: OrcaRuntimeService): Promise<string | null> {
-  const accountHome = await runtime.resolveStructuredAgentAccountHome('codex')
-  const store = structuredAgentRuntimeMetadata('codex')?.transcriptImport?.conversationStore({
-    accountHome,
-    launchEnv: process.env
-  })
-  return store ? dirname(store) : null
 }
 
 async function unpack(
@@ -199,6 +163,7 @@ async function unpack(
     const held = await readJson(join(staging, 'mail', 'held.json'), BotMoveHeldMailSchema)
     const work = await readJson(join(staging, 'rows', 'work.json'), BotMoveRowsSchema)
     const items = await readJson(join(staging, 'rows', 'items.json'), BotMoveItemRowsSchema)
+    const registrations = await readBotMoveRegistrations(staging)
     await record({ homeCopied: true })
     await copyPath(join(staging, 'home'), home, { recursive: true, force: true }).catch(
       (error: NodeJS.ErrnoException) => {
@@ -211,7 +176,8 @@ async function unpack(
     let homeChat: string | null = null
     const roots = {
       claudeProjects: claudeProjectsHostDirs()[0]!,
-      grokSessions: resolveGrokSessionsDir()
+      grokSessions: resolveGrokSessionsDir(),
+      droidSessions: join(homedir(), '.factory', 'sessions')
     }
     // A chat on another agent than the bot's can't be adopted as the bot's: it starts fresh.
     for (const chat of carried.chats.filter((entry) => entry.agent === bot.agent)) {
@@ -270,6 +236,13 @@ async function unpack(
     const rekey = { ids, fallbackChatId, newIds, ownerBotId: moveRecord.botId }
     await runtime.botWork.moveStore().importMoveRows(work, rekey)
     const numbers = await runtime.botItems.store().importMoveRows(items, rekey)
+    await layBotMoveRegistrations(runtime, registrations, {
+      bot,
+      moveId: state.moveId,
+      chatIds: ids,
+      done,
+      record
+    })
     // Kept in the home, so the first turn's facts and the held mail survive a turn that can't start.
     await writeFile(
       join(home, BOT_MOVE_NOTE_FILE),

@@ -1,8 +1,10 @@
-// The old bot's chats as a move carries them: Claude's transcript, Grok's session folder or Codex's
-// rollouts, found
+// The old bot's chats as a move carries them: Claude's or Droid's transcript, Grok's session folder
+// or Codex's rollouts, found
 // from Orca's own records of the bot's chats, never from a path a client sends.
 import { lstat, readdir } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { DROID_TRANSCRIPT_IMPORT } from '../../droid/droid-transcript-import'
 import type { Bot } from '../../../shared/bot-types'
 import { botOfHomeWorkspace } from '../../../shared/bots/bot-homes'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
@@ -62,9 +64,16 @@ export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: B
     if (!isBotMoveChatAgent(agent) || agent !== bot.agent || !providerSessionId) {
       continue
     }
-    const path = await resolveSessionFilePath(agent, providerSessionId, { cwd: home }).catch(
-      () => null
-    )
+    const path = await (
+      agent === 'droid'
+        ? DROID_TRANSCRIPT_IMPORT.findTranscript({
+            providerSessionId,
+            store: join(homedir(), '.factory', 'sessions'),
+            launchEnv: process.env,
+            workspaceCwd: home
+          })
+        : resolveSessionFilePath(agent, providerSessionId, { cwd: home })
+    ).catch(() => null)
     if (!path) {
       continue
     }
@@ -81,9 +90,9 @@ export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: B
       })
       continue
     }
-    // Claude keeps one transcript; Grok a session folder, its summary beside the history.
+    // Claude and Droid keep one transcript; Grok a session folder, its summary beside the history.
     const files =
-      agent === 'claude'
+      agent !== 'grok'
         ? [{ path: botMoveTranscriptPath(chat), sourcePath: path }]
         : await folderEntries(dirname(path), botMoveGrokSessionPath(chat))
     if (files.length > 0) {

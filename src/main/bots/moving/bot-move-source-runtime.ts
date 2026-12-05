@@ -33,6 +33,7 @@ import { botMoveBotChats, readBotMoveTranscripts } from './bot-move-source-chats
 import { writeBotMovePackage, type BotMovePackageEntry } from './bot-move-package'
 import type { BotMoveChats } from './bot-move-chats'
 import { botMoveChecklist, type BotMoveFacts } from './bot-move-texts'
+import { botMoveRegistrationEntries, readBotMoveAutomations } from './bot-move-source-registrations'
 
 /** The row stores a package carries, at the schema version each is written in. */
 export function botMoveRowSchemas(): Record<string, number> {
@@ -62,14 +63,14 @@ export async function readBotMoveFacts(
   bot: Bot
 ): Promise<BotMoveFacts> {
   const home = await readBotMoveHome(botHomeFolder(bot)).catch(() => null)
+  const automations = readBotMoveAutomations(runtime, bot)
   return {
     slackWorkspaces: botSlackApps(bot).length,
     linearWorkspaces: botLinearWorkspaces(bot).length,
     github: bot.github !== null,
     googleAccounts: bot.google === true,
-    automations: (runtime.requireStore().listAutomations?.() ?? [])
-      .filter((automation) => automation.bot?.botId === bot.id)
-      .map((automation) => automation.name),
+    automations: automations.eventNames,
+    carriedAutomations: automations.carried.map((automation) => automation.name),
     workspaces: home?.workspaces ?? [],
     handedPairedWorkspaces: bot.handedPairedWorkspaces?.length ?? 0
   }
@@ -275,6 +276,7 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
             })
           },
           { path: 'record/chats.json', bytes: json(chats) },
+          ...botMoveRegistrationEntries(runtime, bot),
           { path: 'mail/held.json', bytes: json(await readHeldMail(moveId)) },
           {
             path: 'rows/items.json',

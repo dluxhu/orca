@@ -3,8 +3,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { writeCodexHistoryFixture } from '../../native-chat/agent-session-journal/history-import/codex-history-test-fixture'
-import { botMoveCodexRolloutPath, codexRolloutDestination, readCodexChatRollouts } from './bot-move-codex-chats'
-import { publishBotMoveChat, unpublishBotMoveChat, type BotMoveWrittenChat } from './bot-move-chats'
+import {
+  botMoveCodexRolloutPath,
+  codexRolloutDestination,
+  readCodexChatRollouts
+} from './bot-move-codex-chats'
+import {
+  publishBotMoveChat,
+  unpublishBotMoveChat,
+  type BotMoveWrittenChat
+} from './bot-move-chat-publish'
 
 const PARENT = '11111111-1111-4111-8111-111111111111'
 const FORK = '22222222-2222-4222-8222-222222222222'
