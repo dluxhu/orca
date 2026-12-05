@@ -85,8 +85,11 @@ function useHomeWorkspaceBots(workspaceId: string | null): readonly Bot[] {
   return useBots(botsEnabled && parseWorkspaceKey(workspaceId ?? '')?.type === 'folder')
 }
 
-export function useBotForWorkspace(workspaceId: string | null): Bot | null {
-  return findBotByWorkspace(useHomeWorkspaceBots(workspaceId), workspaceId)
+export function useBotForWorkspace(
+  workspaceId: string | null,
+  hostId?: ExecutionHostId
+): Bot | null {
+  return findBotByWorkspace(useHomeWorkspaceBots(workspaceId), workspaceId, hostId)
 }
 
 const NO_BOTS: readonly Bot[] = []
