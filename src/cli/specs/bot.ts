@@ -6,6 +6,7 @@ import {
 import type { CommandSpec } from '../discovery/command-spec'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
 import { SLACK_MARKDOWN, SLACK_MENTION, TEXT_FILE } from './slack'
+import { BOT_MOVE_COMMAND_SPECS } from './bot-move'
 
 const BOT_NOTES = ['A bot lives on the computer that runs the command, in ~/.orca/bots/<name>.']
 
@@ -186,6 +187,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'Run it from your chat. The file is JSON: {"app","name","created":[{"kind":"soul|memory|abilities|automations|tools|other","what","detail"?}],"stayed":[...],"paused":<schedules created paused>}.'
     ]
   },
+  ...BOT_MOVE_COMMAND_SPECS,
   {
     path: ['bot', 'tools'],
     summary:

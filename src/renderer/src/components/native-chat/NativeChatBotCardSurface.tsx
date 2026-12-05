@@ -6,6 +6,7 @@ import type {
   NativeChatMessageBotCard
 } from '../../../../shared/native-chat/bot-cards/native-chat-bot-card-kind'
 import { NativeChatBotCreateOfferCard } from './NativeChatBotCreateOfferCard'
+import { NativeChatBotMoveCard } from './NativeChatBotMoveCard'
 import { NativeChatBotRequestCard } from './NativeChatBotRequestCard'
 import { NativeChatConnectorOfferCard } from './NativeChatConnectorOfferCard'
 import { NativeChatImportDoneCard } from './NativeChatImportDoneCard'
@@ -50,7 +51,8 @@ const DESKTOP_BOT_CARDS: {
   composioSetup: (card, { fallback }) => <ComposioSetupChatCard card={card} fallback={fallback} />,
   createOffer: (offer, { messageId, fallback }) => (
     <NativeChatBotCreateOfferCard offer={offer} messageId={messageId} fallback={fallback} />
-  )
+  ),
+  move: (card) => <NativeChatBotMoveCard card={card} />
 }
 
 function drawCard<K extends NativeChatBlockBotCardKind>(

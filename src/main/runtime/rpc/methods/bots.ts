@@ -46,6 +46,11 @@ import { orcaSignInServer } from '../../../bots/orca-sign-in-server'
 import { refuseUnsavedFolderDrafts } from '../../repositories/folder-workspace-deletion'
 
 async function updateBot(params: BotUpdateParams, context: RpcContext) {
+  if (params.updates.paused === false && botInMove(context, params.botId)) {
+    throw new InvalidArgumentError(
+      'This bot is moving: it resumes once its move is done or cancelled.'
+    )
+  }
   if (params.updates.slackMirror !== undefined) {
     ownerOnly(context, 'Only the owner can change what posts to Slack')
   }
@@ -85,6 +90,10 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
     })
   }
   return { bot }
+}
+
+function botInMove(context: RpcContext, botId: string): boolean {
+  return context.runtime.bots.list().some((bot) => bot.id === botId && bot.move !== undefined)
 }
 
 /** New Home Chat: from Orca, a script, or the bot's own Home Chat, whatever started its turn. */
