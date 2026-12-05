@@ -10,8 +10,8 @@ describe("a profile serve's Quit items (fork)", () => {
     const onQuitServeCompletely = vi.fn()
     const items = createAppMenuQuitItems({ onQuit, onQuitServeCompletely }, 'Orca - Work')
     expect(items.map((item) => item.label)).toEqual(['Quit Completely', 'Quit Orca - Work'])
-    const click = (index: number): unknown =>
-      Reflect.apply(items[index].click ?? (() => {}), undefined, [])
+    // The handlers ignore the menu item, window and event that Electron passes.
+    const click = (index: number): void => (items[index].click as (() => void) | undefined)?.()
     click(0)
     expect(onQuitServeCompletely).toHaveBeenCalledTimes(1)
     click(1)

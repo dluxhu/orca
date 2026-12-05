@@ -3,6 +3,7 @@ import {
   SERVE_LAUNCHD_LABEL_PREFIX,
   serveProfileSuffix
 } from '../../../../shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
+import { associatedBundleIdsXml } from '../../../../shared/app-profiles/app-profile-login-items'
 
 export type ServeServiceManager = 'launchd' | 'systemd'
 
@@ -104,18 +105,6 @@ function xml(value: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
-}
-
-/**
- * Fork patch (app profiles): System Settings > Login Items lists the job under these apps' names
- * and icons, not as a bare `orca`. Inserted after the Label.
- */
-export function associatedBundleIdsXml(ids: readonly string[]): string {
-  if (ids.length === 0) {
-    return ''
-  }
-  const strings = ids.map((id) => `    <string>${xml(id)}</string>`).join('\n')
-  return `  <key>AssociatedBundleIdentifiers</key>\n  <array>\n${strings}\n  </array>\n`
 }
 
 function renderLaunchAgent(
