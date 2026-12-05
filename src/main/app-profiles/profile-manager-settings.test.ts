@@ -27,7 +27,6 @@ describe('ownAppProfile', () => {
       otherPorts: [],
       defaultPort: 6769,
       serverRuns: false,
-      keepRunning: false,
       openAtLogin: false
     })
     rows[1] = row('work', 'background', 6768)

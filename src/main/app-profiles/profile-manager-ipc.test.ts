@@ -229,7 +229,6 @@ describe('Profile Manager IPC', () => {
       otherPorts: [6832, 6864],
       defaultPort: 6768,
       serverRuns: false,
-      keepRunning: null,
       openAtLogin: false
     })
   })

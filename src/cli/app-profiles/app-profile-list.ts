@@ -5,7 +5,6 @@ import { homedir } from 'node:os'
 import { basename, join, dirname } from 'node:path'
 import {
   appProfilesRoot,
-  KEEP_RUNNING_FILE,
   OPEN_AT_LOGIN_FILE,
   PROFILE_WINDOW_FILE,
   locateAppProfileApp,
@@ -43,7 +42,7 @@ export type AppProfileListDeps = {
 
 export type ServeServiceUnit = {
   label: string
-  /** The LaunchAgent: "Keep running in the background" is on while its file exists. */
+  /** The LaunchAgent: "Restart service at login" is on while its file exists. */
   unitPath: string
 }
 
@@ -286,11 +285,7 @@ export async function listAppProfiles(
         startAtLogin: existsSync(
           serveServiceUnitOf(row.userDataPath, row.id === 'default', home).unitPath
         ),
-        openAtLogin: existsSync(join(row.userDataPath, OPEN_AT_LOGIN_FILE)),
-        // The default app is a desktop app: a Quit quits it, so it has no such setting.
-        ...(row.id === 'default'
-          ? {}
-          : { keepRunning: existsSync(join(row.userDataPath, KEEP_RUNNING_FILE)) })
+        openAtLogin: existsSync(join(row.userDataPath, OPEN_AT_LOGIN_FILE))
       }
     })
   )

@@ -113,7 +113,7 @@ describe('orca serve service', () => {
     ])
   })
 
-  it('a terminal serve of a profile writes its login job and keeps it running (fork)', async () => {
+  it('a terminal serve of a profile writes its login job (fork)', async () => {
     const d = deps('darwin')
     await mkdir(join(home, 'profile'), { recursive: true })
     await writeFile(join(home, 'profile', 'orca-app-profile.json'), JSON.stringify({ id: 'work' }))
@@ -125,7 +125,8 @@ describe('orca serve service', () => {
     expect(content).toContain('<string>--refuse-public</string>')
     // Written, not started.
     expect(calls).toEqual([])
-    expect(existsSync(join(home, 'profile', 'keep-running-in-background'))).toBe(true)
+    // Only "Restart service at login": Quit never stops a profile's serve.
+    expect(existsSync(join(home, 'profile', 'keep-running-in-background'))).toBe(false)
   })
 
   it('a terminal serve of the default app changes nothing (fork)', async () => {

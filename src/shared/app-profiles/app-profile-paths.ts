@@ -18,11 +18,6 @@ export const APP_PROFILES_ROOT_ENV = 'ORCA_PROFILES_ROOT'
 export const PROFILE_MANAGER_ARG = '--orca-profile-manager'
 /** Overrides the folder that holds the profile apps. */
 export const APP_PROFILES_APPS_DIR_ENV = 'ORCA_PROFILES_APPS_DIR'
-/**
- * In a profile's userData: "Keep running in the background" is on while it exists. Then a Quit
- * closes the windows and the profile's serve keeps running; else a Quit stops the serve.
- */
-export const KEEP_RUNNING_FILE = 'keep-running-in-background'
 /** In an app's userData: its own "Open app at login" (the macOS login item) is on. A copy for the Profile Manager. */
 export const OPEN_AT_LOGIN_FILE = 'open-at-login'
 /**

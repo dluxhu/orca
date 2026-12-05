@@ -108,7 +108,6 @@ export function profileCommandArgs(
     case 'start-at-login':
       // "Restart service at login": only the LaunchAgent file (RunAtLoad); nothing starts or stops.
       return serviceArgs(change.id, change.enabled ? 'install' : 'uninstall', extra.service)
-    case 'keep-running':
     case 'stop':
     case 'start':
       throw new Error(`${change.kind} runs in this process, not as a command.`)
@@ -153,7 +152,7 @@ export async function changeAppProfile(change: AppProfileChange): Promise<AppPro
     }
     // A test root must stick in the new bundle, so that a Dock launch finds it.
     const pinRoot = profilesRoot() !== appProfilesRoot({})
-    if (change.kind === 'keep-running' || change.kind === 'stop' || change.kind === 'start') {
+    if (change.kind === 'stop' || change.kind === 'start') {
       return await changeProfileServe(change, (await readAppProfilesState()).rows)
     }
     let service: StartAtLoginTarget | undefined

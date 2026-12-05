@@ -1598,10 +1598,6 @@
         "label": "Restart service at login",
         "description": "Starts this profile's server at login, without a window, so your phone, remote clients and bots can connect."
       },
-      "keepRunning": {
-        "label": "Keep running in the background",
-        "description": "When you quit, this profile's server keeps running without a window. Off: Quit stops it."
-      },
       "openAtLogin": {
         "label": "Open app at login",
         "description": "Opens this app with a window when you log in, as Options > Open at Login in the Dock does."
@@ -31905,7 +31901,7 @@
     "defaultThisApp": "Default · this app",
     "open": "Open",
     "show": "Show",
-    "stop": "Stop",
+    "quitCompletely": "Quit Completely",
     "startInBackground": "Start in background",
     "more": "More actions for {{name}}",
     "showInFinder": "Show in Finder",
@@ -31975,7 +31971,6 @@
       "portNear": "The server of another Orca app can use the 31 ports after its own. It can take this port first."
     },
     "restartAtLogin": "Restart service at login",
-    "keepRunning": "Keep running in the background",
     "openAtLogin": "Open app at login (in its Settings)",
     "defaultName": "Default"
   },

@@ -75,9 +75,7 @@ export function ProfileRow(props: {
   onShowInFinder: () => void
   /** "Restart service at login": the profile's serve LaunchAgent. */
   onStartAtLogin: (enabled: boolean) => void
-  /** "Keep running in the background": a Quit keeps the profile's serve running. */
-  onKeepRunning: (enabled: boolean) => void
-  /** Stops the profile's serve now; the settings stay. */
+  /** Quit Completely: stops the profile's serve now; the settings stay. */
   onStop: () => void
   /** Starts the profile's serve now, without a window. */
   onStart: () => void
@@ -137,7 +135,7 @@ export function ProfileRow(props: {
               </DropdownMenuItem>
             ) : (
               <DropdownMenuItem disabled={props.busy} onSelect={props.onStop}>
-                {t('profileManager.stop', 'Stop')}
+                {t('profileManager.quitCompletely', 'Quit Completely')}
               </DropdownMenuItem>
             )}
             <DropdownMenuItem onSelect={props.onShowInFinder}>
@@ -154,15 +152,6 @@ export function ProfileRow(props: {
             <DropdownMenuCheckboxItem checked={row.openAtLogin === true} disabled>
               {t('profileManager.openAtLogin', 'Open app at login (in its Settings)')}
             </DropdownMenuCheckboxItem>
-            {row.keepRunning === undefined ? null : (
-              <DropdownMenuCheckboxItem
-                checked={row.keepRunning}
-                disabled={props.busy}
-                onCheckedChange={(checked) => props.onKeepRunning(checked === true)}
-              >
-                {t('profileManager.keepRunning', 'Keep running in the background')}
-              </DropdownMenuCheckboxItem>
-            )}
             {isDefault ? null : (
               <>
                 <DropdownMenuSeparator />
