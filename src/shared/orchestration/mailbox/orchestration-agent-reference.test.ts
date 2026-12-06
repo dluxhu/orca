@@ -22,6 +22,15 @@ describe('splitAgentReferenceNotes', () => {
     })
   })
 
+  it('splits a note sent before v1.4.292, with double-quoted placeholders', () => {
+    const note =
+      '[Orca chat "C": orca_session_id:chat_aaaaaaaa — message it with orca orchestration send --to orca_session_id:chat_aaaaaaaa --subject "<topic>" --body "<message>"]'
+    expect(splitAgentReferenceNotes(`hi @C\n\n${note}`)).toEqual({
+      body: 'hi @C',
+      mentions: [{ label: 'C', kind: 'chat' }]
+    })
+  })
+
   it('splits only the last blank line from the notes', () => {
     const note = agentReferenceNote('A', 'term_a1', 'terminal')
     expect(splitAgentReferenceNotes(`p1\n\np2 @A\n\n${note}`)).toEqual({
