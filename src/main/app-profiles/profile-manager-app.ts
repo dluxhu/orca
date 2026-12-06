@@ -76,12 +76,9 @@ export function runProfileManagerApp(): boolean {
   }
   registerProfileManagerIpc()
   // A renderer blocks on a sync call until it gets a reply. This mode loads no settings, so the
-  // window keeps the system theme. It has no browser guests to discard.
+  // window keeps the system theme.
   ipcMain.on('settings:get-sync', (event) => {
     event.returnValue = null
-  })
-  ipcMain.on('browser:reserveGuestDiscard', (event) => {
-    event.returnValue = false
   })
   void app.whenReady().then(() => {
     if (smoke) {

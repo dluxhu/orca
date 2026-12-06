@@ -4,7 +4,9 @@ export const FORK_IDENTITY = {
   // The `.dlux` suffix keeps checks for `com.stablyai.orca.*` children working.
   appId: 'com.stablyai.orca.dlux',
   // The GitHub repository whose releases feed the auto-updater.
-  releaseRepo: 'dluxhu/orca'
+  releaseRepo: 'dluxhu/orca',
+  // The Developer ID team that signs and notarizes fork release builds.
+  macTeamId: 'KQ2G2FL823'
 } as const
 
 /** Puts the fork name in place of the word `Orca` in a visible label, such as "About Orca". */

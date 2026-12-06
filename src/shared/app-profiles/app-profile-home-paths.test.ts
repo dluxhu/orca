@@ -208,6 +208,26 @@ const ALLOWED: Allowed[] = [
   {
     file: 'src/main/bots/bot-home.ts',
     reason: "the default profile's bots folder; a profile keeps its bots in its userData"
+  },
+  {
+    file: 'src/main/ai-vault/discovery/session-scanner-roots.ts',
+    line: "const defaultHome = join(homedir(), '.copilot')",
+    reason: 'the next line reads COPILOT_HOME, which a profile sets'
+  },
+  {
+    file: 'src/main/rate-limits/providers/copilot/copilot-cli-config.ts',
+    line: "join(homedir(), '.copilot', 'config.json')",
+    reason: 'the lines before read COPILOT_HOME, which a profile sets'
+  },
+  {
+    file: 'src/main/antigravity/remote-hook-install.ts',
+    line: '${home}/.orca/agent-hooks',
+    reason: "a remote host's home, read on that host"
+  },
+  {
+    file: 'src/main/qwen-code/qwen-config-dir.ts',
+    line: "join(cliHome, '.qwen')",
+    reason: 'cliHome is QWEN_CLI_HOME'
   }
 ]
 
