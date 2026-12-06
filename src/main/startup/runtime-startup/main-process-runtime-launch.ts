@@ -7,6 +7,7 @@ import {
 import { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { resolveServePinnedBindHost } from '../serve-launch/serve-pinned-bind-host'
 import { serveNetworkOf } from '../../app-profiles/app-profile-serve-network'
+import { installProfileDockMenu } from '../../app-profiles/app-profile-dock'
 import { isOrcadSidecarLaunch } from '../../window/activation/foreground-activation-policy'
 import type { MainWindowOpenOptions } from '../../window/main-window/main-window-contracts'
 import { registerLazyMobileHandlers } from '../../ipc/register-lazy-mobile-handlers'
@@ -59,6 +60,7 @@ function installRuntimeRpc(
   })
   // Fork patch (app profiles): a profile serve stays on loopback until pairing.
   const network = serveNetworkOf(serveOptions)
+  const installRemoteHooks = state.core.installRemoteManagedAgentHooks
   const runtimeRpc = new OrcaRuntimeRpcServer({
     runtime,
     // Pairing must use pre-setName canonical userData or restarts can lose devices.
@@ -66,6 +68,11 @@ function installRuntimeRpc(
     enableWebSocket: true,
     // STA-2370: desktop stays loopback until pairing; serve explicitly opts into remote access and E2E needs harness-wide bind.
     exposeNetworkByDefault: network.exposeNetworkByDefault || isE2E,
+    onRemoteRuntimeClientReady: installRemoteHooks && {
+      notify: installRemoteHooks,
+      // A default serve link is also used by local browsers. A configured address can front a tunnel.
+      includeForwardedPairings: serveOptions === null || Boolean(serveOptions.pairingAddress)
+    },
     ...(pinnedBindHost !== undefined ? { pinnedBindHost } : {}),
     ...(serveOptions
       ? {
@@ -90,7 +97,9 @@ function installRuntimeRpc(
   })
   state.core.runtimeRpc = runtimeRpc
   runtime.setAgentSenderPeerKey(() => runtimeRpc.getE2EEPublicKey())
-  runtimeRpc.setMobileDesktopRelayHosts(createRuntimeEnvironmentMobileRelayHosts())
+  runtimeRpc.setMobileDesktopRelayHosts(
+    createRuntimeEnvironmentMobileRelayHosts(() => state.nativeSettings ?? state.store)
+  )
   registerLazyMobileHandlers(runtimeRpc, {
     getRelayStatus: getDesktopRelayStatus,
     consumePendingUnpairedDeviceAuthFailure: (webContentsId) => {
@@ -104,6 +113,17 @@ function installRuntimeRpc(
       }
       state.core.pendingUnpairedDeviceAuthFailure = false
       return true
+    },
+    consumePendingPairingNotifications: (webContentsId) => {
+      if (
+        !state.mainWindow ||
+        state.mainWindow.isDestroyed() ||
+        state.mainWindow.webContents.id !== webContentsId ||
+        state.core.pendingDesktopPairingNotifications.length === 0
+      ) {
+        return []
+      }
+      return state.core.pendingDesktopPairingNotifications.splice(0)
     }
   })
   // Pairing and revocation complete in main with no renderer call, so push them to open lists.
@@ -112,6 +132,23 @@ function installRuntimeRpc(
       state.mainWindow.webContents.send('mobile:devicesChanged')
     }
   })
+  // Surface CLI-minted pairing offers and first-time device connections on desktop.
+  if (!serveOptions) {
+    runtimeRpc.setOnDesktopPairingNotification((notification) => {
+      const queue = state.core.pendingDesktopPairingNotifications
+      const existingIndex = queue.findIndex((item) => item.deviceId === notification.deviceId)
+      if (existingIndex !== -1) {
+        queue.splice(existingIndex, 1)
+      }
+      queue.push(notification)
+      if (queue.length > 8) {
+        queue.splice(0, queue.length - 8)
+      }
+      if (state.mainWindow && !state.mainWindow.isDestroyed()) {
+        state.mainWindow.webContents.send('mobile:pairingNotification')
+      }
+    })
+  }
   // Repeated direct-auth failures need a re-pairing explanation rather than silent nonconnection.
   runtimeRpc.setOnUnpairedDeviceAuthFailure(() => {
     // Retain the one-shot across the runtime-start/renderer-mount race.
@@ -245,6 +282,8 @@ export async function initializeMainProcessRuntimeLaunch(
   }
   beginChatJournalStartup(runtime, serveOptions !== null)
   app.on('activate', options.handleMacAppActivation)
+  // Fork patch (app profiles): Open Window and Stop on the Dock tile of a profile's serve.
+  installProfileDockMenu(options.handleMacAppActivation, () => state.mainWindow)
   if (serveOptions) {
     const { launchServeMode } = await import('./launch-serve-mode')
     await launchServeMode(runtime, runtimeRpc, serveOptions)

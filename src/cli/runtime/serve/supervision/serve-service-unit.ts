@@ -3,6 +3,7 @@ import {
   SERVE_LAUNCHD_LABEL_PREFIX,
   serveProfileSuffix
 } from '../../../../shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
+import { associatedBundleIdsXml } from '../../../../shared/app-profiles/app-profile-login-items'
 
 export type ServeServiceManager = 'launchd' | 'systemd'
 
@@ -31,6 +32,8 @@ export type ServeServiceInput = {
   refusePublic?: boolean
   /** More variables for the service, for example an app profile's HOME. */
   env?: Record<string, string>
+  /** Fork patch (app profiles): apps that Login Items lists the launchd job under. */
+  associatedBundleIds?: string[]
 }
 
 /** Service logs must never contain a live pairing offer. */
@@ -83,7 +86,7 @@ export function renderServeService(input: ServeServiceInput): ServeServiceSpec {
       name,
       unitPath: join(input.homeDir, 'Library', 'LaunchAgents', `${name}.plist`),
       logPath,
-      content: renderLaunchAgent(name, argv, env, logPath)
+      content: renderLaunchAgent(name, argv, env, logPath, input.associatedBundleIds)
     }
   }
   const name = suffix ? `orca-serve-${suffix}.service` : 'orca-serve.service'
@@ -108,7 +111,8 @@ function renderLaunchAgent(
   label: string,
   argv: string[],
   env: Record<string, string>,
-  logPath: string
+  logPath: string,
+  associatedBundleIds: readonly string[] = []
 ): string {
   const strings = (values: string[]): string =>
     values.map((value) => `    <string>${xml(value)}</string>`).join('\n')
@@ -122,7 +126,7 @@ function renderLaunchAgent(
 <dict>
   <key>Label</key>
   <string>${xml(label)}</string>
-  <key>ProgramArguments</key>
+${associatedBundleIdsXml(associatedBundleIds)}  <key>ProgramArguments</key>
   <array>
 ${strings(argv)}
   </array>
