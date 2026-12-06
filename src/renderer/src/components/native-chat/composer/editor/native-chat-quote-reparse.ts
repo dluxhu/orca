@@ -35,3 +35,8 @@ export function replacePromptText(tr: Transaction, from: number, to: number, sli
   reparseQuoteChips(tr)
   tr.setMeta('preventUpdate', true)
 }
+
+/** Typed and pasted text is text: a `>` line in it stays text, not a quote chip. */
+export function literalText(text: string): ReturnType<typeof promptTextContent> {
+  return promptTextContent(text, { literal: true })
+}
