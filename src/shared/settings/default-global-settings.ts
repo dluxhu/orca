@@ -11,10 +11,7 @@ import {
 } from '../source-control/ai/settings/source-control-ai-settings'
 import { DEFAULT_APP_ICON_ID } from '../app-lifecycle/identity/app-icon'
 import { DEFAULT_OPEN_IN_APPLICATIONS } from '../editor/launch/open-in-applications'
-import {
-  DEFAULT_NATIVE_CHAT_BACKGROUND_IDLE_STOP_MINUTES,
-  DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES
-} from '../native-chat/settings/native-chat-idle-stop'
+import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
 import { DEFAULT_BROWSER_MEMORY_SAVER_HOURS } from '../browser/guest-lifecycle/browser-memory-saver'
 import { DEFAULT_DISABLED_TUI_AGENTS } from '../agent-launch/catalog/tui-agent-selection'
 import { UI_LANGUAGE_SYSTEM } from '../i18n/ui-language'
@@ -167,7 +164,7 @@ export function buildDefaultSettings(args: {
     nativeChatAutoContinueAfterUsageLimit: true,
     nativeChatAutoContinueAfterUsageLimitDefaultedOn: true,
     nativeChatIdleStopMinutes: DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES,
-    nativeChatBackgroundIdleStopMinutes: DEFAULT_NATIVE_CHAT_BACKGROUND_IDLE_STOP_MINUTES,
+    nativeChatIdleCompaction: true,
     nativeChatInlineVisuals: true,
     nativeChatLinkPreviews: true,
     nativeChatOpenedPullRequests: true,
@@ -217,6 +214,8 @@ export function buildDefaultSettings(args: {
     floatingTerminalTriggerLocation: 'floating-button',
     notifications: args.notifications,
     diffDefaultView: 'inline',
+    diffGuessFileEncoding: true,
+    diffFileEncoding: 'utf8',
     diffWordWrap: false,
     diffShowWhitespace: false,
     diffCollapseUnchangedRegions: false,
@@ -228,6 +227,7 @@ export function buildDefaultSettings(args: {
     activeCodexManagedAccountId: null,
     activeCodexManagedAccountIdsByRuntime: { host: null, wsl: {} },
     claudeManagedAccounts: [],
+    providerAccountOrder: {},
     activeClaudeManagedAccountId: null,
     terminalScopeHistoryByWorktree: true,
     terminalHiddenViewParking: true,
@@ -236,9 +236,12 @@ export function buildDefaultSettings(args: {
     terminalHiddenWorktreeRetentionBudget: true,
     browserGuestWorktreeRetentionBudget: true,
     browserMemorySaverHours: DEFAULT_BROWSER_MEMORY_SAVER_HOURS,
+    agentBrowserUseEnabled: true,
+    giteaApiBaseUrl: null,
     terminalMainSideEffectAuthority: true,
     terminalHiddenDeliveryGate: true,
     terminalModelQueryAuthority: true,
+    terminalHiddenOutputTailReplay: true,
     defaultTuiAgent: null,
     disabledTuiAgents: [...DEFAULT_DISABLED_TUI_AGENTS],
     pluginSystemEnabled: true,
@@ -268,8 +271,8 @@ export function buildDefaultSettings(args: {
     minimaxUsageModels: 'general',
     minimaxEndpoint: 'overseas',
     zcodePlanSite: 'zai',
+    geminiCliOAuthEnabled: false,
     claudeOAuthUsageEnabled: true,
-    antigravityUsageEnabled: false,
     agentCmdOverrides: {},
     // Arguments hold only the user's own text; the permission flag comes from the choice below.
     agentDefaultArgs: {},

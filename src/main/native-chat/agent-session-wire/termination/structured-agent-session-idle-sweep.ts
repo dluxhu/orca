@@ -51,12 +51,19 @@ export type StructuredAgentSessionIdleSweepDeps = {
   viewed?: (sessionId: string) => boolean
 }
 
+/** What the host passes in; the sweep supplies the rest. */
+export type StructuredAgentSessionIdleSweepHostDeps = Pick<
+  StructuredAgentSessionIdleSweepDeps,
+  'intervalMs' | 'idleMs' | 'backgroundIdleMs'
+>
+
 export type StructuredAgentSessionChildWorkReads = {
   /** Ended-generation turns/prompts cannot retain children; null means no held conversation. */
   currentWork: () => Promise<JournalWorkAnswer<'child-work'> | null>
   /** Provider evidence; bounded stores may have refused a record. */
   childWorkOpen: () => boolean
-  hasOpenDispatch: () => boolean
+  /** Orchestration dispatch custody; omitted when only live child-process work blocks eviction. */
+  hasOpenDispatch?: () => boolean
   providerHoldsDispatch: () => boolean
 }
 
@@ -68,7 +75,7 @@ export function structuredAgentSessionChildHasOpenWork(
   return (
     work?.activeTurn === true ||
     reads.childWorkOpen() ||
-    reads.hasOpenDispatch() ||
+    reads.hasOpenDispatch?.() === true ||
     reads.providerHoldsDispatch() ||
     work?.actionablePrompt === true
   )
@@ -120,10 +127,10 @@ export class StructuredAgentSessionIdleSweep {
 
   /** Stop now what a sweep past the window would, for a finished run nobody watches; Never keeps
    *  it. `anyway` also stops a viewed or Never chat's idle agent, e.g. after an account switch. */
-  async release(sessionId: string, anyway = false): Promise<void> {
+  async release(sessionId: string, anyway = false, onlyAccountKey?: string): Promise<void> {
     const window = (): 0 | null => (anyway ? 0 : this.releaseWindow(sessionId))
     if (!this.deps.isDisposed() && window() === 0) {
-      await this.sweepSession(sessionId, 0, window)
+      await this.sweepSession(sessionId, 0, window, onlyAccountKey)
     }
   }
 
@@ -150,10 +157,17 @@ export class StructuredAgentSessionIdleSweep {
   private async sweepSession(
     sessionId: string,
     agentIdleMs: number | null,
-    release?: () => 0 | null
+    release?: () => 0 | null,
+    onlyAccountKey?: string
   ): Promise<void> {
     const unconfirmed = await this.deps.serialize(sessionId, () =>
-      this.tickUnderSerialize(sessionId, release ? release() : agentIdleMs, null, !!release)
+      this.tickUnderSerialize(
+        sessionId,
+        release ? release() : agentIdleMs,
+        null,
+        !!release,
+        onlyAccountKey
+      )
     )
     if (!unconfirmed) {
       return
@@ -169,7 +183,8 @@ export class StructuredAgentSessionIdleSweep {
           sessionId,
           release ? release() : this.idleWindow(sessionId),
           unconfirmed,
-          !!release
+          !!release,
+          onlyAccountKey
         )
       } else if (this.deps.sessions.get(sessionId)?.child === unconfirmed) {
         this.deps.sessions.touch(sessionId)
@@ -182,10 +197,14 @@ export class StructuredAgentSessionIdleSweep {
     sessionId: string,
     agentIdleMs: number | null,
     confirmed: RunningChild | null,
-    releasing = false
+    releasing = false,
+    onlyAccountKey?: string
   ): Promise<RunningChild | null> {
     const session = this.deps.sessions.get(sessionId)
     if (!session || this.deps.isDisposed()) {
+      return null
+    }
+    if (onlyAccountKey !== undefined && session.child?.accountKey !== onlyAccountKey) {
       return null
     }
     // Wall-clock idle counts sleep, so it never ends a start its own deadline still times.
