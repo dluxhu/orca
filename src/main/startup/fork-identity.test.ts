@@ -20,7 +20,8 @@ describe('Orca @dLux fork identity', () => {
     expect(FORK_IDENTITY).toEqual({
       productName: 'Orca @dLux',
       appId: 'com.stablyai.orca.dlux',
-      releaseRepo: 'dluxhu/orca'
+      releaseRepo: 'dluxhu/orca',
+      macTeamId: 'KQ2G2FL823'
     })
   })
 

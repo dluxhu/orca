@@ -9,9 +9,9 @@ profile. Use one of the two apps at a time.
 Get the app from the [releases](https://github.com/dluxhu/orca/releases). The app updates
 itself from the same releases.
 
-The app is signed with a Developer ID, but Apple did not notarize it. macOS blocks the first
-start. The releases are for Apple Silicon (arm64) Macs only. To open it: in Finder, Control-click the app, select **Open**, then select
-**Open** again.
+The releases are for Apple Silicon (arm64) Macs only. Since 1.4.292-dlux.1 the app is signed with
+a Developer ID and notarized by Apple, so it opens like any downloaded app. On the first start,
+macOS asks once to let Orca @dLux use the "orca Safe Storage" Keychain item: select **Always Allow**.
 
 ## How it is different from official Orca
 
@@ -41,7 +41,6 @@ Features:
 - **Send with Cmd+Enter.** An option in Settings > Chat > Behavior: Enter adds a new line, and Cmd+Enter (Ctrl+Enter off macOS) sends ([#23](https://github.com/dluxhu/orca/pull/23)).
 - **Show raw.** A "Show raw" button in a chat's title bar opens a panel with the exact messages sent to the agent and what comes back. A {} button under each reply opens the panel at that reply's entries and highlights them; a second click closes it ([#33](https://github.com/dluxhu/orca/pull/33)).
 - **Plain bare #numbers in chat.** A project setting, "Link bare #numbers in chat" (on by default). Turn it off, and a bare `#123` or `PR #123` in a chat stays text; `owner/repo#123` still links ([#39](https://github.com/dluxhu/orca/pull/39)).
-- **Automatic compaction divider.** When Claude Code compacts its context on its own, the chat shows a "Context compacted automatically" divider, also after the chat is read again from the Claude transcript ([#40](https://github.com/dluxhu/orca/pull/40)).
 - **Sender names across Orcas.** The "Message from" card of mail from a chat on another Orca names that chat, and a click on it opens the chat on its Orca ([#41](https://github.com/dluxhu/orca/pull/41)).
 - **Time passed in the usage format.** The status bar usage format (Settings > Appearance > Usage format) has `{5h.time%}`, the share of the window already passed (or still left, when usage percentages show Remaining), and `{5h.total}`, the window length, also for `7d`, `fable` and `30d`. For example, `{5h} of {5h.time%} {5h.reset}` shows "45% of 60% 2h" ([#55](https://github.com/dluxhu/orca/pull/55)).
 - **Local webhooks.** A bot's webhooks work without an Orca account: Settings > Automations > Local webhooks turns on a listener on this computer's own port (pick the interface and the port; an optional Public URL, for example a NetBird or Tailscale address, is what Copy URL gives). Each webhook has its own key, in the URL or as a Bearer token; calls run the bot's automation as Orca Cloud webhooks do ([#57](https://github.com/dluxhu/orca/pull/57)).
@@ -58,7 +57,6 @@ Fixes:
 - A chat adopts a Claude conversation that moved into its workspace after it started elsewhere ([#17](https://github.com/dluxhu/orca/pull/17)).
 - The macOS `orca` command starts the app even when its executable is not named "Orca" ([#18](https://github.com/dluxhu/orca/pull/18)).
 - Register says when it replaces the `orca` command link of another Orca app ([#19](https://github.com/dluxhu/orca/pull/19)).
-- In a paired server's chat, a bot on this computer picked with `@` shows as a chip, not as raw text ([#54](https://github.com/dluxhu/orca/pull/54)).
 - `orca computer` works: the macOS Computer Use helper trusts the Orca @dLux apps (the default app and profile apps).
 
 [docs/fork/PATCHES.md](../docs/fork/PATCHES.md) has the release order and the upstream state of each patch.
