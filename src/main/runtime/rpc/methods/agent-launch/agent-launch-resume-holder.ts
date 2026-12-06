@@ -4,6 +4,7 @@ import type { AgentSessionWireRefusal } from '../../../../../shared/agent-sessio
 import type { StructuredAgentId } from '../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import { structuredAgentSessionTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
+import { callerTabPerson } from '../../../../bots/team-share/teammate-rules'
 
 /** A resume whose conversation a chat without a live owner holds opens that chat, so one chat
  *  holds each conversation. A live owner, another workspace or another agent keeps the refusal. */
@@ -42,6 +43,8 @@ export async function openReleasedHolder(
   }
   const revealed = await host.revealSession(owner.sessionId)
   await context.runtime.publishStructuredAgentSessionTab({
+    // As a reveal does: the tab is the caller's.
+    person: callerTabPerson(context.callerScope),
     workspaceId: revealed.workspaceId,
     sessionId: revealed.sessionId,
     agent: revealed.agent,

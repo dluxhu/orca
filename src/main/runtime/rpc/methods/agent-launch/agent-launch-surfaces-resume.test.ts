@@ -89,6 +89,7 @@ describe('agent launch chat surface', () => {
       fence: 23
     })
     expect(publishStructuredAgentSessionTab).toHaveBeenCalledWith({
+      person: 'owner',
       workspaceId: 'wt-1',
       sessionId: 'claude_old',
       agent: 'claude',
