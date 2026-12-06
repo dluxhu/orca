@@ -3,16 +3,12 @@ import type { GlobalSettings } from './global-settings-types'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 import { HOST_OWNED_INTEGRATIONS, type HostOwnedIntegration } from './host-owned-integrations'
 import type { OrderedAccountProvider } from '../agent-accounts/provider-account-order'
-// Fork patch: one import line, so the local webhook settings fit under max-lines.
+// Fork patch: namespace imports, so the fork's host settings fit under max-lines.
 import * as accountOrder from './provider-account-order-schema'
 import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
 import { localWebhookHostSettings } from '../webhooks/local-webhook-host-settings'
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
-import {
-  DEFAULT_TERMINAL_THEME_DARK,
-  DEFAULT_TERMINAL_THEME_LIGHT,
-  TERMINAL_THEME_NAME_MAX_LENGTH
-} from '../terminal-themes/terminal-theme-defaults'
+import * as themes from '../terminal-themes/terminal-theme-defaults'
 
 /** Where a setting is saved: on the host the Settings picker names, or on the computer showing Settings. */
 export type SettingScope = 'host' | 'this-computer'
@@ -170,8 +166,8 @@ const HostOwnedSettingsSchema = z.object({
   // Launches the host starts itself (CLI, orchestration workers); desktop launches send their own.
   agentDefaultSurface: z.enum(['chat', 'terminal']),
   // Unbounded catalog check omitted so custom/plugin and newer-host theme IDs survive mixed versions.
-  terminalThemeDark: z.string().max(TERMINAL_THEME_NAME_MAX_LENGTH),
-  terminalThemeLight: z.string().max(TERMINAL_THEME_NAME_MAX_LENGTH),
+  terminalThemeDark: z.string().max(themes.TERMINAL_THEME_NAME_MAX_LENGTH),
+  terminalThemeLight: z.string().max(themes.TERMINAL_THEME_NAME_MAX_LENGTH),
   terminalUseSeparateLightTheme: z.boolean(),
   // Retired with Orca's Antigravity server; still accepted so older clients' updates don't fail.
   antigravityGoogleSignIn: z.enum(['auto', 'agy', 'orca']),
@@ -209,8 +205,8 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   nativeChatInheritShellEnvironment: true,
   nativeChatShellEnvironmentVariables: [],
   agentDefaultSurface: 'terminal',
-  terminalThemeDark: DEFAULT_TERMINAL_THEME_DARK,
-  terminalThemeLight: DEFAULT_TERMINAL_THEME_LIGHT,
+  terminalThemeDark: themes.DEFAULT_TERMINAL_THEME_DARK,
+  terminalThemeLight: themes.DEFAULT_TERMINAL_THEME_LIGHT,
   terminalUseSeparateLightTheme: true,
   antigravityGoogleSignIn: 'auto',
   antigravityServerAutoUpdateEnabled: true,
