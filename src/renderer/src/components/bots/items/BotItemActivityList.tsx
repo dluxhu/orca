@@ -31,7 +31,8 @@ import {
 import { BOT_ITEM_ACTOR, BOT_ITEM_EVENT_BODY, BotItemEventCard } from './BotItemEventCard'
 import type { BotItemPendingComments } from '../../../../../shared/bots/bot-item-pending-comments'
 import { botItemPendingWordsBesideAnswers } from '../../../../../shared/bots/bot-item-sent-answers'
-import { NATIVE_CHAT_QUOTE_SOURCE_PROPS } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
+import { nativeChatQuoteSourceProps } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
+import { BotItemActivityChips, botItemActivityQuoteSource } from './BotItemActivityChips'
 import { NativeChatMessageTimestamp } from '../../native-chat/messages/rows/NativeChatMessageTimestamp'
 
 type WorkerEntry = Extract<BotItemActivityEntry, { kind: 'worker' }>
@@ -228,94 +229,97 @@ export function BotItemActivityList({
     }
     return <BotItemEventCard bot={bot} item={item} event={entry.event} />
   }
+  const quoteSource = botItemActivityQuoteSource(bot, item.uid)
   // The rail runs through the cards' avatar column; each card sits on the panel fill over it.
   return (
     <BotItemOwnFaceProvider bot={bot}>
-      <div
-        ref={list}
-        // Comments and events quote into the item's comment box, as replies do into chat's composer.
-        {...NATIVE_CHAT_QUOTE_SOURCE_PROPS}
-        onPointerDownCapture={keepTouched}
-        onKeyDownCapture={keepTouched}
-        onClickCapture={keepTouched}
-        className="@container/item-activity relative flex flex-col before:absolute before:inset-y-2.5 before:left-[25.5px] before:w-px before:bg-foreground/12"
-      >
-        {shown.map((entry, index) => {
-          const row = rows[index]!
-          const drawn = isDrawn(row, index)
-          return (
-            <div
-              key={entry.key}
-              {...{ [BOT_ITEM_ACTIVITY_SLOT_ATTRIBUTE]: entry.key }}
-              {...(entry.kind === 'comment'
-                ? { [BOT_ITEM_COMMENT_SLOT_ATTRIBUTE]: entry.event.id }
-                : null)}
-              // Not drawn: the slot itself is the gap, so the reader anchor holds a node that stays.
-              style={drawn ? undefined : { height: gapHeight(row) }}
-              className={drawn ? undefined : GAP}
-            >
-              {drawn ? activityRow(entry) : null}
-            </div>
-          )
-        })}
-        {item.status === 'waiting' && item.wait ? (
-          <BotItemWaitCard
-            bot={bot}
-            item={item}
-            // Orca's own move has no face: the card keeps its Waiting glyph.
-            event={
-              waitEntry?.kind === 'event' && waitEntry.event.actor.kind !== 'orca'
-                ? waitEntry.event
-                : undefined
-            }
-            text={item.wait.text}
-            at={item.wait.at}
-          />
-        ) : null}
-        {/* Last, as sent: never placed by this machine's clock among the host's events. */}
-        {pending?.shown.map((sending) => {
-          const { event, failed, intent } = sending
-          const shown = intent && quickReplies?.sent?.get(intent.askId)
-          const ask = intent
-            ? entries.find((entry) => entry.kind === 'comment' && entry.event.id === intent.askId)
-            : undefined
-          const onLines =
-            intent &&
-            shown &&
-            ask?.kind === 'comment' &&
-            ask.answers &&
-            intent.answers.every(
-              (words, index) =>
-                !words ||
-                (shown[index] === words &&
-                  (!ask.answers?.[index] ||
-                    (intent.shape.decisions.length > 1 && ask.byOrder?.[index])))
+      <BotItemActivityChips bot={bot} quoteSource={quoteSource}>
+        <div
+          ref={list}
+          // Comments and events quote into the item's comment box, as replies do into chat's composer.
+          {...nativeChatQuoteSourceProps(quoteSource)}
+          onPointerDownCapture={keepTouched}
+          onKeyDownCapture={keepTouched}
+          onClickCapture={keepTouched}
+          className="@container/item-activity relative flex flex-col before:absolute before:inset-y-2.5 before:left-[25.5px] before:w-px before:bg-foreground/12"
+        >
+          {shown.map((entry, index) => {
+            const row = rows[index]!
+            const drawn = isDrawn(row, index)
+            return (
+              <div
+                key={entry.key}
+                {...{ [BOT_ITEM_ACTIVITY_SLOT_ATTRIBUTE]: entry.key }}
+                {...(entry.kind === 'comment'
+                  ? { [BOT_ITEM_COMMENT_SLOT_ATTRIBUTE]: entry.event.id }
+                  : null)}
+                // Not drawn: the slot itself is the gap, so the reader anchor holds a node that stays.
+                style={drawn ? undefined : { height: gapHeight(row) }}
+                className={drawn ? undefined : GAP}
+              >
+                {drawn ? activityRow(entry) : null}
+              </div>
             )
-          const beside = onLines ? botItemPendingWordsBesideAnswers(sending) : null
-          return (
-            <BotItemCommentCard
-              key={event.id}
+          })}
+          {item.status === 'waiting' && item.wait ? (
+            <BotItemWaitCard
               bot={bot}
               item={item}
-              entry={beside === null ? { event } : { event, beside }}
-              failed={
-                failed
-                  ? {
-                      retry: () => pending.retry(event.id),
-                      discard: () => pending.discard(event.id)
-                    }
+              // Orca's own move has no face: the card keeps its Waiting glyph.
+              event={
+                waitEntry?.kind === 'event' && waitEntry.event.actor.kind !== 'orca'
+                  ? waitEntry.event
                   : undefined
               }
+              text={item.wait.text}
+              at={item.wait.at}
             />
-          )
-        })}
-      </div>
-      {entries.some((entry) => entry.kind !== 'worker' && entry.kind !== 'event') ||
-      pending?.shown.length ? null : (
-        <p className="pt-0.5 text-xs leading-[18px] text-muted-foreground">
-          {t('bots.items.activity.noComments', 'No comments yet.')}
-        </p>
-      )}
+          ) : null}
+          {/* Last, as sent: never placed by this machine's clock among the host's events. */}
+          {pending?.shown.map((sending) => {
+            const { event, failed, intent } = sending
+            const shown = intent && quickReplies?.sent?.get(intent.askId)
+            const ask = intent
+              ? entries.find((entry) => entry.kind === 'comment' && entry.event.id === intent.askId)
+              : undefined
+            const onLines =
+              intent &&
+              shown &&
+              ask?.kind === 'comment' &&
+              ask.answers &&
+              intent.answers.every(
+                (words, index) =>
+                  !words ||
+                  (shown[index] === words &&
+                    (!ask.answers?.[index] ||
+                      (intent.shape.decisions.length > 1 && ask.byOrder?.[index])))
+              )
+            const beside = onLines ? botItemPendingWordsBesideAnswers(sending) : null
+            return (
+              <BotItemCommentCard
+                key={event.id}
+                bot={bot}
+                item={item}
+                entry={beside === null ? { event } : { event, beside }}
+                failed={
+                  failed
+                    ? {
+                        retry: () => pending.retry(event.id),
+                        discard: () => pending.discard(event.id)
+                      }
+                    : undefined
+                }
+              />
+            )
+          })}
+        </div>
+        {entries.some((entry) => entry.kind !== 'worker' && entry.kind !== 'event') ||
+        pending?.shown.length ? null : (
+          <p className="pt-0.5 text-xs leading-[18px] text-muted-foreground">
+            {t('bots.items.activity.noComments', 'No comments yet.')}
+          </p>
+        )}
+      </BotItemActivityChips>
     </BotItemOwnFaceProvider>
   )
 }
