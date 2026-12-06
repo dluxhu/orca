@@ -40,6 +40,7 @@ import { claudeForkForRewind } from '../transcripts/claude-rewind-fork'
 import { copyClaudeConversation } from '../transcripts/claude-conversation-copy'
 import { catchUpClaudeGoneRun } from '../transcripts/claude-gone-run-catch-up'
 import { ClaudeConversationNaming } from '../conversation-naming/claude-conversation-naming'
+import { ClaudeRemoteControl, type ClaudeAdapterDeps } from './claude-structured-remote-control'
 import { syncClaudePromptSuggestionPause } from './claude-prompt-suggestion-pause'
 import * as keptPermission from '../relay/claude-kept-permission'
 
@@ -52,11 +53,12 @@ export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAda
   private readonly pendingBackgroundWrites = new Set<Promise<void>>()
   private readonly exitLifecycle: claudeExit.ClaudeExitLifecycle
   private readonly naming: ClaudeConversationNaming | undefined
+  private readonly remote = new ClaudeRemoteControl(this.sessions, () => this.deps)
   /** Sessions a reader shows prompt suggestions for; a process for any other is paused. */
   private readonly suggestionReaders = new Set<string>()
   private readonly childWork: ClaudeChildWorkPublisher
 
-  constructor(private readonly deps: ClaudeStructuredSessionAdapterDeps) {
+  constructor(private readonly deps: ClaudeAdapterDeps) {
     const { namingInputs: snapshot, requestTimeoutMs: timeoutMs } = deps
     this.childWork = new ClaudeChildWorkPublisher(deps, (id) => this.sessions.get(id))
     this.naming = snapshot && new ClaudeConversationNaming({ snapshot, timeoutMs })
@@ -234,9 +236,13 @@ export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAda
       endings: this.endings,
       deps: this.deps,
       emit: (session, event) => this.emit(session, event),
+      afterOpen: this.remote.afterOpen(request.sessionId),
       promptSuggestionsWanted: (sessionId) => this.suggestionReaders.has(sessionId),
       publishChildWork: this.publishChildWork.bind(this)
     })
+  remoteControl = this.remote.control
+  turnOnRemoteControlAtOpen = this.remote.atOpen
+  confirmIdle = this.remote.confirmIdle
   noteModelPick = (input: { sessionId: string; fence: number }) =>
     claudeOptions.noteClaudeModelPick(this.sessions, input, this.emit.bind(this))
   readOptions = (input: { sessionId: string; fence: number }) =>

@@ -46,7 +46,7 @@ import {
 import { normalizeNewTabMenuLayout } from '../../../../shared/new-tab-menu/new-tab-menu-layout'
 import { hostNativeChatDefaults } from '../../../../shared/native-chat/settings/native-chat-providers'
 import { projectSourceControlLaunchRecipes } from './runtime-client-source-control-ai-projection'
-import { projectHostOwnedSettings } from '../../../../shared/settings/host-owned-settings'
+import { projectHostClientSettings } from './runtime-client-host-settings'
 
 /** Which Orca cloud services this host registered; headless hosts register none. */
 export type RuntimeSharingServicePresence = {
@@ -77,7 +77,7 @@ export class RuntimeClientSettingsController {
     const launchProfile = composeAgentLaunchProfile(settings, process.platform)
     return {
       // Withheld without a service: clients treat absence as "ask the host", which names the real cause.
-      ...projectHostOwnedSettings(settings, [
+      ...projectHostClientSettings(settings, [
         ...(this.sharingServices?.artifacts() === false
           ? (['artifactSharingEnabled'] as const)
           : []),
