@@ -1,6 +1,7 @@
 import { ORCA_LAYOUT_OWNER_IS_MAIN } from '../../shared/workspace-layout/layout-owner-switch'
 import { formatLayoutOwnerArgument } from '../../shared/workspace-layout/layout-owner-startup'
 import { wslHostsWindowArguments } from '../wsl/host-lifecycle/wsl-host-gate'
+import { appProfileWindowArguments } from '../app-profiles/app-profile-window-arguments'
 
 /** Substituted by the dark builds (config/dark-build-switches.cjs); undeclared elsewhere. */
 declare const ORCA_LAYOUT_OWNER: 'window' | 'main' | undefined
@@ -9,10 +10,11 @@ declare const ORCA_LAYOUT_OWNER: 'window' | 'main' | undefined
 export function sharedPreloadWindowArguments(): string[] {
   // oxlint-disable-next-line unicorn/no-typeof-undefined -- undeclared outside dark builds; a bare read throws.
   if (typeof ORCA_LAYOUT_OWNER === 'undefined' || ORCA_LAYOUT_OWNER !== 'main') {
-    return wslHostsWindowArguments()
+    return [...appProfileWindowArguments(), ...wslHostsWindowArguments()]
   }
   return [
     formatLayoutOwnerArgument(ORCA_LAYOUT_OWNER_IS_MAIN ? 'main' : 'window'),
+    ...appProfileWindowArguments(),
     ...wslHostsWindowArguments()
   ]
 }

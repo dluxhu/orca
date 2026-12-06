@@ -6,6 +6,7 @@ import { isPlainObject } from '../agent-hooks/installation/configuration/hooks-j
 import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
 import { readObservedFileSync } from '../filesystem/file-content-observation'
 import { withTrustDirectory } from '../qoder/workspace-trust'
+import { agentHomeDirIn } from '../../shared/app-profiles/app-profile-homes'
 import { qwenTrustConfigDir } from './qwen-config-dir'
 
 /** text is null when the file does not exist. */
@@ -39,7 +40,11 @@ export function markQwenWorkspaceTrusted(
   } catch {
     // Missing paths retain their supplied spelling.
   }
-  const configDir = qwenTrustConfigDir(env, home)
+  // Upstream's Qwen 1.0 rule; with none of its variables set, an app profile's own Qwen folder.
+  const configDir =
+    env.QWEN_CONFIG_DIR || env.QWEN_CLI_HOME || env.QWEN_HOME
+      ? qwenTrustConfigDir(env, home)
+      : agentHomeDirIn(home, 'QWEN_HOME', '.qwen')
   const settingsPath = join(configDir, 'settings.json')
   const settings = readJsoncObject(settingsPath)
   const updated = settings && withTrustDirectory(settings.config, canonicalPath)

@@ -6,6 +6,8 @@ import {
 } from '../../persistence/loading-store/user-data-path'
 import { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { resolveServePinnedBindHost } from '../serve-launch/serve-pinned-bind-host'
+import { serveNetworkOf } from '../../app-profiles/app-profile-serve-network'
+import { installProfileDockMenu } from '../../app-profiles/app-profile-dock'
 import { isOrcadSidecarLaunch } from '../../window/activation/foreground-activation-policy'
 import type { MainWindowOpenOptions } from '../../window/main-window/main-window-contracts'
 import { registerLazyMobileHandlers } from '../../ipc/register-lazy-mobile-handlers'
@@ -56,6 +58,8 @@ function installRuntimeRpc(
     orcadSidecar: isOrcadSidecarLaunch(),
     serveOptions
   })
+  // Fork patch (app profiles): a profile serve stays on loopback until pairing.
+  const network = serveNetworkOf(serveOptions)
   const installRemoteHooks = state.core.installRemoteManagedAgentHooks
   const runtimeRpc = new OrcaRuntimeRpcServer({
     runtime,
@@ -63,7 +67,7 @@ function installRuntimeRpc(
     userDataPath: getCanonicalUserDataPath(),
     enableWebSocket: true,
     // STA-2370: desktop stays loopback until pairing; serve explicitly opts into remote access and E2E needs harness-wide bind.
-    exposeNetworkByDefault: Boolean(serveOptions) || isE2E,
+    exposeNetworkByDefault: network.exposeNetworkByDefault || isE2E,
     onRemoteRuntimeClientReady: installRemoteHooks && {
       notify: installRemoteHooks,
       // A default serve link is also used by local browsers. A configured address can front a tunnel.
@@ -74,7 +78,7 @@ function installRuntimeRpc(
       ? {
           serveNetworkSources: {
             allowPublic: serveOptions.allowPublic,
-            refusePublic: serveOptions.refusePublic,
+            refusePublic: network.refusePublic,
             pairingAddress: serveOptions.pairingAddress
           }
         }
@@ -278,6 +282,8 @@ export async function initializeMainProcessRuntimeLaunch(
   }
   beginChatJournalStartup(runtime, serveOptions !== null)
   app.on('activate', options.handleMacAppActivation)
+  // Fork patch (app profiles): Open Window and Stop on the Dock tile of a profile's serve.
+  installProfileDockMenu(options.handleMacAppActivation, () => state.mainWindow)
   if (serveOptions) {
     const { launchServeMode } = await import('./launch-serve-mode')
     await launchServeMode(runtime, runtimeRpc, serveOptions)
