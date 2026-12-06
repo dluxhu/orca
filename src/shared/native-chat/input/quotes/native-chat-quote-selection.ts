@@ -211,11 +211,12 @@ export function readNativeChatQuotableSelection(
   const selection = window.getSelection()
   const shadow = selection ? shadowTreeSelection(selection) : null
   if (selection && shadow) {
-    if (!root.contains(shadow.host) || !shadow.host.closest(QUOTE_SOURCE_SELECTOR)) {
+    const sourceElement = shadow.host.closest(QUOTE_SOURCE_SELECTOR)
+    if (!root.contains(shadow.host) || !sourceElement) {
       return null
     }
     const text = selection.toString().trim()
-    return text ? { text, range: shadow.range } : null
+    return text ? { text, range: shadow.range, sourceElement } : null
   }
   if (!selection || selection.isCollapsed || selection.rangeCount !== 1) {
     return null

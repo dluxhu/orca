@@ -74,6 +74,7 @@ export const NATIVE_CHAT_MENTION_SESSION_METHODS = [
   defineMethod({
     name: NATIVE_CHAT_MENTION_SESSIONS_METHOD,
     permission: 'workspace',
+    share: 'not-shared',
     params: NativeChatMentionSessionsParams,
     handler: async (params, { runtime }) => {
       const userDataPath = getAppEnvironment().getPath('userData')
