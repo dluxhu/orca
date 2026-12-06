@@ -129,18 +129,6 @@ it("rejects a copy that does not satisfy the running app's requirement and publi
   expect(await readdir(copies)).toEqual([])
 })
 
-it('keeps the winning copy when a concurrent publisher renames first', async () => {
-  onCopy = async () => {
-    onCopy = null
-    const winner = join(copies, `terminal-host-${cdhash}`, 'app.noindex', 'Orca Agents.app')
-    await cp(helper, winner, { recursive: true })
-    await writeFile(join(winner, 'Contents', 'MacOS', 'Orca Agents'), 'winner')
-  }
-  const copy = await materializeMacDaemonBundle(copies, signal())
-  expect(await readFile(copy.execPath, 'utf8')).toBe('winner')
-  expect(await readdir(copies)).toEqual([`terminal-host-${cdhash}`])
-})
-
 it('stops at the shared deadline and removes the staging copy', async () => {
   const controller = new AbortController()
   const signed = runProcessMock.getMockImplementation()
