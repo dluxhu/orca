@@ -141,8 +141,8 @@ describe('serializeNativeChatAgentReferences for @ mentions', () => {
       [
         'ask @Release notes and @Runner and @Build',
         '',
-        '[Orca chat "Release notes": orca_session_id:chat_aaaaaaaa — message it with orca orchestration send --to orca_session_id:chat_aaaaaaaa --subject "<topic>" --body "<message>"]',
-        '[Orca terminal "Runner": term_one — message it with orca orchestration send --to term_one --subject "<topic>" --body "<message>"]',
+        "[Orca chat \"Release notes\": orca_session_id:chat_aaaaaaaa — message it with orca orchestration send --to orca_session_id:chat_aaaaaaaa --subject '<topic>' --body '<message>']",
+        "[Orca terminal \"Runner\": term_one — message it with orca orchestration send --to term_one --subject '<topic>' --body '<message>']",
         '[Orca terminal "Build": term_two — send it input with orca terminal send --terminal term_two --text <text> --enter, and read its output with orca terminal read --terminal term_two]'
       ].join('\n')
     )
@@ -155,7 +155,7 @@ describe('serializeNativeChatAgentReferences for @ mentions', () => {
       content: [{ type: 'paragraph', content: [{ type: 'nativeChatAgentReference', attrs: crew }] }]
     }
     expect(serializeNativeChatAgentReferences(agentReferenceToken(crew), document)).toBe(
-      '@Worker\n\n[Orca agent "Worker": term_one — message it with orca orchestration send --to term_one --subject "<topic>" --body "<message>"]'
+      "@Worker\n\n[Orca agent \"Worker\": term_one — message it with orca orchestration send --to term_one --subject '<topic>' --body '<message>']"
     )
   })
 })

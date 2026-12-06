@@ -56,7 +56,7 @@ export function agentReferenceNote(
   if (kind === 'shell' && isTerminalHandle(address)) {
     return `[Orca terminal "${label}": ${address} — send it input with orca terminal send --terminal ${address} --text <text> --enter, and read its output with orca terminal read --terminal ${address}]`
   }
-  return `[Orca ${kind ?? 'agent'} "${label}": ${address} — message it with orca orchestration send --to ${address} --subject "<topic>" --body "<message>"]`
+  return `[Orca ${kind ?? 'agent'} "${label}": ${address} — message it with orca orchestration send --to ${address} --subject '<topic>' --body '<message>']`
 }
 
 export function terminalAgentReference(reference: OrchestrationAgentReference): string | null {
@@ -74,13 +74,22 @@ const NOTE_KINDS: Record<string, readonly (AgentReferenceKind | null)[]> = {
 
 export type SentAgentMention = { label: string; kind: AgentReferenceKind | null }
 
+/** Notes sent before upstream v1.4.292 quote the placeholders with double quotes. */
+function legacyQuotes(note: string): string {
+  return note.replace(
+    `--subject '<topic>' --body '<message>'`,
+    `--subject "<topic>" --body "<message>"`
+  )
+}
+
 /** The mention of a note exactly as agentReferenceNote writes it, with the label as the note frames it. */
 function noteMention(note: string): { framed: string; mention: SentAgentMention } | null {
   const head = NOTE_HEAD.exec(note)
   const kind = head
-    ? NOTE_KINDS[head[1]].find(
-        (candidate) => agentReferenceNote(head[2], head[3], candidate) === note
-      )
+    ? NOTE_KINDS[head[1]].find((candidate) => {
+        const written = agentReferenceNote(head[2], head[3], candidate)
+        return written === note || legacyQuotes(written) === note
+      })
     : undefined
   if (!head || kind === undefined) {
     return null
