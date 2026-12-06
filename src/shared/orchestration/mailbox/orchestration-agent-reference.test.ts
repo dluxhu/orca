@@ -54,7 +54,7 @@ describe('splitAgentReferenceNotes', () => {
       '[Orca chat "C": orca_session_id:chat_aaaaaaaa — message it with orca orchestration send --to orca_session_id:chat_aaaaaaaa --subject "<topic>" --body "<message>"]'
     expect(splitAgentReferenceNotes(`hi @C\n\n${note}`)).toEqual({
       body: 'hi @C',
-      mentions: [{ label: 'C', kind: 'chat' }]
+      mentions: [{ label: 'C', kind: 'chat', address: 'orca_session_id:chat_aaaaaaaa' }]
     })
   })
 
