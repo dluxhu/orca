@@ -29,7 +29,8 @@ describe('chat create refused before attach', () => {
       },
       worktree: 'id:wt-1',
       agent: 'claude',
-      activate: false
+      activate: false,
+      person: 'no-one'
     })
     expect(created).toMatchObject({ ok: false, beforeCommit: true })
   })
