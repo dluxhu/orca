@@ -155,12 +155,12 @@ export function useBotChatPicker(
               return []
             }
             // Another bot's Home Chat is its bot row (`plain`), so only chats picked by id are named.
-            return mailableChats(read.rows, [], bot, false, t)
+            return mailableChats(read.rows, [], bot, false, t, intlLocale)
               .filter((chat) => !chat.plain)
               .map((chat) => ({ botId: bot.id, botName: bot.name, chat }))
           })
         : [],
-    [searching, capable, bots, reads, t]
+    [searching, capable, bots, reads, t, intlLocale]
   )
 
   const pick = useCallback(
