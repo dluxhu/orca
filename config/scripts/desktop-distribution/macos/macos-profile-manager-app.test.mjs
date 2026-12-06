@@ -68,6 +68,9 @@ describe.skipIf(process.platform !== 'darwin')('buildMacProfileManagerApp', () =
     copyFileSync('/usr/bin/true', join(contents, 'MacOS', 'Orca'))
     file(join(contents, 'MacOS', 'orca-keyboard-layout'), 'layout')
     file(join(contents, 'Frameworks', 'Electron Framework.framework', 'Versions', 'A', 'x'), 'fw')
+    const libraries = join(contents, 'Frameworks', 'Electron Framework.framework', 'Versions', 'A')
+    file(join(libraries, 'Libraries', 'libffmpeg.dylib'), 'lib')
+    file(join(libraries, 'Libraries', 'vk_swiftshader_icd.json'), '{}')
     const gpu = join(contents, 'Frameworks', 'Orca Helper (GPU).app', 'Contents')
     file(join(gpu, 'MacOS', 'Orca Helper (GPU)'), 'gpu')
     file(
@@ -166,10 +169,12 @@ describe.skipIf(process.platform !== 'darwin')('buildMacProfileManagerApp', () =
     ).toBe(true)
   })
 
-  it('signs the copied code before the nested bundle', async () => {
+  it('signs the copied code before the nested bundle, the framework dylibs first', async () => {
     const bundle = await build()
+    const framework = join(bundle, 'Contents', 'Frameworks', 'Electron Framework.framework')
     expect(signed).toEqual([
-      ['code', join(bundle, 'Contents', 'Frameworks', 'Electron Framework.framework')],
+      ['code', join(framework, 'Versions', 'A', 'Libraries', 'libffmpeg.dylib')],
+      ['code', framework],
       ['code', join(bundle, 'Contents', 'Frameworks', 'Orca Profile Manager Helper (GPU).app')],
       ['bundle', bundle]
     ])
