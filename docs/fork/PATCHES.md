@@ -176,6 +176,11 @@ bin folder>` puts that Node first in `PATH`.
      `release/latest` branch to the tag. It prints the push commands. It never pushes.
    - It refuses a dirty tree and an identity that is not a GitHub noreply address.
    - It warns when a branch does not contain the base tag: merge the tag into the branch.
+   - A pinned release (a branch released at an older commit than its head): put each branch at its
+     pin under a local ref namespace, `git update-ref refs/remotes/<name>/dlux/<branch> <commit>`
+     for every branch of the order and `dlux/fork-setup`, and run with `--remote <name>`. The
+     combined check tree must merge the same commits.
+   - A pick that rerere resolves to the tree as it is adds nothing, and the script skips it.
    - On a conflict it stops with the branch, the files and the clean-up commands. Merge the
      tag into the branch and resolve there, or fix the files in the release worktree and run
      `git rerere` to record the fix. Clean up, and run the script again: rerere replays the fix.
