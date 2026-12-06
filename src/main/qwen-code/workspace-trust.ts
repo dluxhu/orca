@@ -1,5 +1,5 @@
 import { realpathSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
 import { applyEdits, modify, parse, type ParseError } from 'jsonc-parser'
 import { isDefinitiveAbsence } from '../../shared/errors/definitive-filesystem-absence'
 import { isPlainObject } from '../agent-hooks/installation/configuration/hooks-json-read'
@@ -7,6 +7,7 @@ import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-
 import { readObservedFileSync } from '../filesystem/file-content-observation'
 import { withTrustDirectory } from '../qoder/workspace-trust'
 import { agentHomeDirIn } from '../../shared/app-profiles/app-profile-homes'
+import { qwenTrustConfigDir } from './qwen-config-dir'
 
 /** text is null when the file does not exist. */
 type JsoncObjectFile = { text: string | null; config: Record<string, unknown> }
@@ -39,14 +40,11 @@ export function markQwenWorkspaceTrusted(
   } catch {
     // Missing paths retain their supplied spelling.
   }
-  // Mirrors Qwen 1.0 getConfigHomeDir; newer Qwen reads QWEN_HOME, which an app profile sets.
-  const configDir = env.QWEN_CONFIG_DIR
-    ? resolve(env.QWEN_CONFIG_DIR)
-    : env.QWEN_CLI_HOME
-      ? join(env.QWEN_CLI_HOME, '.qwen')
-      : env.QWEN_HOME
-        ? resolve(env.QWEN_HOME)
-        : agentHomeDirIn(home, 'QWEN_HOME', '.qwen')
+  // Upstream's Qwen 1.0 rule; with none of its variables set, an app profile's own Qwen folder.
+  const configDir =
+    env.QWEN_CONFIG_DIR || env.QWEN_CLI_HOME || env.QWEN_HOME
+      ? qwenTrustConfigDir(env, home)
+      : agentHomeDirIn(home, 'QWEN_HOME', '.qwen')
   const settingsPath = join(configDir, 'settings.json')
   const settings = readJsoncObject(settingsPath)
   const updated = settings && withTrustDirectory(settings.config, canonicalPath)

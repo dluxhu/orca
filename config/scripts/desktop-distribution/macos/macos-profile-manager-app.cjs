@@ -34,6 +34,17 @@ function nameHelperApp(helper, oldName, name, run) {
   }
 }
 
+/** The framework's loose dylibs: `codesign --deep` skips them, and notarization needs each signed. */
+function frameworkLibraries(framework) {
+  const libraries = join(framework, 'Versions', 'A', 'Libraries')
+  if (!existsSync(libraries)) {
+    return []
+  }
+  return readdirSync(libraries)
+    .filter((entry) => entry.endsWith('.dylib'))
+    .map((entry) => join(libraries, entry))
+}
+
 /**
  * Makes <app>/Contents/Applications/Orca Profile Manager.app from the packed app, before the
  * outer app is signed. Copies: the main executable, the helper apps and the Electron framework
@@ -101,7 +112,7 @@ async function buildMacProfileManagerApp({
       ownCode.push(named)
     } else if (entry.endsWith('.app') || entry === ELECTRON_FRAMEWORK) {
       run('/usr/bin/ditto', [join(outer, 'Frameworks', entry), to])
-      ownCode.push(to)
+      ownCode.push(...frameworkLibraries(to), to)
     } else {
       symlinkSync(join(TO_OUTER_CONTENTS, 'Frameworks', entry), to)
     }

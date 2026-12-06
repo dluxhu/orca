@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why (fork patch, app profiles): the profile start must sit inside this one ordered preflight, after the userData choice and before the single-instance lock; upstream's file is at the limit. */
 import { installElectronNativeServices } from '../host/electron-native-services'
 import { captureBackendBootstrap } from '../backend-desktop/backend-supervisor'
 import { app } from 'electron'
@@ -96,6 +97,7 @@ import {
   handleMainProcessPreflightFailure
 } from './main-process-preflight-failure'
 import { ensureWindowsAppDataPath } from './windows-startup/windows-app-data-path'
+import { warnIfLayoutOwnerFlagMoved } from '../layout-owner/desktop-layout-owner-flag'
 
 export type MainProcessPreflightOptions = {
   focusExistingWindow: (request: { background?: boolean }) => void
@@ -169,8 +171,8 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
         (await loadUpdaterService()).checkForRemoteServerUpdate(runtimeId, options),
       download: async (runtimeId) =>
         (await loadUpdaterService()).downloadRemoteServerUpdate(runtimeId),
-      install: async (runtimeId) =>
-        (await loadUpdaterService()).installRemoteServerUpdate(runtimeId)
+      install: async (runtimeId, options) =>
+        (await loadUpdaterService()).installRemoteServerUpdate(runtimeId, options)
     },
     state.isServeMode ? 'unsupported-headless-serve' : 'interactive'
   )
@@ -200,6 +202,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   setAppEnvironment(new ElectronAppEnvironment())
   // Capture after overrides, before ready-time app naming can change userData on case-sensitive filesystems.
   initDataPath()
+  void warnIfLayoutOwnerFlagMoved(getCanonicalUserDataPath())
   startEventLoopDelayProbe('main', getCanonicalUserDataPath())
   if (process.platform === 'win32') {
     void Promise.all([

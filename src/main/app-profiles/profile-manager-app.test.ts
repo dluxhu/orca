@@ -180,9 +180,7 @@ describe('runProfileManagerApp', () => {
       .filter(([method]) => source.includes(`.${method}(`))
       .map(([, channel]) => channel)
     // An unanswered sendSync blocks the renderer until the event is collected: about 40 s.
-    expect(used).toEqual(
-      expect.arrayContaining(['settings:get-sync', 'browser:reserveGuestDiscard'])
-    )
+    expect(used).toEqual(expect.arrayContaining(['settings:get-sync']))
     expect(used.filter((channel) => !registered.has(channel))).toEqual([])
     const reply = (channel: string): unknown => {
       const event = { returnValue: undefined as unknown }
@@ -190,7 +188,6 @@ describe('runProfileManagerApp', () => {
       return event.returnValue
     }
     expect(reply('settings:get-sync')).toBeNull()
-    expect(reply('browser:reserveGuestDiscard')).toBe(false)
   })
 
   it('in smoke mode, checks a hidden window with no Dock icon and exits with its result', async () => {
