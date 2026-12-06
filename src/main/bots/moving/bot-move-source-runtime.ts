@@ -11,11 +11,7 @@ import type { Bot } from '../../../shared/bot-types'
 import { botLinearWorkspaces, botSlackApps } from '../../../shared/bot-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { structuredSessionIdleEdgeMailboxes } from '../../runtime/orchestration/mailbox/routing/structured-session-mail-target'
-import {
-  allowServer,
-  isServerAllowed,
-  removeServerAllowance
-} from '../../runtime/orchestration/db/federation/paired-server-asks-store'
+import { allowServerForMove, restoreServerAfterMove } from './bot-move-server-access'
 import { botHomeFolder } from '../bot-home'
 import { botTurns } from '../bot-automation-sessions'
 import { BOT_ITEMS_MIGRATIONS } from '../bot-items-schema'
@@ -213,23 +209,18 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
     // Undone from what the move recorded, without the pairing: Cancel works even once it is gone.
     disallowPeerAsks: async (bot) => {
       const granted = await readGrantedAllowance(bot.move?.id ?? '')
-      if (granted && !granted.allowedBefore) {
-        removeServerAllowance(runtime.getOrchestrationDb(), granted.serverKey, bot.id)
+      if (granted) {
+        restoreServerAfterMove(runtime.getOrchestrationDb(), granted)
       }
     },
     allowPeerAsks: async (bot, server) => {
       const resolved = await runtime.resolveOrchestrationWorkerServer(server)
-      const db = runtime.getOrchestrationDb()
-      // What the owner had before is what Cancel leaves.
-      await writeGrantedAllowance(bot.move?.id ?? '', {
+      // What the owner had before is what Cancel leaves (upstream's switch is per server).
+      const granted = allowServerForMove(runtime.getOrchestrationDb(), {
         serverKey: resolved.peerFingerprint,
-        allowedBefore: isServerAllowed(db, resolved.peerFingerprint, bot.id)
-      })
-      allowServer(db, {
-        serverKey: resolved.peerFingerprint,
-        botId: bot.id,
         environmentId: resolved.environmentId
       })
+      await writeGrantedAllowance(bot.move?.id ?? '', granted)
     },
     pack: async (bot, moveId) => {
       // Already sent: offered again as it was, so a copy on its way still opens on arrival.

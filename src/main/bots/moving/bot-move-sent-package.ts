@@ -35,7 +35,12 @@ export async function writeSentPackage(moveId: string, sent: SentPackage): Promi
 }
 
 const GrantedAllowanceSchema = lazyZodSchema(() =>
-  z.object({ serverKey: z.string(), allowedBefore: z.boolean() })
+  z.object({
+    serverKey: z.string(),
+    allowedBefore: z.boolean(),
+    stateBefore: z.enum(['allowed', 'dismissed']).nullable().optional(),
+    environmentId: z.string().optional()
+  })
 )
 type GrantedAllowance = z.infer<typeof GrantedAllowanceSchema>
 
