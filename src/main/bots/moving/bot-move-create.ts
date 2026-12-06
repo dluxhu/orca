@@ -57,6 +57,7 @@ export async function createMovingBot(
   void runtimeBotChats(runtime)
     .sendToChat(
       bot.id,
+      'owner',
       botMoveNewTurn({
         name: bot.name,
         oldName: fromMove.oldBotName,

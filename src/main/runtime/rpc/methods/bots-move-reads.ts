@@ -100,6 +100,7 @@ async function botMoveStatus(runtime: OrcaRuntimeService, bot: Bot): Promise<Bot
 export const BOT_MOVE_READ_METHOD = defineMethod({
   name: 'bots.move.read',
   permission: 'workspace',
+  share: 'not-shared',
   params: BotMoveRead,
   handler: async (params, { runtime }) => {
     runtime.bots.assertEnabled()

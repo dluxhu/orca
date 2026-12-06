@@ -83,7 +83,7 @@ async function writeCard(sessionId: string, card: BotMoveCard): Promise<void> {
 
 function tell(runtime: OrcaRuntimeService, botId: string, text: string): void {
   void runtimeBotChats(runtime)
-    .sendToChat(botId, text, 'card-answer')
+    .sendToChat(botId, 'owner', text, 'card-answer')
     .catch((error: unknown) => console.warn('[bots] a move turn wasn’t delivered:', error))
 }
 
@@ -92,6 +92,7 @@ export const BOT_MOVE_METHODS = [
   defineMethod({
     name: 'bots.move.propose',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotMovePropose,
     handler: async ({ bot: name, callerSessionId, to }, { runtime }) => {
       runtime.bots.assertEnabled()
@@ -109,7 +110,9 @@ export const BOT_MOVE_METHODS = [
         bytes: proposal.bytes,
         text: proposal.text
       }
-      await runtimeBotChats(runtime).withChat(bot.id, (sessionId) => writeCard(sessionId, card))
+      await runtimeBotChats(runtime).withChat(bot.id, 'owner', (sessionId) =>
+        writeCard(sessionId, card)
+      )
       return {
         message: `Your owner sees a card in ${bot.name}'s chat to confirm moving it to ${proposal.serverName}. Nothing changes until they press Move.`
       }
@@ -118,6 +121,7 @@ export const BOT_MOVE_METHODS = [
   defineMethod({
     name: 'bots.move.owner',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotMoveOwnerAction,
     handler: async (params, context) => {
       const { runtime } = context
@@ -181,6 +185,7 @@ export const BOT_MOVE_METHODS = [
   defineMethod({
     name: 'bots.move.step',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotMoveStep,
     handler: async (params, context) => {
       const { runtime } = context
@@ -239,6 +244,7 @@ export const BOT_MOVE_METHODS = [
   defineMethod({
     name: 'bots.move.peer',
     permission: 'workspace',
+    share: 'not-shared',
     params: BotMovePeer,
     handler: async (params, context) => {
       context.runtime.bots.assertEnabled()

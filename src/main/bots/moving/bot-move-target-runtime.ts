@@ -97,7 +97,7 @@ async function undoUnpack(
   done: BotMoveUnpacking
 ): Promise<void> {
   if (done.homeChat) {
-    await runtime.bots.setChatSession(bot.id, done.homeChat)
+    await runtime.bots.setHome(bot.id, 'owner', done.homeChat)
   }
   if (done.itemUids.length > 0) {
     await runtime.botItems.store().dropMoveRows(done.itemUids)
@@ -215,7 +215,7 @@ async function unpack(
       }
     }
     if (homeChat) {
-      await runtime.bots.setChatSession(bot.id, homeChat)
+      await runtime.bots.setHome(bot.id, 'owner', homeChat)
     }
     const fallbackChatId = homeChat ?? bot.chatSessionId ?? ''
     const latest = runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot
@@ -307,6 +307,7 @@ export function botMoveTargetDeps(runtime: OrcaRuntimeService): BotMoveTargetDep
       void runtimeBotChats(runtime)
         .sendToChat(
           bot.id,
+          'owner',
           `${note}\n\n(This is also in ${BOT_MOVE_NOTE_FILE} in your home.)`,
           'bot-created'
         )
