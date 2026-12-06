@@ -11,6 +11,7 @@ import { extractString } from '../../../../shared/text/trimmed-string'
 import { parseJsonObject } from '../../../ai-vault/parsing/session-json-object'
 import { asRecord } from '../../../ai-vault/parsing/session-record-fields'
 
+import { claudeWorkspaceCwdTracker } from './adopted-claude-workspace-cwd'
 import { extractCopilotSessionRecordIdentity } from '../../../copilot/copilot-session-identity'
 import { readKimiWireSessionWorkDir } from '../../../ai-vault/scanners/kimi/session-scanner-kimi-paths'
 import { parseHermesSqliteSessionViaWorker } from '../../../ai-vault/scanners/hermes/session-scanner-hermes-worker'
@@ -84,6 +85,8 @@ export function adoptedTranscriptSourceObserver(input: {
       ? sessionIdFromFileName(input.filePath)
       : null
   let cwd: string | null = null
+  const claudeWorkspace = claudeWorkspaceCwdTracker(input.source.workspaceCwd)
+  const found = () => (input.agent === 'claude' ? claudeWorkspace.match() !== null : cwd !== null)
   let sawCodexMetadata = false
   /** The conversation's recorded identity, read after every line is observed. */
   const identity = async (): Promise<AdoptedSourceIdentity> => {
@@ -99,6 +102,8 @@ export function adoptedTranscriptSourceObserver(input: {
       sessionId = extractString(summary?.id) ?? sessionIdFromFileName(dirname(input.filePath))
       cwd = extractString(summary?.cwd)
     }
+    // A miss keeps the first folder, so the folder probe can still match it through a symlink.
+    cwd = claudeWorkspace.match() ?? cwd
     if (
       ((input.agent === 'pi' || input.agent === 'droid') &&
         sessionIdFromFileName(input.filePath) !== sessionId) ||
@@ -114,10 +119,11 @@ export function adoptedTranscriptSourceObserver(input: {
   }
   function observeRecord(record: Record<string, unknown> | null): boolean {
     if (!record) {
-      return cwd !== null
+      return found()
     }
     if (input.agent === 'claude') {
       sessionId = extractString(record.sessionId) ?? sessionId
+      claudeWorkspace.observe(extractString(record.cwd))
       cwd ??= extractString(record.cwd)
     } else if (input.agent === 'codex' && record.type === 'session_meta' && !sawCodexMetadata) {
       sawCodexMetadata = true
@@ -135,7 +141,7 @@ export function adoptedTranscriptSourceObserver(input: {
       sessionId ??= copilot?.sessionId ?? null
       cwd ??= copilot?.cwd ?? null
     }
-    return cwd !== null
+    return found()
   }
 
   return {
