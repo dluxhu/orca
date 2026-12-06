@@ -17,7 +17,9 @@ import {
 import { openReleasedHolder } from './agent-launch-resume-holder'
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { StructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-host'
-import type { RpcContext } from '../../core'
+import { callerTabPerson } from '../../../../bots/team-share/teammate-rules'
+import { chatAuthorOf } from '../../../../bots/team-share/bot-share-chats'
+import type { HostLaunchContext } from './agent-launch-host-context'
 import { STARTUP_CWD_FALLBACK_SENTENCE } from '../../../../../shared/shell/launch/startup-cwd-fallback'
 import { structuredCallerFor } from '../structured-sessions/creation/structured-agent-session-gate'
 import { createStructuredAgentSessionForWorktree } from '../structured-sessions/creation/structured-agent-session-create'
@@ -33,13 +35,11 @@ import {
   type TerminalSpawnDispatch
 } from '../../../../agent-launch/agent-launch-not-started'
 import { AgentLaunchTabClosedError } from '../../../../../shared/agent-launch/contracts/agent-launch-tab-closed'
-import { AgentLaunchSurfaceUnavailableError } from '../../../../agent-launch/agent-launch-surface-refusal'
-import { formatAgentTypeLabel } from '../../../../../shared/agent-status/presentation/agent-type-label'
 import {
-  isAgentSessionCreateAdmissionRefusal,
-  isDefinitiveAgentSessionCreateRefusal
-} from '../../../../../shared/agent-session/failures/agent-session-definitive-refusal'
-import type { AgentSessionWireRefusal } from '../../../../../shared/agent-session/failures/agent-session-wire-refusals'
+  createRefusedBeforeCommit,
+  forgetRemoteControlAtOpen,
+  turnOnRemoteControlAtOpen
+} from './agent-launch-remote-control-open'
 import {
   agentLaunchMovesHostWindow,
   agentLaunchTabViewerRule,
@@ -48,7 +48,7 @@ import {
 
 /** Replay-safe launches keep the nested attach in the same stable caller namespace as the launch. */
 export function agentLaunchSurfaceFactory(
-  context: RpcContext,
+  context: HostLaunchContext,
   attachOperationId?: string,
   operationCallerKey?: string,
   // True when the launch shows its surface to the paired caller itself rather than to everyone.
@@ -59,6 +59,7 @@ export function agentLaunchSurfaceFactory(
 ): AgentLaunchSurfaceFactory {
   const movesHostWindow = agentLaunchMovesHostWindow(context)
   const { early: earlyTab, presentation } = view
+  const assertActive = context.agentLaunchPolicy?.assertActive
   return {
     createStructuredSession: async ({
       worktreeId,
@@ -100,14 +101,7 @@ export function agentLaunchSurfaceFactory(
             true)
       if (remoteControl) {
         await context.runtime.ensureStructuredAgentSessionHost()
-        // Recorded before the chat opens, so its first start connects as a Turn On does.
-        if (
-          !requireInstalledHost().deps.adapter.turnOnRemoteControlAtOpen?.({ sessionId, agent })
-        ) {
-          throw new AgentLaunchSurfaceUnavailableError(
-            `${formatAgentTypeLabel(agent)} has no Remote Control. Nothing was started.`
-          )
-        }
+        turnOnRemoteControlAtOpen(requireInstalledHost().deps.adapter, sessionId, agent)
       }
       const activate =
         !callerPresentsSurface &&
@@ -131,6 +125,9 @@ export function agentLaunchSurfaceFactory(
         },
         worktree: `id:${worktreeId}`,
         agent,
+        person: callerTabPerson(context.callerScope),
+        stampsActsFor: true,
+        author: chatAuthorOf(context.callerScope),
         ...(seeded?.model ? { optionsMode: 'replace-model-selection' as const } : {}),
         ...(seeded ? { options: seeded } : {}),
         ...(tabId ? { tabId } : {}),
@@ -141,18 +138,8 @@ export function agentLaunchSurfaceFactory(
         activate
       })
       if (!created.ok) {
-        // Forget the Remote Control choice only when the refusal proves that no chat exists; an
-        // unknown outcome may have created the chat, and it keeps the choice.
-        if (
-          remoteControl &&
-          (createRefusedBeforeCommit(created) ||
-            isDefinitiveAgentSessionCreateRefusal(created.refusal.code))
-        ) {
-          requireInstalledHost().deps.adapter.turnOnRemoteControlAtOpen?.({
-            sessionId,
-            agent,
-            forget: true
-          })
+        if (remoteControl) {
+          forgetRemoteControlAtOpen(requireInstalledHost().deps.adapter, created, sessionId, agent)
         }
         const holder = resumeFrom
           ? await openReleasedHolder(context, created.refusal, {
@@ -189,6 +176,7 @@ export function agentLaunchSurfaceFactory(
       worktreeId,
       agent,
       startupPrompt,
+      startupDraft,
       agentArgs,
       cwd,
       launchSource,
@@ -198,15 +186,22 @@ export function agentLaunchSurfaceFactory(
       accountEnv,
       signal
     }) => {
+      assertActive?.()
       const launchPreferences = toAgentLaunchPreferences(options, agent)
       const attributedLaunchSource = callerLaunchSource(context, launchSource)
+      // Plugin CLI prompts go through the programmatic prompt hook after the agent starts.
+      const commandPrompt = context.agentLaunchPolicy?.deliverTerminalPromptAfterStart
+        ? undefined
+        : startupPrompt
       let promptRodeLaunchCommand = false
       const hasEarlyTab = earlyTab !== null
       if (earlyTab?.closedByUser()) {
         // The user closed its tab while it waited: nothing is spawned, and that is the answer.
         terminalSpawn.rethrow(new AgentLaunchTabClosedError())
       }
+      const holder = await context.runtime.tabListHolderOf(`id:${worktreeId}`, context.callerScope)
       const created = context.runtime.createTerminal(`id:${worktreeId}`, {
+        ...(holder ? { holder } : {}),
         // An agent launch the caller asked for (CLI, window or paired client) is the user's act.
         wslUserAct: true,
         ...(signal ? { signal } : {}),
@@ -214,9 +209,9 @@ export function agentLaunchSurfaceFactory(
         startupAgent: agent,
         terminalImageViewerSupported: terminalImageViewerSupported(context),
         // The runtime reports typed-line prompt carry; paste only when the command did not carry it.
-        ...(startupPrompt
+        ...(commandPrompt
           ? {
-              startupPrompt,
+              startupPrompt: commandPrompt,
               onStartupPromptCarry: (carried: boolean) => {
                 promptRodeLaunchCommand = carried
               }
@@ -251,6 +246,9 @@ export function agentLaunchSurfaceFactory(
         await context.runtime.closeTerminal(terminal.handle).catch(() => {})
         throw new AgentLaunchTabClosedError()
       }
+      if (startupDraft && typeof context.runtime.deliverStartupDraft === 'function') {
+        context.runtime.deliverStartupDraft(terminal.handle, { agent, content: startupDraft })
+      }
       return {
         handle: terminal.handle,
         terminalCreation: terminal,
@@ -273,13 +271,19 @@ export function agentLaunchSurfaceFactory(
       signal
     }) => {
       const { runtime } = context
+      assertActive?.()
       const launchStarting = freshLaunch || runtime.isTerminalLaunchStarting(handle, agent)
       // A stdin-after-start prompt cannot ride a Windows launch line, so it needs the startup path's Windows proof (#10336).
       if (launchStarting && typeof runtime.deliverStartupFollowup === 'function') {
         return runtime.deliverStartupFollowup(
           handle,
           { agent, prompt: prompt.text },
-          { agentLaunch: true, terminalCreation, ...(signal ? { signal } : {}) }
+          {
+            agentLaunch: true,
+            terminalCreation,
+            ...(assertActive ? { assertBeforePromptWrite: assertActive } : {}),
+            ...(signal ? { signal } : {})
+          }
         )
       }
       return deliverTerminalAgentLaunchPrompt({
@@ -289,6 +293,7 @@ export function agentLaunchSurfaceFactory(
         freshLaunch,
         terminalCreation,
         text: prompt.text,
+        ...(assertActive ? { assertBeforePromptWrite: assertActive } : {}),
         ...(signal ? { signal } : {})
       })
     }
@@ -298,19 +303,6 @@ export function agentLaunchSurfaceFactory(
 function launchWarning(...parts: (string | undefined)[]): { warning?: string } {
   const warning = parts.filter(Boolean).join(' ')
   return warning ? { warning } : {}
-}
-
-/** The create proved it changed nothing: refused before commit, or an attach admission refusal
- *  that carries the attempt proof (the renderer trusts the same proof). */
-function createRefusedBeforeCommit(created: {
-  beforeCommit?: true
-  refusal: AgentSessionWireRefusal
-}): boolean {
-  return (
-    created.beforeCommit === true ||
-    (created.refusal.createAttemptRefusedBeforeCommit === true &&
-      isAgentSessionCreateAdmissionRefusal(created.refusal))
-  )
 }
 
 function requireInstalledHost(): StructuredAgentSessionHost {
