@@ -14,6 +14,7 @@ import {
 import { subscribeToNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
 
 import { closeHistory } from '@tiptap/pm/history'
+import { Slice } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
 import { memo, useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { shallow } from 'zustand/shallow'

@@ -5,7 +5,6 @@ import {
   type NativeChatQuoteJump
 } from './selection-quotes/use-native-chat-quote-jump'
 
-export { useNativeChatExpandedTurns } from './messages/disclosure/use-native-chat-expanded-turns'
 export { useNativeChatUnfoldTurnOf as useUnfoldTurnOf } from './conversation/slots/use-native-chat-unfold-turn'
 
 /** The message list's contexts: its latest pull request change, and the quote chips' jump. */
