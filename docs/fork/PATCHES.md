@@ -237,7 +237,10 @@ bin folder>` puts that Node first in `PATH`.
        The graft script copies only `targets/`, checks each file against upstream's manifest, and
        runs the template check for every target.
      - The nested Profile Manager app (from the `afterPack` hook) gets `--verify` without
-       `--strict`: its links point out of the nested bundle.
+       `--strict`: its links point out of the nested bundle. Notarization accepts them. It
+       signs the loose dylibs of its framework copy one by one (`codesign --deep` skips them).
+     - `latest-mac.yml` names the zip as GitHub serves it (`orca-<version>-arm64-mac.zip`); on
+       disk it is `Orca @dLux-<version>-arm64-mac.zip`. `publish.sh` uploads it under the yml's name.
      - The `ORCA_E2E_*` variables give serve a mock Keychain. Without them, a build with a new
        code signature waits for the "orca Safe Storage" Keychain prompt.
      - `--mac zip dmg` is necessary: the config lists x64 and arm64 for each target, so

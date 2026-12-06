@@ -55,15 +55,18 @@ CHECK="zip: holds the notarized app (same CDHash)" check test "$(cdhash "$ZA")" 
 CHECK="zip: its app has the stapled ticket" check xcrun stapler validate "$ZA"
 rm -rf "$z"
 echo "=== latest-mac.yml"
+# The yml names the files as GitHub serves them (orca-<version>-arm64-mac.zip), not as on disk.
 for f in "$ZIP" "$DMG"; do
-  n=$(basename "$f")
+  case $f in *.dmg) suffix=.dmg ;; *) suffix=-mac.zip ;; esac
   sha=$(openssl dgst -sha512 -binary "$f" | base64)
-  CHECK="latest-mac.yml: sha512 and size of $n" check python3 -I -c '
+  CHECK="latest-mac.yml: sha512 and size of the $suffix entry ($(basename "$f"))" check python3 -I -c '
 import re, sys
-text, name, sha, size = open(sys.argv[1]).read(), sys.argv[2], sys.argv[3], sys.argv[4]
-m = re.search(r"- url: " + re.escape(name) + r"\n\s+sha512: (\S+)\n\s+size: (\d+)", text)
-assert m and m.group(1) == sha and m.group(2) == size
-' "$YML" "$n" "$sha" "$(stat -f %z "$f")"
-  CHECK="$n.blockmap" check test -s "$f.blockmap"
+text, suffix, sha, size = open(sys.argv[1]).read(), sys.argv[2], sys.argv[3], sys.argv[4]
+m = [e for e in re.findall(r"- url: (\S+)\n\s+sha512: (\S+)\n\s+size: (\d+)", text) if e[0].endswith(suffix)]
+assert len(m) == 1 and m[0][1:] == (sha, size)
+if suffix == "-mac.zip":
+    assert re.search(r"^path: " + re.escape(m[0][0]) + r"\nsha512: " + re.escape(sha) + "$", text, re.M)
+' "$YML" "$suffix" "$sha" "$(stat -f %z "$f")"
+  CHECK="$(basename "$f").blockmap" check test -s "$f.blockmap"
 done
 if [ "$fail" -eq 0 ]; then echo "result: PASS"; else echo "result: FAIL"; exit 1; fi
