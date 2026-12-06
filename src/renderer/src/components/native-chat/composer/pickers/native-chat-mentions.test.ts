@@ -150,8 +150,8 @@ describe('serializeNativeChatAgentReferences for @ mentions', () => {
       [
         'ask @Release notes and @Runner and @Build',
         '',
-        '[Orca chat "Release notes": orca_session_id:chat_aaaaaaaa — message it with orca orchestration send --to orca_session_id:chat_aaaaaaaa --subject "<topic>" --body "<message>"]',
-        '[Orca terminal "Runner": term_one — message it with orca orchestration send --to term_one --subject "<topic>" --body "<message>"]',
+        "[Orca chat \"Release notes\": orca_session_id:chat_aaaaaaaa — message it with orca orchestration send --to orca_session_id:chat_aaaaaaaa --subject '<topic>' --body '<message>']",
+        "[Orca terminal \"Runner\": term_one — message it with orca orchestration send --to term_one --subject '<topic>' --body '<message>']",
         '[Orca terminal "Build": term_two — send it input with orca terminal send --terminal term_two --text <text> --enter, and read its output with orca terminal read --terminal term_two]'
       ].join('\n')
     )
@@ -199,8 +199,8 @@ describe('serializeNativeChatAgentReferences for @ mentions', () => {
       [
         '@Notes (laptop) @Runner (my box) @Build (my box)',
         '',
-        '[Orca chat "Notes (laptop)": orca_session_id:chat_aaaaaaaa — message it with orca orchestration send --on laptop --to orca_session_id:chat_aaaaaaaa --subject "<topic>" --body "<message>"]',
-        '[Orca terminal "Runner (my box)": term_one — message it with orca orchestration send --on \'my box\' --to term_one --subject "<topic>" --body "<message>"]',
+        "[Orca chat \"Notes (laptop)\": orca_session_id:chat_aaaaaaaa — message it with orca orchestration send --on laptop --to orca_session_id:chat_aaaaaaaa --subject '<topic>' --body '<message>']",
+        "[Orca terminal \"Runner (my box)\": term_one — message it with orca orchestration send --on 'my box' --to term_one --subject '<topic>' --body '<message>']",
         "[Orca terminal \"Build (my box)\": term_two — send it input with orca terminal send --environment 'my box' --terminal term_two --text <text> --enter, and read its output with orca terminal read --environment 'my box' --terminal term_two]"
       ].join('\n')
     )
@@ -229,7 +229,7 @@ describe('serializeNativeChatAgentReferences for @ mentions', () => {
       content: [{ type: 'paragraph', content: [{ type: 'nativeChatAgentReference', attrs: crew }] }]
     }
     expect(serializeNativeChatAgentReferences(agentReferenceToken(crew), document)).toBe(
-      '@Worker\n\n[Orca agent "Worker": term_one — message it with orca orchestration send --to term_one --subject "<topic>" --body "<message>"]'
+      "@Worker\n\n[Orca agent \"Worker\": term_one — message it with orca orchestration send --to term_one --subject '<topic>' --body '<message>']"
     )
   })
 })

@@ -70,7 +70,7 @@ export function agentReferenceNote(
   }
   // `--on` carries mail to a paired host; its replies come back here.
   const mail = `message it with orca orchestration send${host('on')} --to ${address}`
-  return `[Orca ${kind ?? 'agent'} "${label}": ${address} — ${mail} --subject "<topic>" --body "<message>"]`
+  return `[Orca ${kind ?? 'agent'} "${label}": ${address} — ${mail} --subject '<topic>' --body '<message>']`
 }
 
 export function terminalAgentReference(reference: OrchestrationAgentReference): string | null {
@@ -97,15 +97,24 @@ export type SentAgentMention = {
   environment?: string
 }
 
+/** Notes sent before upstream v1.4.292 quote the placeholders with double quotes. */
+function legacyQuotes(note: string): string {
+  return note.replace(
+    `--subject '<topic>' --body '<message>'`,
+    `--subject "<topic>" --body "<message>"`
+  )
+}
+
 /** The mention of a note exactly as agentReferenceNote writes it, with the label as the note frames it. */
 function noteMention(note: string): { framed: string; mention: SentAgentMention } | null {
   const head = NOTE_HEAD.exec(note)
   const word = head ? NOTE_HOST.exec(note.slice(head[0].length))?.[1] : undefined
   const environment = word?.startsWith("'") ? word.slice(1, -1).replaceAll(`'\\''`, "'") : word
   const kind = head
-    ? NOTE_KINDS[head[1]].find(
-        (candidate) => agentReferenceNote(head[2], head[3], candidate, environment) === note
-      )
+    ? NOTE_KINDS[head[1]].find((candidate) => {
+        const written = agentReferenceNote(head[2], head[3], candidate, environment)
+        return written === note || legacyQuotes(written) === note
+      })
     : undefined
   if (!head || kind === undefined) {
     return null
