@@ -137,7 +137,8 @@ async function send(
       clearSkillOrigin: vi.fn(),
       setDraft: vi.fn(),
       setCaret: vi.fn(),
-      chatMessages
+      classifySend: () => 'chat',
+      recallSource: { messages: chatMessages }
     })
   )
   await act(async () => {

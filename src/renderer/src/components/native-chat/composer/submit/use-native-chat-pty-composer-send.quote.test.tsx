@@ -59,7 +59,7 @@ it('sends a long quote of a reply in this chat shortened to the agent terminal',
       clearSkillOrigin: vi.fn(),
       clearImageAttachments: vi.fn(),
       setNotice: vi.fn(),
-      chatMessages: [REPLY]
+      recallSource: { messages: [REPLY] }
     })
   )
   expect(result.current()).toBe(true)
