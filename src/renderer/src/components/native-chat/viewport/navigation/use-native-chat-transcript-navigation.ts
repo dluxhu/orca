@@ -81,7 +81,8 @@ export function useNativeChatNavigation({
   subagentId: string | null
   /** This transcript within its chat tab: session, subagent and conversation. */
   transcriptKey: string
-  session: Pick<NativeChatLiveSession, 'agent' | 'sessionId' | 'readPhase' | 'returnToLive'>
+  session: Pick<NativeChatLiveSession, 'sessionId' | 'readPhase' | 'returnToLive'> &
+    Partial<Pick<NativeChatLiveSession, 'agent'>>
   isVisible: boolean
   loadEarlier: () => Promise<NativeChatOlderPageResult>
   /** Keeps paged history loaded while the reader stays at the end. */
