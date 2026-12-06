@@ -4,13 +4,18 @@ import { ownerOnly } from './bots-caller-gates'
 import { botShareScopedView } from '../../../bots/team-share/bot-share-scoped-view'
 import { dropUnreadBotRequests } from './orchestration/messaging/bot-request-outcome'
 import { releaseHeldBotMail } from '../../../bots/bot-paused-mail'
-import type { RpcContext } from '../core'
+import { InvalidArgumentError, type RpcContext } from '../core'
 import { relinkBotSkills } from '../../../bots/bot-skill-projects'
 import { linkBotOwnSkills } from '../../../bots/bot-own-skills'
 import { botHomeFolder } from '../../../bots/bot-home'
 import { normalizeBotProjectUpdate } from '../../../../shared/bots/bot-project-context'
 
 export async function updateBot(params: BotUpdateParams, context: RpcContext) {
+  if (params.updates.paused === false && botInMove(context, params.botId)) {
+    throw new InvalidArgumentError(
+      'This bot is moving: it resumes once its move is done or cancelled.'
+    )
+  }
   if (params.updates.slackMirror !== undefined) {
     ownerOnly(context, 'Only the owner can change what posts to Slack')
   }
@@ -59,4 +64,8 @@ export async function updateBot(params: BotUpdateParams, context: RpcContext) {
   }
   // A teammate's copy, as their list has it: never the share list, and their own Home.
   return { bot: botShareScopedView(context)?.['bots.list']([bot])[0] ?? bot }
+}
+
+function botInMove(context: RpcContext, botId: string): boolean {
+  return context.runtime.bots.list().some((bot) => bot.id === botId && bot.move !== undefined)
 }
