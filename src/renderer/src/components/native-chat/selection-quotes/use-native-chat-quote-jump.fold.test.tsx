@@ -67,7 +67,7 @@ function Transcript({
       }),
     [expanded, messages, turnKeys]
   )
-  const request = useNativeChatNavigationRequest(slots)
+  const request = useNativeChatNavigationRequest(slots, CHAT, true)
   // As the message list does.
   const unfoldTurnOf = useCallback(
     (id: string) => {
@@ -89,9 +89,8 @@ function Transcript({
     roster: undefined,
     journalItems: [],
     subagentId: null,
-    sessionKey: CHAT,
     transcriptKey: CHAT,
-    sessionId: 'session-1',
+    session: { agent: 'claude', sessionId: 'session-1', readPhase: 'ready', returnToLive: none },
     isVisible: true,
     loadEarlier: async () => {
       loadEarlier()

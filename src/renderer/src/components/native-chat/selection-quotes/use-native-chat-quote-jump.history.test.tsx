@@ -63,7 +63,7 @@ function Transcript({
     setSlots((current) => [slot(page), ...current])
     return 'applied'
   }, [spies])
-  const request = useNativeChatNavigationRequest(slots)
+  const request = useNativeChatNavigationRequest(slots, CHAT, true)
   const { jumpToQuote } = useNativeChatNavigation({
     request,
     rail: { items: [], onActivate: none },
@@ -74,9 +74,8 @@ function Transcript({
     roster: undefined,
     journalItems: [],
     subagentId: null,
-    sessionKey: CHAT,
     transcriptKey: CHAT,
-    sessionId: 'session-1',
+    session: { agent: 'claude', sessionId: 'session-1', readPhase: 'ready', returnToLive: none },
     isVisible: true,
     loadEarlier,
     holdHistory: spies.holdHistory,
