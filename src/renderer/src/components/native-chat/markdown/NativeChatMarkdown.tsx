@@ -23,7 +23,10 @@ import { cn } from '@/lib/class-names'
 import { withoutPendingNativeChatVisualDirectiveTail } from '../../../../../shared/native-chat/visuals/native-chat-visual-directive'
 import { NativeChatMarkdownCodeBlockContext } from './native-chat-markdown-code-block-context'
 import { useNativeChatVisualMarkdownExtension } from '../media/visuals/native-chat-visual-markdown-extension'
-import { useNativeChatFileLinkExists } from '../links/actions/use-native-chat-file-link-existence'
+import {
+  useNativeChatFileLinkExists,
+  useNativeChatFileLinkWindowsHost
+} from '../links/actions/use-native-chat-file-link-existence'
 import {
   NativeChatMarkdownImageLinkContext,
   NativeChatMarkdownImage
@@ -35,6 +38,7 @@ import {
 } from '@/components/comment-markdown/comment-markdown-code-renderers'
 import { remarkNativeChatFileDestinations } from './native-chat-markdown-file-destinations'
 import { remarkNativeChatListItemNumbers } from './native-chat-markdown-list-item-numbers'
+import { createNativeChatItemLinkExtension } from './native-chat-markdown-item-links'
 import { NativeChatLinkPeek } from '../links/previews/NativeChatLinkPeek'
 import {
   createNativeChatMentionExtension,
@@ -46,13 +50,13 @@ import {
 import type { SlackPeople } from '../../../../../shared/connectors/slack-message-markup'
 import { NativeChatLinkPeekContext } from '../links/previews/native-chat-link-peek-context'
 import { useNativeChatLinkClick } from '../links/actions/native-chat-link-click-context'
-import { withNativeChatAgentMentions } from './native-chat-agent-mentions'
-import type { SentAgentMention } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import {
   NativeChatQuoteContentContext,
   NativeChatSentQuote
 } from '../selection-quotes/NativeChatSentQuote'
 import { remarkNativeChatQuoteLines } from './native-chat-quote-lines'
+import { withNativeChatAgentMentions } from './native-chat-agent-mentions'
+import type { SentAgentMention } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import './native-chat-markdown.css'
 
 /** Existing words stay opaque when a reply first starts growing. */
@@ -71,7 +75,11 @@ function useWordFadeArmed(fading: boolean): boolean {
 
 type NativeChatMarkdownProps = Omit<
   ComponentProps<typeof CommentMarkdown>,
-  'fileLinkExists' | 'onLinkClick' | 'allowFileUriLinks' | 'singleTildeStrikethrough'
+  | 'fileLinkExists'
+  | 'fileLinkWindowsHost'
+  | 'onLinkClick'
+  | 'allowFileUriLinks'
+  | 'singleTildeStrikethrough'
 > & {
   /** Underline file paths in the text that exist in the chat's workspace, when the chat can open them. */
   linkifyFilePaths?: boolean
@@ -115,20 +123,30 @@ function withFileDestinations(
         slackPeople
       )
     : null
+  // Mentions draw their spans over a visual's, as the merge below already lets them.
+  const items = createNativeChatItemLinkExtension(
+    mentions?.components.span ?? visualExtension?.components.span
+  )
   return {
     remarkPlugins: [
       ...(visualExtension?.remarkPlugins ?? []),
       remarkNativeChatFileDestinations,
-      ...(mentions?.remarkPlugins ?? [])
+      ...(mentions?.remarkPlugins ?? []),
+      ...items.remarkPlugins
     ],
     extraFlowSyntaxMarkers: visualExtension?.remarkPlugins.length
       ? visualExtension.extraFlowSyntaxMarkers
       : [],
     sanitizeAttributes: {
       ...visualExtension?.sanitizeAttributes,
-      ...mentions?.sanitizeAttributes
+      ...mentions?.sanitizeAttributes,
+      span: [
+        ...(visualExtension?.sanitizeAttributes.span ?? []),
+        ...(mentions?.sanitizeAttributes.span ?? []),
+        ...(items.sanitizeAttributes.span ?? [])
+      ]
     },
-    components: { ...visualExtension?.components, ...mentions?.components }
+    components: { ...visualExtension?.components, ...mentions?.components, ...items.components }
   }
 }
 
@@ -335,6 +353,7 @@ export function NativeChatMarkdown({
     linkifyFilePaths && onLinkClick !== undefined,
     streaming
   )
+  const fileLinkWindowsHost = useNativeChatFileLinkWindowsHost()
   const { githubRepo } = useContext(NativeChatLinkPeekContext)
   const contentGrowing = growing || streaming
   const codeBlockContext = useMemo(
@@ -355,6 +374,9 @@ export function NativeChatMarkdown({
             growing={contentGrowing}
             // Only the document variant's links can peek; bare #123 links follow it.
             githubRepo={variant === 'document' ? githubRepo?.referenceRepo : undefined}
+            linkQualifiedGitHubReferences={
+              variant === 'document' && githubRepo?.linkQualifiedGitHubReferences
+            }
             onLinkClick={onLinkClick}
             allowFileUriLinks={onLinkClick !== undefined}
             content={
@@ -365,6 +387,7 @@ export function NativeChatMarkdown({
             math
             extension={extension}
             fileLinkExists={fileLinkExists}
+            fileLinkWindowsHost={fileLinkWindowsHost}
             fadeFrom={fadeFrom}
             renderMermaid={!streaming}
             keepMermaidSourceWhilePending

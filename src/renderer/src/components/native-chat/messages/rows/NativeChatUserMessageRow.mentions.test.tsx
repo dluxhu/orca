@@ -151,7 +151,7 @@ it('shows a sent mention as its chip and hides the routing note the agent got', 
   const text = sentText('Tech "Lead"')
   // The agent text keeps the note.
   expect(text).toBe(
-    'ask @Tech \\"Lead\\" now\n\n[Orca chat "Tech \\"Lead\\"": orca_session_id:chat_aaaaaaaa — message it with orca orchestration send --to orca_session_id:chat_aaaaaaaa --subject "<topic>" --body "<message>"]'
+    'ask @Tech \\"Lead\\" now\n\n[Orca chat "Tech \\"Lead\\"": orca_session_id:chat_aaaaaaaa — message it with orca orchestration send --to orca_session_id:chat_aaaaaaaa --subject \'<topic>\' --body \'<message>\']'
   )
   const shown = bubble(text)
   expect(shown.textContent).toBe(`ask ${composerChip('Tech "Lead"')} now`)
