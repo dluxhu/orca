@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Usage: build-app.sh <release worktree> <version> <upstream zip>
 # PATCHES.md "Release steps" 4: builds the release app in the worktree that build-release.sh
-# made, then checks it and smoke-tests it. Signed with the Developer ID of the login keychain,
-# not notarized. Starts no visible window. Heavy: run it as one job. Prints "result: PASS|FAIL".
+# made, then checks it and smoke-tests it. Signed with the Developer ID of the login keychain
+# (hardened runtime, timestamp), notarized with the notarytool keychain profile, stapled (the app
+# before the zip and the dmg are made, then the dmg), and checked with notarized.sh. Starts no
+# visible window. Heavy: run it as one job. Prints "result: PASS|FAIL".
+# NOTARY_PROFILE: the notarytool keychain profile (default: notarytool).
 #   <upstream zip>  upstream's Orca-<base>-arm64-mac.zip of the same version (the orcad template
 #                   targets come from it):
 #                   gh release download v<base> -R stablyai/orca -p 'Orca-<base>-arm64-mac.zip'
@@ -12,7 +15,8 @@
 # SKIP_PM_SMOKE=1 skips the Profile Manager smoke (it opens a hidden Electron window).
 # NODE_BIN_DIR=<Node 24 bin folder> is put first in PATH.
 set -uo pipefail
-. "$(dirname "$0")/lib.sh"
+HERE=$(cd "$(dirname "$0")" && pwd)
+. "$HERE/lib.sh"
 [ $# -eq 3 ] || { sed -n '2p' "$0" >&2; exit 64; }
 W=$1 VERSION=$2 UPZIP=$3
 REL=${LAST_RELEASE_ZIP:-} REL_COMMIT=${LAST_RELEASE_COMMIT:-}
@@ -39,6 +43,10 @@ step() {
 CSC_NAME=$(security find-identity -v -p codesigning | awk '/Developer ID Application/{print $2; exit}')
 [ -n "$CSC_NAME" ] || { echo "FAILED: no Developer ID identity"; echo "result: FAIL"; exit 1; }
 export CSC_NAME
+NOTARY_PROFILE=${NOTARY_PROFILE:-notarytool}
+# Before the build: a profile that does not authenticate would fail it after half an hour.
+/usr/bin/timeout 60 xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 ||
+  { echo "FAILED: the notary profile $NOTARY_PROFILE does not authenticate (or no network)"; echo "result: FAIL"; exit 1; }
 same() { [ -n "$REL" ] && git diff --quiet "$REL_COMMIT" HEAD -- "native/$1" config/scripts/native-build/macos; }
 R=
 if [ -n "$REL" ]; then
@@ -78,9 +86,31 @@ step node config/scripts/orcad-distribution/template/build-orcad-template.mjs --
 step ditto -x -k "$UPZIP" "$BUILD/up"
 step node config/scripts/fork/graft-orcad-template-targets.mjs "$BUILD/up/Orca.app/Contents/Resources"
 rm -rf "$BUILD/up"
-step env ORCA_REQUIRE_ORCAD_TEMPLATE=1 ORCA_LOCAL_BUILD_VERSION="$VERSION" \
-  pnpm exec electron-builder --config config/electron-builder.config.cjs --mac zip dmg --arm64 --publish never
+# ORCA_MAC_RELEASE=1 is upstream's release signing: hardened runtime, timestamps, the helpers'
+# entitlements, and notarization of the app (with APPLE_KEYCHAIN_PROFILE) before the zip and the
+# dmg are made. It ignores ORCA_LOCAL_BUILD_VERSION, so the version is set with extraMetadata.
+step env -u APPLE_ID -u APPLE_APP_SPECIFIC_PASSWORD -u APPLE_API_KEY ORCA_MAC_RELEASE=1 \
+  APPLE_KEYCHAIN_PROFILE="$NOTARY_PROFILE" ORCA_REQUIRE_ORCAD_TEMPLATE=1 \
+  pnpm exec electron-builder --config config/electron-builder.config.cjs --mac zip dmg --arm64 --publish never \
+  -c.extraMetadata.version="$VERSION"
 echo "=== $(date +%H:%M:%S) BUILD OK"
+xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" --output-format json 2>/dev/null |
+  python3 -I -c 'import json,sys; s=json.load(sys.stdin)["history"][0]; print("app notarization:", s["id"], s["status"], s["name"])'
+
+DMG=$(ls "$W"/dist/*.dmg | head -1)
+# The dmg: signed, notarized and stapled, so Gatekeeper accepts the download itself.
+step codesign --force --sign "$CSC_NAME" --timestamp "$DMG"
+echo "=== $(date +%H:%M:%S) notarizing $(basename "$DMG")"
+NOTE=$(xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json 2>"$BUILD/notary.err")
+NID=$(python3 -I -c 'import json,sys; print(json.loads(sys.argv[1]).get("id",""))' "$NOTE" 2>/dev/null)
+echo "dmg notarization: ${NID:-no id} $(grep -oE '"status" *: *"[^"]+"' <<<"$NOTE")"
+[ -z "$NID" ] || xcrun notarytool log "$NID" --keychain-profile "$NOTARY_PROFILE" 2>&1 |
+  python3 -I -c 'import json,sys; l=json.load(sys.stdin); print("notary log:", l.get("status"), l.get("statusSummary"), "issues:", len(l.get("issues") or []))'
+grep -Eq '"status" *: *"Accepted"' <<<"$NOTE" ||
+  { echo "FAILED: dmg notarization not accepted; read: xcrun notarytool log <id> --keychain-profile $NOTARY_PROFILE"; echo "result: FAIL"; exit 1; }
+step xcrun stapler staple "$DMG"
+# Stapling changed the dmg: write its blockmap and latest-mac.yml entry again.
+step node "$HERE/restamp-dmg.mjs" "$DMG" "$W/dist/latest-mac.yml"
 
 A=$(ls -d "$W"/dist/mac-arm64/*.app | head -1)
 N="$A/Contents/Applications/Orca Profile Manager.app"
@@ -111,10 +141,10 @@ for link in links:
 echo "=== codesign --verify --deep --strict (outer)"
 codesign --verify --deep --strict --verbose=2 "$A" 2>&1 | tail -4
 CHECK="outer --deep --strict" check codesign --verify --deep --strict "$A"
-CU="$A/Contents/Resources/Orca Computer Use.app"
-# electron-builder re-signs the helper without the hardened runtime; only notarization needs it.
-codesign -dv "$CU" 2>&1 | grep -q 'flags=.*runtime' && echo "PASS Computer Use helper has the hardened runtime" ||
-  echo "WARN Computer Use helper has no hardened runtime (needed only for notarization)"
+echo "=== notarization and signatures"
+nout=$("$HERE/notarized.sh" "$W/dist" 2>&1); nrc=$?
+grep -v '^result:' <<<"$nout"
+CHECK="signed, notarized, stapled (notarized.sh)" check test "$nrc" -eq 0
 echo "=== codesign --verify (nested, not strict: its links leave the nested bundle)"
 codesign --verify --verbose=2 "$N" 2>&1 | tail -3
 CHECK="nested --verify" check codesign --verify "$N"
