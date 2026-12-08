@@ -1,5 +1,5 @@
 // Badged macOS app icons: a badge image in the bottom-right corner of an app icon, in the
-// styles of dock-icon-badger. See docs/fork/profiles-design.md, section 8.
+// styles of dock-icon-badger.
 //
 // Ported from dock-icon-badger (https://github.com/dluxhu/dock-icon-badger), MIT License,
 // Copyright (c) 2026 Balazs Szabo. The functions keep the Python names, so a diff against
@@ -95,7 +95,8 @@ export function pageCurl(
   type Fit = { lg: Img; x: number; y: number; h: number; c: number }
   let best: Fit | null = null
   let fallback: Fit | null = null
-  for (let h = height ?? Math.trunc(L * LOGO_MAX); h >= (height ?? 151); h -= 4) {
+  // dock-icon-badger stops at 151 px; a wide badge that fits nowhere above it gets smaller.
+  for (let h = height ?? Math.trunc(L * LOGO_MAX); h >= (height ?? (fallback ? 151 : 8)); h -= 4) {
     const lg = logo.onWhite(h)
     const la = channel(lg, 3).data.map((v) => (v > 20 ? 1 : 0))
     const tot = la.reduce((s, v) => s + v, 0)
