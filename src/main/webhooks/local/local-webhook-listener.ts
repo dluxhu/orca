@@ -224,8 +224,10 @@ export function createLocalWebhookHandler(
       send(res, 413, { error: 'body_too_complex' })
       return
     }
-    // A stop-now rotation while the body was read ends this key too.
-    if (!(await deps.store.authenticate(hook.hookId, key))) {
+    // A stop-now rotation while the body was read ends this key too. Admission reads the hook as it
+    // is now (a resume, or a new key to redact), with the epoch it had when the call came in.
+    const current = await deps.store.authenticate(hook.hookId, key)
+    if (!current) {
       notFound(res)
       return
     }
@@ -253,7 +255,7 @@ export function createLocalWebhookHandler(
         return
       }
       taken = await admit(
-        { ...hook, epoch },
+        { ...current, epoch },
         found,
         { key, deliveryId, signed },
         {
