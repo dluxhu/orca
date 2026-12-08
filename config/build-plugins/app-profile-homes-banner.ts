@@ -12,7 +12,7 @@ export const APP_PROFILE_HOMES_MARKER = '/* orca: app profile homes */'
 export function createAppProfileHomesBanner(): string {
   return `${APP_PROFILE_HOMES_MARKER}
 ;(() => {
-  if (process.platform !== 'darwin' || !process.versions.electron || process.defaultApp) return
+  if (process.platform !== 'darwin' || !process.versions?.electron || process.defaultApp) return
   const fs = require('node:fs')
   const io = { existsSync: fs.existsSync, readFileSync: fs.readFileSync, homedir: require('node:os').homedir }
   let userData = null
