@@ -525,6 +525,8 @@ in place of the defaults.
   - **Cold start links and files:** macOS hands an `orca:` link or an Open With file to a start
     only after will-finish-launching, so a start that hands over waits for ready and passes them
     on as arguments (the open script, or `open -n` to the running serve), with its own arguments.
+    A start that lost the single-instance lock to a running serve never gets ready (Electron), so
+    it waits 1 s instead, then exits (end to end, 2026-12-08: it stayed running without a window).
   - **Chat agents across a restart:** upstream runs chat agents under the terminal daemon only in
     the desktop app (#47783), not in serve. In the serve model, closing the windows or Quit does
     not restart anything, so running chat agents keep running. Quit Completely..., an update or
