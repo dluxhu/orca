@@ -102,8 +102,7 @@ describe('local webhook listener', () => {
       `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`
     const url = `/hooks/${hook.hookId}/${hook.key}`
     expect((await post(url, body)).status).toBe(200)
-    // The store's own hook, which later calls update in place.
-    const secured = await store.setSecret(hook.hookId, 'github', 'test-signing-secret')
+    await store.setSecret(hook.hookId, 'github', 'test-signing-secret')
     expect((await post(url, body)).status).toBe(404)
     const tampered = await post(url, body, { 'x-hub-signature-256': signature('other secret') })
     expect(tampered.status).toBe(404)
@@ -115,7 +114,8 @@ describe('local webhook listener', () => {
     expect(await store.history(hook.hookId)).toContainEqual(
       expect.objectContaining({ kind: 'refused', count: 2 })
     )
-    const view = await store.view(secured ?? hook, base)
+    // Read back: the store's readers see a saved copy, not a hook changed in place.
+    const view = await store.view((await store.hook(hook.hookId)) ?? hook, base)
     expect(view).toMatchObject({ adapter: 'github', lastCall: { signatureValid: true } })
     expect(JSON.stringify(view)).not.toContain('test-signing-secret')
   })
