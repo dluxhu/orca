@@ -8,7 +8,7 @@ import {
 } from '../../../shared/bots/webhook-card-view'
 import { newSigningSecret, standardWebhookKey } from './local-webhook-signatures'
 import type { LocalCall, LocalHook, LocalWebhookStore } from './local-webhook-store'
-import type { LocalSettledOutcome } from './local-webhook-records'
+import { settledState, type LocalSettledOutcome } from './local-webhook-records'
 
 const answer = <T>(value: T): ConnectorResult<T> => ({ ok: true, value })
 const refuse = <T>(status: number, error: string): ConnectorResult<T> => ({
@@ -132,8 +132,17 @@ export function localWebhookCalls(deps: LocalWebhookRoutesDeps): LocalWebhookCal
       }
       return envelope ? answer(envelope) : refuse(404, 'not_found')
     },
-    settled: (callId, outcome) => store.settle(callId, outcome),
+    settled: async (callId, outcome) => {
+      // Read first: most outcomes change nothing here, and those cost no write.
+      if (settledState(await store.call(callId), outcome)) {
+        await store.settle(callId, outcome)
+      }
+    },
     start: async (callId, runId) => {
+      if (!(await store.call(callId))) {
+        // Not a call of this store (one Orca Cloud took before a switch): retried, never dropped.
+        return refuse(503, 'unknown_call')
+      }
       const started = await store.start(callId, runId)
       if (started === 'another_run') {
         return refuse(409, 'started_for_another_run')

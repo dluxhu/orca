@@ -20,7 +20,7 @@ import {
   previousKeyOpens,
   pruneSettledCalls,
   queuedCalls,
-  settleUnstarted,
+  settleCall,
   writeOwnerOnlyFile,
   type LocalCall,
   type LocalCounterKind,
@@ -312,7 +312,7 @@ export class LocalWebhookStore {
 
   /** The host settled a handed-over call without a start (folded, refused): it waits no longer. */
   settle(callId: string, outcome: LocalSettledOutcome): Promise<void> {
-    return this.inTurn((data) => settleUnstarted(data, callId, outcome))
+    return this.inTurn((data) => settleCall(data, callId, outcome))
   }
 
   /** The run start a call gets: once, for one run. */
