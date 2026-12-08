@@ -116,8 +116,11 @@ function forwardedArgs(opened: readonly string[]): string[] {
   return [...own, ...opened]
 }
 
-/** Waits for ready, so that macOS has handed over the links and files, then runs `finish`. */
-function handOver(finish: (opened: string[]) => void): void {
+/**
+ * Waits for ready, so that macOS has handed over the links and files, then runs `finish`. A start
+ * that lost the single-instance lock never gets ready, so it waits `lockLostWaitMs` instead.
+ */
+function handOver(finish: (opened: string[]) => void, lockLostWaitMs?: number): void {
   const opened: string[] = []
   app.on('open-url', (event, url) => {
     event.preventDefault()
@@ -127,8 +130,15 @@ function handOver(finish: (opened: string[]) => void): void {
     event.preventDefault()
     opened.push(path)
   })
+  if (lockLostWaitMs !== undefined) {
+    setTimeout(() => finish(opened), lockLostWaitMs)
+    return
+  }
   void app.whenReady().then(() => setImmediate(() => finish(opened)))
 }
+
+/** How long a start that lost the lock waits for macOS to hand over a link or file. */
+export const LOCK_LOST_HANDOVER_MS = 1000
 
 /**
  * A profile app start (not serve), or a default app start on macOS: the window opens in the serve,
@@ -162,7 +172,7 @@ export function openProfileInServe(
           }).unref()
         }
         app.exit(SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE)
-      })
+      }, LOCK_LOST_HANDOVER_MS)
       return true
     }
     app.releaseSingleInstanceLock()
