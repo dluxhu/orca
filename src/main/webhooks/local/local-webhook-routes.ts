@@ -41,7 +41,7 @@ export function localWebhookCalls(deps: LocalWebhookRoutesDeps): WebhookCloudCal
   const view = (hook: LocalHook) => store.view(hook, deps.baseUrl())
   const sampling = new Map<string, Promise<LocalCall>>()
   const sampleCall = async (hook: LocalHook, operationId: string): Promise<LocalCall> => {
-    const made = await store.sampleCall(operationId)
+    const made = await store.sampleCall(hook.hookId, operationId)
     if (made) {
       // A repeat delivers a sample whose first delivery failed; the host takes a known call once.
       if (made.state === 'queued') {
@@ -108,17 +108,22 @@ export function localWebhookCalls(deps: LocalWebhookRoutesDeps): WebhookCloudCal
       }),
     sample: (hookId, operationId) =>
       withHook(hookId, async (hook) => {
-        // One sample per operation, also for a repeat that overlaps the first.
-        let made = sampling.get(operationId)
+        // One sample per hook and operation, also for a repeat that overlaps the first.
+        const key = `${hook.hookId} ${operationId}`
+        let made = sampling.get(key)
         if (!made) {
-          made = sampleCall(hook, operationId).finally(() => sampling.delete(operationId))
-          sampling.set(operationId, made)
+          made = sampleCall(hook, operationId).finally(() => sampling.delete(key))
+          sampling.set(key, made)
         }
         return answer({ callId: (await made).callId })
       }),
     calls: (hookId) => withHook(hookId, async () => answer({ calls: await store.history(hookId) })),
     envelope: async (callId) => {
-      const envelope = await store.envelope(callId)
+      const envelope = await store.envelope(callId).catch(() => undefined)
+      if (envelope === undefined) {
+        // Not a 404, which the host reads as cancelled: it offers the call again later.
+        return refuse(503, 'envelope_unreadable')
+      }
       return envelope ? answer(envelope) : refuse(404, 'not_found')
     },
     start: async (callId, runId) => {
