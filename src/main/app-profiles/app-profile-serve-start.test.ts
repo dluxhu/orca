@@ -19,6 +19,8 @@ const h = vi.hoisted(() => {
       }
     ),
     lock: vi.fn(() => true),
+    // Electron never gets ready in a start that lost the single-instance lock.
+    whenReady: vi.fn(() => Promise.resolve()),
     release: vi.fn(),
     exit: vi.fn(),
     showErrorBox: vi.fn(),
@@ -34,7 +36,7 @@ vi.mock('electron', () => ({
     releaseSingleInstanceLock: h.release,
     exit: h.exit,
     on: h.on,
-    whenReady: () => Promise.resolve()
+    whenReady: h.whenReady
   },
   dialog: { showErrorBox: h.showErrorBox }
 }))
@@ -68,6 +70,7 @@ beforeEach(() => {
     mock.mockClear()
   }
   h.lock.mockReturnValue(true)
+  h.whenReady.mockImplementation(() => Promise.resolve())
   h.runSync.mockReturnValue({ code: 0 })
 })
 
@@ -137,12 +140,14 @@ describe('startProfileServe', () => {
 })
 
 describe('openProfileInServe', () => {
-  it('hands the start to the serve that holds the profile', async () => {
+  it('hands the start to the serve that holds the profile, and exits without ready', async () => {
     h.lock.mockReturnValue(false)
+    h.whenReady.mockImplementation(() => new Promise(() => {}))
     const start = vi.fn()
     expect(openProfileInServe(profile, false, { start })).toBe(true)
-    await vi.waitFor(() =>
-      expect(h.exit).toHaveBeenCalledWith(SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE)
+    await vi.waitFor(
+      () => expect(h.exit).toHaveBeenCalledWith(SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE),
+      { timeout: 3000 }
     )
     expect(start).not.toHaveBeenCalled()
     expect(h.spawn).not.toHaveBeenCalled()
@@ -150,9 +155,10 @@ describe('openProfileInServe', () => {
 
   it('passes a link that macOS handed over after the lock request on to the serve', async () => {
     h.lock.mockReturnValue(false)
+    h.whenReady.mockImplementation(() => new Promise(() => {}))
     h.events.push(['open-url', 'orca://open?x=1'])
     openProfileInServe(profile, false, { start: vi.fn() })
-    await vi.waitFor(() => expect(h.exit).toHaveBeenCalled())
+    await vi.waitFor(() => expect(h.exit).toHaveBeenCalled(), { timeout: 3000 })
     const [spec] = h.spawn.mock.calls[0]
     expect(spec.program).toBe('/usr/bin/open')
     expect(spec.args).toEqual(['-n', expect.any(String), '--args', 'orca://open?x=1'])
