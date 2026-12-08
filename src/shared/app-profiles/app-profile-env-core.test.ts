@@ -13,6 +13,8 @@ import {
 } from '../../../config/build-plugins/app-profile-homes-banner'
 import { createInheritedOrcaIdentityDropBanner } from '../../../config/build-plugins/inherited-orca-identity-banner'
 import { createMainEntryPostBanner } from '../../../config/build-plugins/main-entry-post-banner'
+import { createLayoutOwnerBanner } from '../../../config/build-plugins/layout-owner-banner'
+import { LAYOUT_OWNER_FLAG_FILE_NAME } from '../workspace-layout/layout-owner-startup'
 import { MAIN_BUILD_ENTRY_POINTS } from '../../../config/build-plugins/main-build-entry-points'
 
 let home: string
@@ -130,6 +132,43 @@ describe('the main bundle banner', () => {
     expect(env.ORCA_HOME_DIR).toBe(join(work, 'orca-home'))
     // A profile replaces a value that the user set.
     expect(env.GROK_HOME).toBe(join(work, 'orca-home', 'agents', 'grok'))
+  })
+
+  it("lets the layout owner banner read its flag in the profile's own userData", () => {
+    const executable = bundle(profilePlist(join(home, 'Orca Profiles')))
+    const process = {
+      platform: 'darwin',
+      versions: { electron: '45.0.0' },
+      defaultApp: undefined,
+      execPath: executable,
+      argv: [executable],
+      env: {}
+    }
+    const reads: string[] = []
+    const context: Record<string, unknown> = {
+      process,
+      console: { warn: () => {} },
+      require: (name: string): unknown =>
+        name === 'node:fs' ? { existsSync, readFileSync } : { homedir: () => home }
+    }
+    runInNewContext(createAppProfileHomesBanner(), context)
+    context.require = (name: string): unknown => {
+      if (name === 'node:path') {
+        return { join }
+      }
+      if (name === 'electron') {
+        // The base app's folder, which the profile's userData replaces later.
+        return { app: { isPackaged: true, getPath: () => '/base-user-data', getName: () => 'x' } }
+      }
+      return {
+        readFileSync: (path: string) => {
+          reads.push(path)
+          return 'main'
+        }
+      }
+    }
+    runInNewContext(createLayoutOwnerBanner(true), context)
+    expect(reads).toEqual([join(work, LAYOUT_OWNER_FLAG_FILE_NAME)])
   })
 
   it('comes before the startup banners in the built main entry', () => {
