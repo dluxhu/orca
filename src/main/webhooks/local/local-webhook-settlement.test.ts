@@ -9,6 +9,7 @@ describe('LocalWebhookSettlement', () => {
     vi.useFakeTimers()
     const sent: string[] = []
     let failures = 1
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the settlement reads only a ledger call's id, state and run.
     const ledger = [
       { callId: 'wc_1', state: 'refused' },
       { callId: 'wc_2', state: 'folded', runId: 'run-1' }

@@ -16,13 +16,21 @@ import { keyMatches } from './local-webhook-records'
 import { LocalWebhookStore, type LocalCall } from './local-webhook-store'
 
 // Lets a test make the store's file reads, writes or removals fail.
-const removal = vi.hoisted(() => ({
+type Removal = {
+  fail: boolean
+  failWrites: boolean
+  failReads: boolean
+  failHookFileWrites: number
+  holdHookFile: Promise<void> | null
+  held: boolean
+}
+const removal = vi.hoisted((): Removal => ({
   fail: false,
   failWrites: false,
   failReads: false,
   failHookFileWrites: 0,
   // While set, the hook file's writes wait for it; `held` says one is waiting.
-  holdHookFile: null as Promise<void> | null,
+  holdHookFile: null,
   held: false
 }))
 vi.mock('node:fs/promises', async (importOriginal) => {

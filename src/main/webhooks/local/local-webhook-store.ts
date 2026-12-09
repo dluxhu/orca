@@ -337,8 +337,8 @@ export class LocalWebhookStore {
       return null
     }
     // Gone means cancelled; any other read failure is passing, so the caller tries again.
-    const text = await readFile(this.envelopePath(callId), 'utf8').catch((error: unknown) =>
-      (error as NodeJS.ErrnoException).code === 'ENOENT' ? null : Promise.reject(error)
+    const text = await readFile(this.envelopePath(callId), 'utf8').catch(
+      (error: NodeJS.ErrnoException) => (error.code === 'ENOENT' ? null : Promise.reject(error))
     )
     try {
       return text === null ? null : WebhookEnvelope.parse(JSON.parse(text))
