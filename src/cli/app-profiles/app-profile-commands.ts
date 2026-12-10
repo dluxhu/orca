@@ -1,4 +1,4 @@
-// `orca profiles create|rename|set-port|remove|list|manager`: local commands, no runtime needed.
+// `orca profiles create|rename|set-port|set-serve|remove|list|manager`: local commands, no runtime needed.
 // See docs/fork/profiles-design.md, section 6.
 import {
   appProfilesRoot,
@@ -13,19 +13,29 @@ import { createAppProfile, defaultAppOf, runTool } from './app-profile-create'
 import { renameAppProfile, setAppProfilePort } from './app-profile-edit'
 import { removeAppProfile } from './app-profile-remove'
 import { setDefaultAppPort } from './app-profile-default-port'
+import { setAppServeSettings } from './app-profile-serve-settings'
 import { listAppProfiles } from './app-profile-list'
 
 const USAGE = `Usage:
   orca profiles create <name> [--id <id>] [--port <port>]
   orca profiles rename <id> --name <name>
   orca profiles set-port <id|default> --port <port>
+  orca profiles set-serve <id|default> [--bind <ip>] [--pairing-address <host>] [--refuse-public | --no-refuse-public] [--pairing on|off]
   orca profiles remove <id> [--keep-data]
   orca profiles list [--json]
   orca profiles manager`
 
 type Parsed = { positional: string[]; values: Map<string, string>; flags: Set<string> }
 
-const VALUE_FLAGS = new Set(['--id', '--port', '--name', '--settings-file'])
+const VALUE_FLAGS = new Set([
+  '--id',
+  '--port',
+  '--name',
+  '--settings-file',
+  '--bind',
+  '--pairing-address',
+  '--pairing'
+])
 
 function parse(argv: string[]): Parsed {
   const parsed: Parsed = { positional: [], values: new Map(), flags: new Set() }
@@ -44,6 +54,28 @@ function parse(argv: string[]): Parsed {
     }
   }
   return parsed
+}
+
+/** set-serve replaces all settings: an option that is not given goes back to its default. */
+function serveSettingsOf(parsed: Parsed): Parameters<typeof setAppServeSettings>[0]['settings'] {
+  const pairing = parsed.values.get('--pairing')
+  if (pairing !== undefined && pairing !== 'on' && pairing !== 'off') {
+    throw new RuntimeClientError('invalid_argument', `--pairing is on or off.\n${USAGE}`)
+  }
+  const refuse = parsed.flags.has('--refuse-public')
+  const noRefuse = parsed.flags.has('--no-refuse-public')
+  if (refuse && noRefuse) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      'Use either --refuse-public or --no-refuse-public, not both.'
+    )
+  }
+  return {
+    bind: parsed.values.get('--bind'),
+    pairingAddress: parsed.values.get('--pairing-address'),
+    refusePublic: refuse ? true : noRefuse ? false : undefined,
+    pairing: pairing === undefined ? undefined : pairing === 'on'
+  }
 }
 
 function portOf(parsed: Parsed): number | undefined {
@@ -132,6 +164,25 @@ export async function runProfilesCommand(argv: string[]): Promise<void> {
               : ''
       const warning = entry.warning ? `\n${entry.warning}` : ''
       print(entry, json, `The port of "${entry.id}" is ${entry.port}.${note}${warning}`)
+      return
+    }
+    case 'set-serve': {
+      const id = oneId(parsed)
+      const change = await setAppServeSettings({
+        id,
+        settings: serveSettingsOf(parsed),
+        defaultUserDataPath: getPlatformUserDataPath()
+      })
+      const job = {
+        restarted: '\nThe serve service runs again, with them.',
+        updated: '\nThe serve service uses them from its next start.',
+        none: '',
+        removed: ''
+      }[change.serveService]
+      const what = change.serve
+        ? `The serve settings of "${change.id}": ${JSON.stringify(change.serve)}.`
+        : `"${change.id}" has no serve settings: its server runs as built.`
+      print(change, json, `${what}${job}`)
       return
     }
     case 'remove': {

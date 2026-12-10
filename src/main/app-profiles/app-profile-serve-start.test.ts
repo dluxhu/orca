@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -122,6 +122,38 @@ describe('startProfileServe', () => {
         detached: true
       })
     )
+  })
+
+  it('starts it with the saved serve settings of the profile', () => {
+    const root = join(dir, 'profiles')
+    const userDataPath = join(root, 'work')
+    mkdirSync(userDataPath, { recursive: true })
+    writeFileSync(join(userDataPath, 'orca-app-profile.json'), JSON.stringify({ id: 'work' }))
+    writeFileSync(
+      join(root, 'profiles.json'),
+      JSON.stringify({ profiles: [{ id: 'work', serve: { bind: '0.0.0.0', pairing: true } }] })
+    )
+    vi.stubEnv('ORCA_PROFILES_ROOT', root)
+    const spawn = vi.fn((_spec: { args?: readonly string[] }) => ({ unref: () => {} }))
+    try {
+      startProfileServe({ id: 'work', userDataPath }, '/A/Work.app', {
+        job: job(join(dir, 'none.plist')),
+        launchctl: vi.fn(() => false),
+        spawn
+      })
+    } finally {
+      vi.unstubAllEnvs()
+    }
+    // Saved settings without refusePublic: false refuse public addresses.
+    expect(spawn.mock.calls[0][0].args).toEqual([
+      '--profile',
+      'work',
+      'serve',
+      '--supervise',
+      '--bind',
+      '0.0.0.0',
+      '--refuse-public'
+    ])
   })
 
   it("starts the default app's serve without --profile, marked as the app's own", () => {

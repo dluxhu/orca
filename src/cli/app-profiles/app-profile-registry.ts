@@ -17,6 +17,7 @@ import {
   type AppProfileRegistry
 } from '../../shared/app-profiles/app-profile-paths'
 import { RuntimeClientError } from '../runtime/connection/types'
+import { serveServiceArgs } from '../runtime/serve/supervision/serve-service-unit'
 
 export function writeRegistry(root: string, registry: AppProfileRegistry): void {
   const path = join(root, APP_PROFILES_REGISTRY)
@@ -128,6 +129,36 @@ export function rewriteServeUnitPort(unitPath: string, port: number): boolean {
   const updated = content.replace(
     /(<string>--port<\/string>\s*<string>)\d+(<\/string>)/,
     `$1${port}$2`
+  )
+  if (updated === content) {
+    return false
+  }
+  writeFileSync(unitPath, updated)
+  return true
+}
+
+/**
+ * Puts serve flags into the arguments of Orca's own serve unit, as an install writes them: the
+ * command and `--port` stay, the rest is serveServiceArgs. True when the unit changed.
+ */
+export function rewriteServeUnitFlags(
+  unitPath: string,
+  flags: Omit<Parameters<typeof serveServiceArgs>[0], 'port'>
+): boolean {
+  if (!existsSync(unitPath)) {
+    return false
+  }
+  const content = readFileSync(unitPath, 'utf8')
+  // Only Orca's own layout: the command, then `serve`. A unit of another shape stays as it is.
+  const updated = content.replace(
+    /(<key>ProgramArguments<\/key>\s*<array>\s*)(<string>[^<]*<\/string>)\s*<string>serve<\/string>[\s\S]*?(\s*<\/array>)/,
+    (whole, head: string, command: string, tail: string) => {
+      const port = /<string>--port<\/string>\s*<string>(\d+)<\/string>/.exec(whole)?.[1]
+      const args = serveServiceArgs({ ...flags, port }).map(
+        (arg) => `    <string>${xml(arg)}</string>`
+      )
+      return `${head}${command}\n${args.join('\n')}${tail}`
+    }
   )
   if (updated === content) {
     return false
