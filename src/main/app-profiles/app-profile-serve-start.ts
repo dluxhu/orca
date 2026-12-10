@@ -8,6 +8,8 @@ import { dirname, join, resolve } from 'node:path'
 import { app, dialog } from 'electron'
 import { defaultAppOf } from '../../cli/app-profiles/app-profile-create'
 import { associatedBundleIdsXml } from '../../shared/app-profiles/app-profile-login-items'
+import { savedServeFlags } from '../../shared/app-profiles/app-profile-paths'
+import { serveServiceArgs } from '../../cli/runtime/serve/supervision/serve-service-unit'
 import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { serveServiceUnitOf } from '../../cli/app-profiles/app-profile-list'
 import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../shared/app-lifecycle/launch/single-instance-exit-code'
@@ -72,7 +74,7 @@ function runtimePid(userDataPath: string): string {
 
 /**
  * Starts the profile's serve: its LaunchAgent job ("Restart service at login"), else a supervised
- * `orca serve` on the saved port, logged like the job. The default app's serve that this starts is
+ * `orca serve` on the saved port with the saved serve settings, logged like the job. The default app's serve that this starts is
  * marked as the app's own (APP_STARTED_SERVE_ENV).
  */
 export function startProfileServe(
@@ -100,7 +102,11 @@ export function startProfileServe(
   const { ORCA_CLI_COMMAND: _command, ORCA_CLI_HANDOFF: _handoff, ...env } = process.env
   ;(deps.spawn ?? spawnProcess)({
     program: orca,
-    args: [...(isDefault ? [] : ['--profile', profile.id]), 'serve', '--supervise', '--no-pairing'],
+    // The job's flags without --port: serve takes the saved port.
+    args: [
+      ...(isDefault ? [] : ['--profile', profile.id]),
+      ...serveServiceArgs(savedServeFlags(profile.userDataPath))
+    ],
     env: isDefault ? { ...env, [APP_STARTED_SERVE_ENV]: '1' } : env,
     detached: true,
     stdio: ['ignore', log, log]

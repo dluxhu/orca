@@ -30,23 +30,25 @@ export type ServeServiceInput = {
   pairingAddress?: string | null
   allowPublic?: boolean
   refusePublic?: boolean
+  /** Fork patch (app profiles): `orca profiles set-serve --pairing on` drops --no-pairing. */
+  pairing?: boolean
   /** More variables for the service, for example an app profile's HOME. */
   env?: Record<string, string>
   /** Fork patch (app profiles): apps that Login Items lists the launchd job under. */
   associatedBundleIds?: string[]
 }
 
-/** Service logs must never contain a live pairing offer. */
+/** Service logs must never contain a live pairing offer, unless the owner turned pairing on. */
 export function serveServiceArgs(
   input: Pick<
     ServeServiceInput,
-    'port' | 'bind' | 'pairingAddress' | 'allowPublic' | 'refusePublic'
+    'port' | 'bind' | 'pairingAddress' | 'allowPublic' | 'refusePublic' | 'pairing'
   >
 ): string[] {
   return [
     'serve',
     '--supervise',
-    '--no-pairing',
+    ...(input.pairing ? [] : ['--no-pairing']),
     ...(input.port ? ['--port', input.port] : []),
     ...(input.bind ? ['--bind', input.bind] : []),
     ...(input.pairingAddress ? ['--pairing-address', input.pairingAddress] : []),

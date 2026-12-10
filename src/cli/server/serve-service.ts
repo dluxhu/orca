@@ -10,6 +10,7 @@ import { formatServeServiceInstall, formatServeServiceStatus } from './serve-ser
 import { resolveLaunchUserDataPath } from '../runtime/profile/launch-user-data-path'
 import { getPlatformUserDataPath } from '../runtime/profile/metadata'
 import { appProfileBundleIds, appProfileServiceEnv } from './serve-service-profile'
+import { savedServeFlags } from '../../shared/app-profiles/app-profile-paths'
 import {
   clearServeSupervisorBrake,
   readServeSupervisorBrake
@@ -74,6 +75,8 @@ function serviceSpec(
   }
 ): ServeServiceSpec {
   const userDataPath = resolveLaunchUserDataPath(deps.env)
+  // Fork patch (app profiles): the saved serve settings, where no flag of this install says else.
+  const saved = savedServeFlags(userDataPath, deps.env, deps.homeDir)
   return renderServeService({
     platform: deps.platform,
     homeDir: deps.homeDir,
@@ -84,10 +87,11 @@ function serviceSpec(
     defaultUserDataPath: getPlatformUserDataPath(deps.platform, deps.homeDir),
     path: resolveServicePath(deps.env),
     port: options.port,
-    bind: resolveServeServiceBind(options.bind),
-    pairingAddress: options.pairingAddress,
+    bind: resolveServeServiceBind(options.bind ?? saved.bind),
+    pairingAddress: options.pairingAddress ?? saved.pairingAddress,
     allowPublic: options.allowPublic,
-    refusePublic: options.refusePublic
+    refusePublic: options.refusePublic || (!options.allowPublic && saved.refusePublic),
+    pairing: saved.pairing
   })
 }
 
