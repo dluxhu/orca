@@ -201,6 +201,7 @@ export function NativeChatUserMessageRow({
                 structuredAttachments={structuredAttachments}
                 runtimeContext={runtimeContext}
                 onRefolded={onRefolded}
+                quoteChips
               />
             </>
           ) : (
