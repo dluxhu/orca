@@ -24248,6 +24248,26 @@
         "sampleNote": "Starts a real run",
         "send": "Send"
       },
+      "botMove": {
+        "gone": "Bot deleted",
+        "moving": "Moving to {{computer}}",
+        "cancel": "Cancel move",
+        "move": "Move to {{computer}}",
+        "use": "Use {{channel}}",
+        "confirmed": "Confirmed: {{channel}}",
+        "moved": "Moved",
+        "heading": "Move to another computer",
+        "channelHeading": "How to carry {{bot}}",
+        "howToSsh": "SSH: turn on Remote Login (or sshd) on the computer that receives, and add the other computer’s key to it.",
+        "howToTailscale": "Tailscale: turn on file sending (Taildrop) on both computers.",
+        "howToFolder": "Shared folder: mount the same folder on both computers.",
+        "connectGoogle": "Set up Google",
+        "connectOther": "Open connectors",
+        "byHand": "Or copy the package yourself: Settings › Computer shows where it is and where it goes.",
+        "openComputer": "Open",
+        "carryBy": "Carry {{bot}} by {{channel}}: {{reason}}",
+        "alsoReady": "Also ready: {{channels}}."
+      },
       "reply": {
         "showOriginal": "Show the original message",
         "originalUnavailable": "Message unavailable",
@@ -32609,7 +32629,9 @@
       "accessAsked": "{{person}} asked to use {{bot}}",
       "webhookNeedsLook": "{{bot}}'s webhook needs a look",
       "webhookRefusals": "\"{{automation}}\" refused {{refused}} calls in the last 10 minutes. If you don't expect them, pause it.",
-      "webhookHourlyCap": "\"{{automation}}\" reached its {{limit}} runs an hour; more calls wait. To stop them, pause it."
+      "webhookHourlyCap": "\"{{automation}}\" reached its {{limit}} runs an hour; more calls wait. To stop them, pause it.",
+      "oldBotQuiet": "{{bot}} has been quiet for 7 days",
+      "oldBotDelete": "It hasn't answered a question since its move. Delete it if the new bot needs nothing more from it."
     },
     "tools": {
       "pasteInvalid": "The paste is invalid.",
@@ -32636,6 +32658,37 @@
         "expired": "The sign-in expired. Try again.",
         "couldNotSignIn": "Couldn’t sign in. Try again."
       }
+    },
+    "move": {
+      "title": "Move to another computer",
+      "foot": "The bot is made again on that computer with its soul, memory, skills, items and chats. This one stays as “{{name}} (old)” to answer its questions.",
+      "noServers": "No paired computer",
+      "noServersDetail": "Pair another Orca with this one to move the bot there.",
+      "to": "Move to",
+      "pick": "Pick a computer",
+      "notYet": "Not yet",
+      "ready": "Ready to move",
+      "move": "Move to {{computer}}",
+      "stepDone": "{{bot}} runs on {{computer}} now; this one only answers its questions.",
+      "stepChannel": "The two bots are choosing how to carry the package.",
+      "stepCarry": "Channel confirmed: {{channel}}. Next the old bot packs.",
+      "stepPackage": "The package is on its way; the new bot unpacks it on arrival.",
+      "movingTo": "Moving to {{computer}}",
+      "movingFrom": "Moving here from {{computer}}",
+      "underWayFoot": "To carry the package yourself, copy it from the old computer’s package folder to the new computer’s, then press Unpack there.",
+      "moved": "Moved",
+      "progress": "Step {{done}} of {{of}}",
+      "outbox": "Package folder",
+      "inbox": "Put the package in",
+      "actions": "Your hand on the move",
+      "oldActions": "{{bot}} on {{computer}} is the new bot.",
+      "newActions": "{{bot}} on {{computer}} answers questions.",
+      "pack": "Pack",
+      "unpack": "Unpack",
+      "keep": "Keep, no reminders",
+      "cancel": "Cancel move",
+      "checkAgain": "Check again",
+      "kept": "Kept"
     },
     "teamShare": {
       "addLabel": "Add people",
