@@ -40,6 +40,7 @@ import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client
 import { httpLinkDirectClickDestination } from '@/lib/browser/navigation/http-link-destinations'
 import { isHtmlFilePath, localHtmlFileDestinations } from './local-html-file-destinations'
 import { openDetectedFolder } from './terminal-folder-open'
+import { activateRecordingHistory } from './terminal-file-open-history'
 import type { TerminalFileOpenDeps } from './terminal-file-open-deps'
 
 export function openDetectedFilePath(
@@ -295,10 +296,12 @@ export function openDetectedFilePath(
 
     if (targetWorktreeId) {
       // Route by workspace shape and resolved host: folder keys are valid and worktree ids can repeat across hosts.
-      activateAndRevealWorkspace(targetWorktreeId, {
-        providesInitialSurface: true,
-        executionHostId: targetExecutionHostId
-      })
+      activateRecordingHistory(deps.recordsHistory, () =>
+        activateAndRevealWorkspace(targetWorktreeId, {
+          providesInitialSurface: true,
+          executionHostId: targetExecutionHostId
+        })
+      )
     }
 
     const opened = openLinkedFile(
