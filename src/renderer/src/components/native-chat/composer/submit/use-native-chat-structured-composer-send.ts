@@ -5,7 +5,7 @@ import {
   restoreNativeChatReplyTarget,
   settleNativeChatReplySend
 } from '../reply/native-chat-reply-target'
-import { withNativeChatReplyContext } from '../reply/native-chat-reply-quote'
+import { shortenedQuotes, withNativeChatReplyContext } from './native-chat-send-quotes'
 import type { NativeChatPickerState } from '../pickers/use-native-chat-picker-state'
 import {
   hasNativeChatStagedFiles,
@@ -64,6 +64,8 @@ export type UseNativeChatStructuredComposerSendArgs = {
   clearSkillOrigin: () => void
   setDraft: (value: string) => void
   setCaret: (caret: number) => void
+  /** This chat's transcript; long quotes of its replies go to the agent shortened. */
+  recallSource?: Parameters<typeof shortenedQuotes>[1]
 }
 
 export type NativeChatStructuredComposerSend = (
@@ -82,7 +84,8 @@ export function useNativeChatStructuredComposerSend({
   classifySend,
   clearSkillOrigin,
   setDraft,
-  setCaret
+  setCaret,
+  recallSource
 }: UseNativeChatStructuredComposerSendArgs): NativeChatStructuredComposerSend {
   return useCallback<NativeChatStructuredComposerSend>(
     async (text, attachments = imageAttachments, intent): Promise<boolean> => {
@@ -148,6 +151,7 @@ export function useNativeChatStructuredComposerSend({
           hostCommand ? 'goal' : 'message'
         )
       }
+      text = shortenedQuotes(text, recallSource, hostCommand)
       // A reply is part of the message, quoted once here. Only a listed command (the chat's own or
       // the agent's, such as /review) and a picked mode skill go without it, keeping it for the next
       // message: words that merely start like one, such as a path or $HOME, are a message.
@@ -307,6 +311,7 @@ export function useNativeChatStructuredComposerSend({
       draftScopeKey,
       imageAttachments,
       isComposing,
+      recallSource,
       setCaret,
       setDraft,
       structuredTransport
