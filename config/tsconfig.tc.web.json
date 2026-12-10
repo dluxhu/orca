@@ -37,6 +37,10 @@
     "../src/main/worker-threads/worker-large-send-log.ts",
     "../src/main/worker-threads/worker-thread-entry-path.ts",
     "../src/shared/**/*",
+    // profile-style-thumbnails.test.ts draws the style thumbnails with the CLI's icon code.
+    "../src/cli/app-profiles/app-profile-icon.ts",
+    "../src/cli/app-profiles/app-profile-icns.ts",
+    "../src/cli/app-profiles/app-profile-menu-bar.ts",
     "../cloud/packages/connector-contract/src/connect-messages.ts",
     "../mobile/src/worktree/agent-lineage/worktree-agent-child-rows.ts",
     "../src/packages/process-host/src/__fixtures__/**/*",
