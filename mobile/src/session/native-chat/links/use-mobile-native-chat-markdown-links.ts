@@ -177,7 +177,8 @@ const repoLinkFieldsSchema = z.looseObject({
   upstream: z
     .looseObject({ owner: z.string(), repo: z.string(), host: z.string().optional() })
     .nullish(),
-  issueSourcePreference: z.enum(['upstream', 'origin', 'auto']).optional()
+  issueSourcePreference: z.enum(['upstream', 'origin', 'auto']).optional(),
+  linkBareReferencesInChat: z.boolean().optional()
 })
 
 const chatIssueSourceRead = bindDeferredRpcOperation(
@@ -190,11 +191,24 @@ const chatIssueSourceRead = bindDeferredRpcOperation(
   })
 )
 
+type GitHubReferenceLinks = { repo: GitHubRepoReference; linkBare: boolean }
+
+/** The project setting "Link bare #numbers in chat"; absent means on. */
+async function readLinkBare(client: RpcClient, repoId: string): Promise<boolean> {
+  const repos = await nativeChatRepoListRead
+    .request(client)
+    .then((reply) => nativeChatRepoListRead.interpret(reply))
+  const repo = repos.accepted
+    ? repoLinkFieldsSchema.safeParse(repos.value.find((row) => row.id === repoId))
+    : null
+  return repo?.success !== true || repo.data.linkBareReferencesInChat !== false
+}
+
 async function loadGitHubReferenceRepo(
   client: RpcClient,
   worktreeId: string,
   worktreeHostId: string | null
-): Promise<GitHubRepoReference | null> {
+): Promise<GitHubReferenceLinks | null> {
   const repoId = getRepoIdFromWorktreeId(worktreeId)
   const repoHostId = parseRoutableExecutionHostId(worktreeHostId)?.id
   const reply = await chatIssueSourceRead.request(client, {
@@ -203,7 +217,8 @@ async function loadGitHubReferenceRepo(
   })
   if (reply.ok || !isMobileMethodUnavailableError(reply.error.code, reply.error.message)) {
     const source = chatIssueSourceRead.interpret(reply)
-    return githubReferenceRepo(source ? githubRepoIdentityKey(source) : null)
+    const reference = githubReferenceRepo(source ? githubRepoIdentityKey(source) : null)
+    return reference ? { repo: reference, linkBare: await readLinkBare(client, repoId) } : null
   }
 
   // Older hosts use the fork alias from the registered project row.
@@ -223,7 +238,10 @@ async function loadGitHubReferenceRepo(
     repo.data.issueSourcePreference === 'origin'
       ? null
       : repoUpstreamIdentityKey(repo.data, originKey)
-  return githubReferenceRepo(upstreamKey ?? originKey)
+  const reference = githubReferenceRepo(upstreamKey ?? originKey)
+  return reference
+    ? { repo: reference, linkBare: repo.data.linkBareReferencesInChat !== false }
+    : null
 }
 
 /** One per chat: file-path existence and the repo bare `#123` refs point to. */
@@ -270,14 +288,16 @@ export function useMobileNativeChatMarkdownLinks({
     client: RpcClient
     worktreeId: string
     worktreeHostId: string | null
-    repo: GitHubRepoReference
+    links: GitHubReferenceLinks
   } | null>(null)
-  const githubRepo =
+  const current =
     github?.client === client &&
     github.worktreeId === worktreeId &&
     github.worktreeHostId === worktreeHostId
-      ? github.repo
+      ? github.links
       : null
+  const githubRepo = current?.repo ?? null
+  const linkBareGitHubReferences = current?.linkBare ?? true
   // Folder workspaces have no repo; their bare `#123` stays text, as on desktop.
   const asksGithub =
     enabled && connected && githubRepo === null && !worktreeId.startsWith('folder:')
@@ -288,9 +308,9 @@ export function useMobileNativeChatMarkdownLinks({
     let active = true
     void loadGitHubReferenceRepo(client, worktreeId, worktreeHostId)
       .catch(() => null)
-      .then((repo) => {
-        if (active && repo) {
-          setGithub({ client, worktreeId, worktreeHostId, repo })
+      .then((links) => {
+        if (active && links) {
+          setGithub({ client, worktreeId, worktreeHostId, links })
         }
       })
     return () => {
@@ -298,5 +318,8 @@ export function useMobileNativeChatMarkdownLinks({
     }
   }, [client, asksGithub, worktreeId, worktreeHostId])
 
-  return useMemo(() => ({ fileLinks, githubRepo }), [fileLinks, githubRepo])
+  return useMemo(
+    () => ({ fileLinks, githubRepo, linkBareGitHubReferences }),
+    [fileLinks, githubRepo, linkBareGitHubReferences]
+  )
 }
