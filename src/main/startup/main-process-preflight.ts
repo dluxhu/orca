@@ -1,3 +1,4 @@
+/* eslint-disable max-lines -- Why (fork patch, app profiles): the profile start must sit inside this one ordered preflight, after the userData choice and before the single-instance lock; upstream's file is at the limit. */
 import { installElectronNativeServices } from '../host/electron-native-services'
 import { captureBackendBootstrap } from '../backend-desktop/backend-supervisor'
 import { app } from 'electron'
@@ -54,6 +55,7 @@ import {
   logSingleInstanceLockFailure
 } from './profile-startup/single-instance-lock'
 import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../shared/app-lifecycle/launch/single-instance-exit-code'
+import { configureAppProfileStartup, endsProfileStart } from '../app-profiles/app-profile-startup'
 import { setAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { ElectronAppEnvironment } from '../host/electron-app-environment'
 import { installMainProcessTreeKillGate } from '../pty/process-retirement/own-chromium-tree-kill-guard'
@@ -194,6 +196,7 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
   // Register before spawning so CLI/relay-shared tree killing can reach main's gate and breadcrumbs.
   installMainProcessTreeKillGate()
   configureDevUserDataPath(isDev)
+  const appProfile = configureAppProfileStartup(isDev)
   configureOrcaUserDataPathEnv()
   // #16761: install the lazy environment accessor immediately after userData selection or early resolves can throw/memoize the wrong profile.
   setAppEnvironment(new ElectronAppEnvironment())
@@ -240,6 +243,9 @@ function initializeMainProcessPreflight(options: MainProcessPreflightOptions): b
     setDefaultProcessLauncher(launchPlainProcessSpecOnPosixWorker)
   }
   startMainThreadChurnProbe({ extraStats: () => ({ diffCache: settledDiffCache.stats() }) })
+  if (endsProfileStart(appProfile, state.isServeMode)) {
+    return false
+  }
   // Lock after userData override so dev/packaged namespaces differ; concurrent dev copies also need separate profiles to avoid store corruption (#1326, #1312).
   const bypass = shouldBypassSingleInstanceLock({ isDev, isServeMode: state.isServeMode })
   const skip = shouldSkipSingleInstanceLock({ isDev, isServeMode: state.isServeMode })
