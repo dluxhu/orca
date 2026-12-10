@@ -1,4 +1,5 @@
-// `orca profiles create|rename|set-icon|icon-preview|set-port|remove|list|manager`: local commands.
+// `orca profiles create|rename|set-icon|icon-preview|set-port|set-serve|remove|list|manager`:
+// local commands.
 // See docs/fork/profiles-design.md, section 6.
 import { existsSync } from 'node:fs'
 import {
@@ -18,6 +19,7 @@ import { setAppProfileIcon } from './app-profile-set-icon'
 import { renameAppProfile, setAppProfilePort } from './app-profile-edit'
 import { removeAppProfile } from './app-profile-remove'
 import { setDefaultAppPort } from './app-profile-default-port'
+import { setAppServeSettings } from './app-profile-serve-settings'
 import { listAppProfiles } from './app-profile-list'
 
 const USAGE = `Usage:
@@ -28,6 +30,7 @@ const USAGE = `Usage:
       [--icon-image <file>] [--icon-file <file>] [--if-missing]
   orca profiles icon-preview [--id <id>] [--icon-…] --json
   orca profiles set-port <id|default> --port <port>
+  orca profiles set-serve <id|default> [--bind <ip>] [--pairing-address <host>] [--refuse-public | --no-refuse-public] [--pairing on|off]
   orca profiles remove <id> [--keep-data]
   orca profiles list [--json]
   orca profiles manager`
@@ -43,7 +46,10 @@ const VALUE_FLAGS = new Set([
   '--icon-style',
   '--icon-color',
   '--icon-image',
-  '--icon-file'
+  '--icon-file',
+  '--bind',
+  '--pairing-address',
+  '--pairing'
 ])
 
 function parse(argv: string[]): Parsed {
@@ -63,6 +69,28 @@ function parse(argv: string[]): Parsed {
     }
   }
   return parsed
+}
+
+/** set-serve replaces all settings: an option that is not given goes back to its default. */
+function serveSettingsOf(parsed: Parsed): Parameters<typeof setAppServeSettings>[0]['settings'] {
+  const pairing = parsed.values.get('--pairing')
+  if (pairing !== undefined && pairing !== 'on' && pairing !== 'off') {
+    throw new RuntimeClientError('invalid_argument', `--pairing is on or off.\n${USAGE}`)
+  }
+  const refuse = parsed.flags.has('--refuse-public')
+  const noRefuse = parsed.flags.has('--no-refuse-public')
+  if (refuse && noRefuse) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      'Use either --refuse-public or --no-refuse-public, not both.'
+    )
+  }
+  return {
+    bind: parsed.values.get('--bind'),
+    pairingAddress: parsed.values.get('--pairing-address'),
+    refusePublic: refuse ? true : noRefuse ? false : undefined,
+    pairing: pairing === undefined ? undefined : pairing === 'on'
+  }
 }
 
 function portOf(parsed: Parsed): number | undefined {
@@ -194,6 +222,25 @@ export async function runProfilesCommand(argv: string[]): Promise<void> {
               : ''
       const warning = entry.warning ? `\n${entry.warning}` : ''
       print(entry, json, `The port of "${entry.id}" is ${entry.port}.${note}${warning}`)
+      return
+    }
+    case 'set-serve': {
+      const id = oneId(parsed)
+      const change = await setAppServeSettings({
+        id,
+        settings: serveSettingsOf(parsed),
+        defaultUserDataPath: getPlatformUserDataPath()
+      })
+      const job = {
+        restarted: '\nThe serve service runs again, with them.',
+        updated: '\nThe serve service uses them from its next start.',
+        none: '',
+        removed: ''
+      }[change.serveService]
+      const what = change.serve
+        ? `The serve settings of "${change.id}": ${JSON.stringify(change.serve)}.`
+        : `"${change.id}" has no serve settings: its server runs as built.`
+      print(change, json, `${what}${job}`)
       return
     }
     case 'remove': {

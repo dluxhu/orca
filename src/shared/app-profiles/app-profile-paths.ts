@@ -61,7 +61,19 @@ export type AppProfileEntry = {
   userDataPath: string
   port: number
   icon?: AppProfileIcon
+  /** The serve job's network settings (`orca profiles set-serve`). Without them: today's job. */
+  serve?: AppServeSettings
   createdAt: number
+}
+
+/** What `orca profiles set-serve` saves: the flags of the serve job. */
+export type AppServeSettings = {
+  bind?: string
+  pairingAddress?: string
+  /** Saved settings refuse public addresses unless this is false. */
+  refusePublic?: boolean
+  /** True: the job creates a pairing offer (no --no-pairing), which its log then holds. */
+  pairing?: boolean
 }
 
 export type AppProfileRegistry = {
@@ -69,6 +81,8 @@ export type AppProfileRegistry = {
   defaultAppPath: string
   /** The default app's saved port. Without it, the default app uses DEFAULT_WS_PORT. */
   defaultPort?: number
+  /** The default app's serve settings, as AppProfileEntry.serve. */
+  defaultServe?: AppServeSettings
   urlHandler: { mode: 'ask' } | { mode: 'profile'; profileId: string }
   profiles: AppProfileEntry[]
 }
@@ -140,6 +154,32 @@ export function savedAppPort(
   return typeof port === 'number' && Number.isInteger(port) && port >= 1024 && port <= 65535
     ? port
     : null
+}
+
+/**
+ * The serve flags that a profile's (or the default app's) serve job carries, from its saved serve
+ * settings. Nothing saved: no flags, so the job keeps `--no-pairing` and the default bind.
+ */
+export function savedServeFlags(
+  userDataPath: string,
+  env: NodeJS.ProcessEnv = process.env,
+  home = homedir()
+): { bind?: string; pairingAddress?: string; refusePublic?: boolean; pairing?: boolean } {
+  const registry = readAppProfileRegistry(appProfilesRoot(env, home))
+  const id = readAppProfileMarker(userDataPath)
+  const saved: unknown =
+    id === null ? registry?.defaultServe : registry?.profiles.find((p) => p.id === id)?.serve
+  if (typeof saved !== 'object' || saved === null) {
+    return {}
+  }
+  // profiles.json is a user file: only the known fields of the right type; serve validates values.
+  const { bind, pairingAddress, refusePublic, pairing } = saved as Record<string, unknown>
+  return {
+    ...(typeof bind === 'string' && bind ? { bind } : {}),
+    ...(typeof pairingAddress === 'string' && pairingAddress ? { pairingAddress } : {}),
+    refusePublic: refusePublic !== false,
+    ...(pairing === true ? { pairing: true } : {})
+  }
 }
 
 /** Writes the marker when it is missing. serve and orcad find the profile only through it. */
