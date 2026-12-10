@@ -317,13 +317,18 @@ function setPortLocked(context: Context, port: number, loaded: boolean): AppProf
  * before the registry, so a failed unit write leaves both on the old port.
  */
 export function movePort(
-  options: {
-    run: RunTool
-    uid: number
-    unit: ServeServiceUnit
-    loaded: boolean
-    port: number
-  },
+  options: ServeJobEdit & { port: number },
+  save: () => void
+): { serveServiceInstalled: boolean; serveService: ServeServiceChange } {
+  return editServeJob(options, (jobFile) => rewriteServeUnitPort(jobFile, options.port), save)
+}
+
+export type ServeJobEdit = { run: RunTool; uid: number; unit: ServeServiceUnit; loaded: boolean }
+
+/** movePort's steps for any change of the job's unit: `rewrite` changes the file. */
+export function editServeJob(
+  options: ServeJobEdit,
+  rewrite: (jobFile: string) => boolean,
   save: () => void
 ): { serveServiceInstalled: boolean; serveService: ServeServiceChange } {
   const { run, uid, unit } = options
@@ -334,7 +339,7 @@ export function movePort(
     run('/bin/launchctl', ['bootout', `gui/${uid}/${unit.label}`])
   }
   try {
-    const updated = jobFile !== null && rewriteServeUnitPort(jobFile, options.port)
+    const updated = jobFile !== null && rewrite(jobFile)
     save()
     return {
       serveServiceInstalled: existsSync(unit.unitPath),

@@ -435,6 +435,19 @@ in place of the defaults.
     does: on loopback until a device pairs, then on the network, never for public addresses unless
     `--allow-public` (`serveNetworkOf`, `app-profile-serve-network.ts`). With `--bind`, upstream's
     serve rule: on the network from the start.
+  - **Serve settings** (item 137, 2026-12-10). `orca profiles set-serve <id|default> [--bind <ip>]
+    [--pairing-address <host>] [--refuse-public | --no-refuse-public] [--pairing on|off]` saves the
+    serve job's flags next to the port: `serve` in the profile's entry, `defaultServe` for the
+    default app (`savedServeFlags`, `app-profile-paths.ts`). Each call replaces all of them; no
+    option removes them. Every job that Orca writes carries them (`orca serve service install`,
+    so Start at login and a terminal serve's job; its own flags come first), and so does the
+    supervised serve that an app start starts without a job (`startProfileServe`). `set-serve`
+    also rewrites the arguments of an existing job and restarts a loaded one, as `set-port` does.
+    Nothing saved: the job stays `serve --supervise --no-pairing` on the default bind. Saved
+    settings pass `--refuse-public` unless `--no-refuse-public`, so a network bind or pairing
+    address never accepts public addresses by itself. The values are checked as `orca serve`
+    checks its flags (`resolveServeBindValue`, `getServeOptionValidationError`). `--pairing on`
+    drops `--no-pairing`: the job then makes a pairing offer at each start, and its log holds it.
   - **Quit and Quit Completely** (owner, 2026-12-03; replaces phase 2's "Keep running in the
     background" setting, which is gone). macOS's Quit (the app menu's Cmd-Q and the Dock's Quit)
     closes the windows only; the profile's serve always keeps running (upstream #15537), also with
