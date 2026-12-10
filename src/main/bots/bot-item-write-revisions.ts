@@ -59,7 +59,11 @@ const OP_MARK_REACH: Record<BotItemsOp, BotItemMarkReach> = {
   ownerStatus: 'ownerStatus',
   ownerSnooze: 'ownerSnooze',
   // Writes to whichever items link an automation: not known until the worker reads them.
-  waitEnded: 'all'
+  waitEnded: 'all',
+  // A bot move reads, writes or takes back a whole bot's items.
+  exportMoveRows: 'none',
+  importMoveRows: 'all',
+  dropMoveRows: 'all'
 }
 
 /** Fixed, so the guard holds no entry per item or bot: two items sharing a slot only cost a prune a retry. */
