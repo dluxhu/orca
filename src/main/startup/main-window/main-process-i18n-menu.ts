@@ -19,6 +19,7 @@ import {
   sendOpenWorktreePalette
 } from './main-window-actions'
 import { logStartupMilestone } from '../diagnostics/startup-diagnostics'
+import { withProfileQuitCompletely } from '../../app-profiles/app-profile-dock'
 import { browserManager } from '../../browser/guest-lifecycle/manager/browser-manager'
 
 export async function initializeMainProcessI18nAndMenu(): Promise<void> {
@@ -30,7 +31,7 @@ export async function initializeMainProcessI18nAndMenu(): Promise<void> {
   logStartupMilestone('i18n-ready')
   registerAppMenu({
     appMenuLabel: state.devInstanceIdentity?.name ?? app.name,
-    ...getAppMenuQuitHandlers(),
+    ...withProfileQuitCompletely(getAppMenuQuitHandlers()),
     onCheckForUpdates: (options) => {
       runUserInitiatedUpdateCheck(options)
     },
