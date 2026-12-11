@@ -97,7 +97,7 @@ async function undoUnpack(
   done: BotMoveUnpacking
 ): Promise<void> {
   if (done.homeChat) {
-    await runtime.bots.setHome(bot.id, 'owner', done.homeChat)
+    await runtime.bots.setHome(bot.id, 'owner', { sessionId: done.homeChat, agent: bot.agent })
   }
   if (done.itemUids.length > 0) {
     await runtime.botItems.store().dropMoveRows(done.itemUids)
@@ -215,7 +215,7 @@ async function unpack(
       }
     }
     if (homeChat) {
-      await runtime.bots.setHome(bot.id, 'owner', homeChat)
+      await runtime.bots.setHome(bot.id, 'owner', { sessionId: homeChat, agent: bot.agent })
     }
     const fallbackChatId = homeChat ?? bot.chatSessionId ?? ''
     const latest = runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot
