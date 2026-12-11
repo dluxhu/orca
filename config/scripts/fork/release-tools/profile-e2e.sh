@@ -232,7 +232,7 @@ for i in $(seq 1 120); do kill -0 "$FIRST" 2>/dev/null || break; sleep 1; done
 kill -0 "$FIRST" 2>/dev/null && echo "   FAIL: the first start did not exit (no refresh?)" || echo "   first start exited after ~${i} s"
 echo "== 7. Wait for the start again (open -n, LaunchServices environment)"
 NEXT=""
-for i in $(seq 1 60); do NEXT=$(pids_of | grep -vx "$FIRST" | head -1); [ -n "$NEXT" ] && break; sleep 1; done
+for i in $(seq 1 60); do NEXT=$(pids_of | grep -vx "$FIRST" | head -1 || true); [ -n "$NEXT" ] && break; sleep 1; done
 [ -n "$NEXT" ] && echo "   started again: pid $NEXT after ~${i} s" || echo "   FAIL: no new process of the profile app"
 for i in $(seq 1 90); do [ -n "$NEXT" ] && [ -n "$("$ROOT/window-ids" "$NEXT" | head -1)" ] && break; sleep 1; done
 sleep 8
