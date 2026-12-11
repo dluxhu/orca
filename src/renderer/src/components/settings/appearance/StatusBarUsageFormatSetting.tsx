@@ -147,9 +147,9 @@ export function StatusBarUsageFormatSetting({
     }
     return renderUsageFormatTemplate(
       draft,
-      buildUsageFormatValues(sampleLimits(now), { display, now, locale })
+      buildUsageFormatValues(sampleLimits(now), { display, now, locale, t })
     )
-  }, [display, draft, now, locale])
+  }, [display, draft, now, locale, t])
 
   return (
     <div className="space-y-2">

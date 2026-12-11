@@ -2,6 +2,7 @@
 
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
+import { translate } from '@/i18n/i18n'
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import {
   buildUsageFormatValues,
@@ -80,6 +81,6 @@ it('shows plan pools in the default template for a pools-only result', () => {
     error: null,
     status: 'ok'
   }
-  const values = buildUsageFormatValues(p, { display: 'used', now, locale: 'en-US' })
+  const values = buildUsageFormatValues(p, { display: 'used', now, locale: 'en-US', t: translate })
   expect(renderUsageFormatTemplate(DEFAULT_USAGE_TEMPLATE, values)).toBe('Cursor Models 64%')
 })
