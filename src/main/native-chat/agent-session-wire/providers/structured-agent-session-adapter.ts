@@ -11,7 +11,6 @@ import type { CodexAccountUsageRead } from '../../../rate-limits/providers/codex
 import type { ClaudeAccountRecipe } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-acquired-account'
 import type { StructuredAgentSessionDispatchInput } from './structured-agent-session-dispatch-input'
 import type { AiVaultConversationCopy } from '../../../../shared/ai-vault/resume/ai-vault-resume-preparation'
-import type { StructuredAgentSessionAdapterControls as AdapterControls } from './structured-agent-session-adapter-account'
 import type {
   AgentSessionRewindFork,
   AgentSessionRewindSupport
@@ -40,6 +39,7 @@ import type { StructuredAgentSessionGoneRun } from '../host/structured-agent-ses
 /** `unknown` (no timely, correlated answer) skips this idle stop and asks again later. */
 export type AgentSessionIdleConfirmation = 'idle' | 'busy' | 'unknown'
 
+import type { StructuredAgentSessionAdapterControls as AdapterControls } from './structured-agent-session-adapter-remote-control'
 import type { AgentJournalDispatchRejection } from '../../../../shared/agent-session/failures/agent-session-failure-words'
 import type { AgentSessionExecutionOptions } from '../../../../shared/agent-session/options/protocol/agent-session-execution-options'
 import type { AgentSessionPromptResponse } from '../../../../shared/agent-session/requests/prompts/agent-session-question-answer'

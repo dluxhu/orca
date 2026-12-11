@@ -9,6 +9,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
 import { NativeChatProviderSessionIdMenuItem } from './NativeChatProviderSessionIdMenuItem'
 import { NativeChatCopyOrcaSessionIdMenuItem } from './NativeChatCopyOrcaSessionIdMenuItem'
+import { NativeChatRemoteControlMenuItems } from './NativeChatRemoteControlMenuItems'
 import { useStructuredChatPaneActions } from './use-structured-chat-pane-actions'
 import { chatPaneKey } from '../../../../../../shared/agent-session/view/structured-agent-session-projection'
 
@@ -45,6 +46,7 @@ export function NativeChatStructuredPaneMenuItems({
       {providerSessionId || resolveOrcaSessionId ? (
         <>
           <DropdownMenuSeparator />
+          {providerSessionId ? <NativeChatRemoteControlMenuItems pane={pane} /> : null}
           {providerSessionId ? (
             <NativeChatProviderSessionIdMenuItem sessionId={providerSessionId} />
           ) : null}

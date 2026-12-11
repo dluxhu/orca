@@ -4,7 +4,7 @@ import { writeStructuredAgentSessionOrcaNote } from '../../../native-chat/agent-
 import { readTurnEndedItems } from '../../../native-chat/agent-session-wire/structured-agent-session-turn-context'
 import { bindAtRestCommandContexts } from '../../../native-chat/agent-session-wire/options/at-rest-command-context'
 import { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
-import { StructuredAgentSessionAdapterRouter } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-router'
+import { StructuredAgentSessionAdapterRouterWithRemoteControl } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-router-remote-control'
 import { StructuredAgentRegistry } from '../../../native-chat/agent-session-wire/providers/structured-agent-registry'
 import {
   createStructuredAgentSessionProviderNaming,
@@ -74,7 +74,7 @@ export async function installOnJournal(
     ({ definition, createAdapter }) => ({ definition, adapter: createAdapter(context) })
   )
   const agents = new StructuredAgentRegistry(registrations)
-  const adapter = new StructuredAgentSessionAdapterRouter(agents, async () => {
+  const adapter = new StructuredAgentSessionAdapterRouterWithRemoteControl(agents, async () => {
     await Promise.all(registrations.map((registration) => registration.adapter.closeAll()))
   })
   const providerNaming = createStructuredAgentSessionProviderNaming({
