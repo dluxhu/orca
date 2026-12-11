@@ -37,6 +37,7 @@ import {
   promptTextPosition
 } from './native-chat-prompt-document'
 import { openingPromptContent, promptTextContent } from './native-chat-prompt-document-text'
+import { literalText, replacePromptText } from './native-chat-quote-reparse'
 import { toLfPastedText } from '@/lib/clipboard/clipboard-line-endings'
 import type {
   NativeChatComposerInput,
@@ -147,7 +148,7 @@ function NativePromptEditor({
         }
         addedSlice.settlePaste(false)
         const content = editor?.schema.nodeFromJSON(
-          promptTextContent(stripNativeChatAddedText(scopeKey, toLfPastedText(text)))
+          literalText(stripNativeChatAddedText(scopeKey, toLfPastedText(text)))
         )
         if (!content) {
           return false
@@ -268,7 +269,7 @@ function NativePromptEditor({
             insertAgentReferences: (references) => insertAgentReferences(editor, references),
             // Pastes and dictation come through here; each undoes on its own.
             insertText: (text) =>
-              pastePromptContent(editor.view, editor.schema.nodeFromJSON(promptTextContent(text))),
+              pastePromptContent(editor.view, editor.schema.nodeFromJSON(literalText(text))),
             get value() {
               return promptText(editor.state.doc)
             },
@@ -312,8 +313,7 @@ function NativePromptEditor({
                 promptTextContent(value.slice(start, value.length - end))
               )
               editor.commands.command(({ tr }) => {
-                tr.replaceRange(from, to, new Slice(content.content, 1, 1))
-                tr.setMeta('preventUpdate', true)
+                replacePromptText(tr, from, to, new Slice(content.content, 1, 1))
                 return true
               })
               applyPosition(previousRange)
