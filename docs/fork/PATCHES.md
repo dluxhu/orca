@@ -373,7 +373,7 @@ read `FORK_IDENTITY`.
 | Bundle id / appId                                                                       | `com.stablyai.orca`         | `com.stablyai.orca.dlux`                    | `config/electron-builder.config.cjs`                                                                                                                                         |
 | Local-build contract appId (ShipIt cache, launchd `AssociatedBundleIdentifiers`)        | `com.stablyai.orca`         | `com.stablyai.orca.dlux`                    | `src/shared/remote-runtime/orcad-distribution/local-build-compatibility-contract.json`, `src/shared/remote-runtime/orcad-distribution/local-build-compatibility-contract.ts` |
 | Notification status helper bundle id (default)                                          | `com.stablyai.orca`         | `com.stablyai.orca.dlux`                    | `config/scripts/native-build/macos/build-notification-status-macos.mjs`                                                                                                      |
-| Notification settings link                                                              | `com.stablyai.orca`         | `com.stablyai.orca.dlux`                    | `src/main/ipc/notifications/notification-system-settings-link.ts`                                                                                                            |
+| Notification settings link, Focus silence check                                         | `com.stablyai.orca`         | `com.stablyai.orca.dlux`                    | `src/main/notifications/macos-notification-bundle-id.ts`                                                                                                            |
 | Name after ready (app name, About panel, menu title, Quit item), Windows AppUserModelId | `Orca`, `com.stablyai.orca` | `Orca @dLux`, `com.stablyai.orca.dlux`      | `src/main/startup/profile-startup/dev-instance-identity.ts`                                                                                                                  |
 | "About Orca" and "Hide Orca" menu items                                                 | `Orca`                      | `Orca @dLux`                                | `src/main/menu/register-app-menu.ts` (`withForkName` from `src/shared/fork-identity.ts`)                                                                                     |
 | Window title, in-app titlebar name                                                      | `Orca`                      | `Orca @dLux`                                | `src/main/window/createMainWindow.ts`, `src/renderer/index.html`, `src/renderer/src/app-shell/chrome/TitlebarLeftControls.tsx`                                               |
@@ -520,7 +520,7 @@ Source and config (24): `src/shared/fork-identity.ts` (new), `config/scripts/for
 `src/main/macos-permissions/macos-tcc-prompt-watch.ts`,
 `src/shared/remote-runtime/orcad-distribution/local-build-compatibility-contract.json`,
 `src/shared/remote-runtime/orcad-distribution/local-build-compatibility-contract.ts`,
-`src/main/ipc/notifications/notification-system-settings-link.ts`,
+`src/main/notifications/macos-notification-bundle-id.ts`,
 `src/shared/updater/release-channel.ts`, `src/main/updater/lifecycle/updater-setup.ts`,
 `src/main/updater/releases/updater-prerelease-feed.ts`,
 `src/main/updater/releases/updater-release-readiness.ts`,
