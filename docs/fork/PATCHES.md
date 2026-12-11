@@ -176,6 +176,11 @@ bin folder>` puts that Node first in `PATH`.
      `release/latest` branch to the tag. It prints the push commands. It never pushes.
    - It refuses a dirty tree and an identity that is not a GitHub noreply address.
    - It warns when a branch does not contain the base tag: merge the tag into the branch.
+   - A pinned release (a branch released at an older commit than its head): put each branch at its
+     pin under a local ref namespace, `git update-ref refs/remotes/<name>/dlux/<branch> <commit>`
+     for every branch of the order and `dlux/fork-setup`, and run with `--remote <name>`. The
+     combined check tree must merge the same commits.
+   - A pick that rerere resolves to the tree as it is adds nothing, and the script skips it.
    - On a conflict it stops with the branch, the files and the clean-up commands. Merge the
      tag into the branch and resolve there, or fix the files in the release worktree and run
      `git rerere` to record the fix. Clean up, and run the script again: rerere replays the fix.
@@ -368,7 +373,7 @@ read `FORK_IDENTITY`.
 | Bundle id / appId                                                                       | `com.stablyai.orca`         | `com.stablyai.orca.dlux`                    | `config/electron-builder.config.cjs`                                                                                                                                         |
 | Local-build contract appId (ShipIt cache, launchd `AssociatedBundleIdentifiers`)        | `com.stablyai.orca`         | `com.stablyai.orca.dlux`                    | `src/shared/remote-runtime/orcad-distribution/local-build-compatibility-contract.json`, `src/shared/remote-runtime/orcad-distribution/local-build-compatibility-contract.ts` |
 | Notification status helper bundle id (default)                                          | `com.stablyai.orca`         | `com.stablyai.orca.dlux`                    | `config/scripts/native-build/macos/build-notification-status-macos.mjs`                                                                                                      |
-| Notification settings link                                                              | `com.stablyai.orca`         | `com.stablyai.orca.dlux`                    | `src/main/ipc/notifications/notification-system-settings-link.ts`                                                                                                            |
+| Notification settings link, Focus silence check                                         | `com.stablyai.orca`         | `com.stablyai.orca.dlux`                    | `src/main/notifications/macos-notification-bundle-id.ts`                                                                                                            |
 | Name after ready (app name, About panel, menu title, Quit item), Windows AppUserModelId | `Orca`, `com.stablyai.orca` | `Orca @dLux`, `com.stablyai.orca.dlux`      | `src/main/startup/profile-startup/dev-instance-identity.ts`                                                                                                                  |
 | "About Orca" and "Hide Orca" menu items                                                 | `Orca`                      | `Orca @dLux`                                | `src/main/menu/register-app-menu.ts` (`withForkName` from `src/shared/fork-identity.ts`)                                                                                     |
 | Window title, in-app titlebar name                                                      | `Orca`                      | `Orca @dLux`                                | `src/main/window/createMainWindow.ts`, `src/renderer/index.html`, `src/renderer/src/app-shell/chrome/TitlebarLeftControls.tsx`                                               |
@@ -515,7 +520,7 @@ Source and config (24): `src/shared/fork-identity.ts` (new), `config/scripts/for
 `src/main/macos-permissions/macos-tcc-prompt-watch.ts`,
 `src/shared/remote-runtime/orcad-distribution/local-build-compatibility-contract.json`,
 `src/shared/remote-runtime/orcad-distribution/local-build-compatibility-contract.ts`,
-`src/main/ipc/notifications/notification-system-settings-link.ts`,
+`src/main/notifications/macos-notification-bundle-id.ts`,
 `src/shared/updater/release-channel.ts`, `src/main/updater/lifecycle/updater-setup.ts`,
 `src/main/updater/releases/updater-prerelease-feed.ts`,
 `src/main/updater/releases/updater-release-readiness.ts`,

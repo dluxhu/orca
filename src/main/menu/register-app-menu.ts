@@ -9,6 +9,7 @@ import { createAppMenuQuitItems, type AppMenuQuitHandlers } from './app-menu-qui
 import { createAppMenuReloadAndDevToolsItems } from './app-menu-reload-devtools-items'
 import { labeledAppMenuRole } from './labeled-app-menu-role'
 import { withForkName } from '../../shared/fork-identity'
+import { sendAppMenuPasteRequest } from '../window/editing/app-menu-paste-request'
 import { createAppWindowMenu } from './app-menu-window'
 import { appMenuProfiles, type AppMenuProfilesOption } from './app-menu-profiles'
 
@@ -182,7 +183,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
             if (nativeTarget) {
               return nativeTarget.paste()
             }
-            focusedWindow.webContents.send('ui:appMenuPaste')
+            sendAppMenuPasteRequest(focusedWindow.webContents)
             return
           }
 
