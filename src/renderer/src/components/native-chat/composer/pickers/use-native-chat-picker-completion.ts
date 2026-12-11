@@ -89,7 +89,11 @@ export function useNativeChatPickerCompletion(args: {
 
   const completeItem = useCallback(
     (item: NativeChatPickerItem) => {
-      if (disabledRef.current || autocomplete.mode !== 'slash') {
+      if (
+        disabledRef.current ||
+        autocomplete.mode !== 'slash' ||
+        (item.kind === 'skill' && item.unavailableReason)
+      ) {
         return
       }
       const [text, at] = readLiveDraft(textareaRef, draft, caret)
