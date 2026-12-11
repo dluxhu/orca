@@ -5,6 +5,7 @@ import { HOST_OWNED_INTEGRATIONS, type HostOwnedIntegration } from './host-owned
 import type { OrderedAccountProvider } from '../agent-accounts/provider-account-order'
 // Fork patch: namespace imports, so the fork's host settings fit under max-lines.
 import * as accountOrder from './provider-account-order-schema'
+import { PausedAccountsSchema } from './paused-accounts'
 import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
 import { localWebhookHostSettings } from '../webhooks/local-webhook-host-settings'
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
@@ -104,7 +105,7 @@ export function restoreAutomaticAccountSwitchProviderMap<T>(
 export function nextAutomaticAccountSwitchState(
   settings: AutomaticAccountSwitchSettings,
   provider: AutomaticAccountSwitchProvider,
-  cooldownKey: string,
+  cooldownKey: string | undefined,
   resetAt: number,
   handledCutIds: readonly string[],
   now: number,
@@ -112,21 +113,17 @@ export function nextAutomaticAccountSwitchState(
 ): Pick<AutomaticAccountSwitchSettings, 'accountCooldowns' | 'automaticAccountSwitchHandledCuts'> {
   const existing = settings.accountCooldowns?.[provider]
   const nextCooldowns: Record<string, number> = {}
-  if (existing) {
-    for (const [key, until] of Object.entries(existing)) {
-      if (Number.isFinite(until) && until > now) {
-        nextCooldowns[key] = until
-      }
+  for (const [key, until] of Object.entries(existing ?? {})) {
+    if (Number.isFinite(until) && until > now) {
+      nextCooldowns[key] = until
     }
   }
-  if (Number.isFinite(resetAt) && resetAt > now) {
+  if (cooldownKey && Number.isFinite(resetAt) && resetAt > now) {
     nextCooldowns[cooldownKey] = Math.max(nextCooldowns[cooldownKey] ?? 0, resetAt)
   }
-  if (extraCooldowns) {
-    for (const [key, until] of Object.entries(extraCooldowns)) {
-      if (Number.isFinite(until) && until > now) {
-        nextCooldowns[key] = Math.max(nextCooldowns[key] ?? 0, until)
-      }
+  for (const [key, until] of Object.entries(extraCooldowns ?? {})) {
+    if (Number.isFinite(until) && until > now) {
+      nextCooldowns[key] = Math.max(nextCooldowns[key] ?? 0, until)
     }
   }
   const seen = readAutomaticAccountSwitchHandledCuts(settings, provider)
@@ -150,9 +147,9 @@ const HostOwnedSettingsSchema = z.object({
   refreshLocalBaseRefOnWorktreeCreate: z.boolean(),
   localBaseRefSuggestionDismissed: z.boolean(),
   codexShareHistoryAcrossAccounts: z.boolean(),
-  experimentalRustTerminalHost: z.boolean(),
   providerAccountOrder: accountOrder.ProviderAccountOrderSchema,
   automaticAccountSwitching: z.boolean(),
+  pausedAccounts: PausedAccountsSchema,
   deleteChatHistoryWithWorkspace: z.boolean(),
   deleteOrcaChatsWithWorkspace: z.boolean(),
   deleteAgentTranscriptsWithWorkspace: z.boolean(),
@@ -178,6 +175,7 @@ const HostOwnedSettingsSchema = z.object({
   orchestrationWorkerAutoReleaseEnabled: z.boolean(),
   // The host that runs a worker answers its permission prompts, so the value must live there.
   orchestrationCoordinatorApprovalsEnabled: z.boolean(),
+  giteaApiBaseUrl: z.string().nullable(),
   ...localWebhookHostSettings.shape()
 } satisfies { [K in keyof GlobalSettings]?: z.ZodType<Exclude<GlobalSettings[K], undefined>> })
 
@@ -192,14 +190,14 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   refreshLocalBaseRefOnWorktreeCreate: false,
   localBaseRefSuggestionDismissed: false,
   codexShareHistoryAcrossAccounts: true,
-  experimentalRustTerminalHost: false,
   providerAccountOrder: {},
   automaticAccountSwitching: false,
+  pausedAccounts: {},
   deleteChatHistoryWithWorkspace: false,
   deleteOrcaChatsWithWorkspace: false,
   deleteAgentTranscriptsWithWorkspace: false,
   nativeChatAutoName: true,
-  nativeChatAutoContinueAfterUsageLimit: false,
+  nativeChatAutoContinueAfterUsageLimit: true,
   nativeChatIdleStopMinutes: DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES,
   nativeChatIdleCompaction: true,
   nativeChatInheritShellEnvironment: true,
@@ -215,6 +213,7 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   nestedWorkerMaxDepth: NESTED_WORKER_MAX_DEPTH_DEFAULT,
   orchestrationWorkerAutoReleaseEnabled: true,
   orchestrationCoordinatorApprovalsEnabled: false,
+  giteaApiBaseUrl: null,
   ...localWebhookHostSettings.fallbacks
 }
 
@@ -297,7 +296,8 @@ export const HOST_OWNED_SETTING_UPDATE_SHAPE = {
   experimentalAccountSwitching: lazyZodSchema(() => z.literal(false).optional()),
   providerAccountOrder: lazyZodSchema(() =>
     accountOrder.ProviderAccountOrderUpdateSchema.optional()
-  )
+  ),
+  pausedAccounts: lazyZodSchema(() => PausedAccountsSchema.strict().optional())
 }
 
 /** A host's reported value, or undefined when an older host neither reports nor accepts the key. */
