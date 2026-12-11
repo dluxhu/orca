@@ -98,7 +98,8 @@ function splitGitHubReferenceText(
   return parts
 }
 
-/** Turns `#123` and `owner/repo#123` in an mdast tree's text into issue links, in place. */
+/** Turns `#123` and `owner/repo#123` in an mdast tree's text into issue links, in place.
+ *  With no `defaultRepo`, a bare `#123` stays text. */
 export function linkGitHubReferences(
   node: MarkdownNode,
   defaultRepo: GitHubRepoReference | null
