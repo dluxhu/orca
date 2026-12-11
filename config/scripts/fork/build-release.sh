@@ -152,6 +152,12 @@ for branch in "${branches[@]}"; do
     exit 1
   fi
   if git -C "$worktree" diff --cached --quiet; then
+    # A conflict that rerere resolved to the tree as it is: the branch adds nothing here.
+    if [ "$merged" = no ] && [ -f "$(git -C "$worktree" rev-parse --git-path MERGE_MSG)" ]; then
+      git -C "$worktree" reset -q --merge
+      echo "build-release: $ref ($sha) adds nothing (rerere); skipped"
+      continue
+    fi
     if [ "$merged" = no ]; then
       echo "build-release: applying $ref ($sha) failed with nothing staged; see: git -C '$worktree' cherry-pick --no-commit $pick" >&2
       echo "$cleanup" >&2
