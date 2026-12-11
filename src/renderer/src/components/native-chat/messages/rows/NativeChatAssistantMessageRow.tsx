@@ -151,6 +151,7 @@ export function NativeChatAssistantMessageRow({
               <NativeChatRawLink messageId={message.id} />
             </>
           }
+          hoverStrip={!latestResponse}
           // Where a pointer hovers, an earlier reply's row takes no height: a 16px strip in the block
           // gap below, shown on hover or keyboard focus (or while its fork is pending). It spans the
           // row, so a pointer moving down from anywhere on the reply keeps it shown. Its 24px buttons
