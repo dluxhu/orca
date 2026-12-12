@@ -51,6 +51,18 @@ export function nativeChatMentionSessionOf(
   return sessions?.find((session) => nativeChatMentionSessionValue(session) === value) ?? null
 }
 
+/** How many values from `from` on are chats or terminals: they follow the room's groups. */
+export function nativeChatMentionSessionCount(
+  values: readonly string[],
+  from: number,
+  sessions: readonly NativeChatMentionSession[] | undefined
+): number {
+  const end = values.findIndex(
+    (value, index) => index >= from && nativeChatMentionSessionOf(sessions, value) === null
+  )
+  return (end === -1 ? values.length : end) - from
+}
+
 const MENTION_SESSION_LIMIT = 20
 const CHAT_TAB_PREFIX = structuredAgentSessionTabId('')
 
