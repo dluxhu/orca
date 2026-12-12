@@ -1,9 +1,15 @@
-// The `@` list's bot chats found by name, out of native-chat-composer-room.ts (fork glue of the
+// The `@` list's bot chats found by name and the query rule for their names, out of native-chat-composer-room.ts (fork glue of the
 // mention and chat name search patches), so that file stays under max-lines.
-import { useEffect, useMemo } from 'react'
+import { useContext, useEffect, useMemo } from 'react'
 import type { NativeChatBotChatPicker } from '../../native-chat-mention-chats'
+import type { NativeChatComposerRoom } from '../native-chat-composer-types'
+import {
+  NativeChatBotChatPickerContext,
+  NativeChatBotChatRoomContext
+} from '../../native-chat-room-context'
 import {
   nativeChatChatNameMatches,
+  nativeChatMentionKeepsQuery,
   nativeChatTypesMention
 } from './native-chat-mention-chat-search'
 
