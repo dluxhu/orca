@@ -21,6 +21,7 @@
 4 src/main/amp/hook-service.ts
 2 src/main/amp/managed-plugin-install-status.ts
 3 src/main/antigravity/native-file-credentials.ts
+1 src/main/app-profiles/app-profile-dock-icon.ts # app profiles (fork): ownDockIcon reads the profile icon once, memoized
 4 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready, where nothing can await: the runtime pid, the LaunchAgent check, the serve log
 1 src/main/app-profiles/app-profile.ts # app profiles (fork): one Info.plist read, memoized, before userData is set
 3 src/main/artifacts/artifact-create-intent-store.ts
