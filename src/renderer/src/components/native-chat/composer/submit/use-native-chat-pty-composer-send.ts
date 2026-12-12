@@ -19,6 +19,7 @@ import { useCallback, type Dispatch, type SetStateAction } from 'react'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import type { NativeChatLaunchDraft } from '@/components/native-chat/drafts/native-chat-launch-prompt'
 import { translate } from '@/i18n/i18n'
+import { shortenedQuotes, type SameChatQuoteSource } from './native-chat-send-quotes'
 import { useAppStore } from '../../../../store/index'
 import { emitNativeChatMessageSent } from '@/components/native-chat/telemetry/native-chat-telemetry'
 import {
@@ -78,6 +79,8 @@ export function useNativeChatPtyComposerSend(args: {
   clearSkillOrigin: () => void
   clearImageAttachments: () => void
   setNotice: (notice: string | null) => void
+  /** This chat's transcript; long quotes of its replies go to the agent shortened. */
+  recallSource?: SameChatQuoteSource
 }): (retry?: { text: string; imagePaths?: string[] }) => boolean {
   return useCallback(
     (retry) => {
@@ -107,6 +110,11 @@ export function useNativeChatPtyComposerSend(args: {
       text = retry
         ? resolveNativeChatPastedText(args.draftScopeKey, text)
         : serializeNativeChatAgentReferences(text, submitted.document, submitted.pastedTextFiles)
+      text = shortenedQuotes(
+        text,
+        args.recallSource,
+        retry !== undefined || classification !== 'chat'
+      )
       // Quoted once into the sent text; a retry resends that text and never reads the current reply.
       const route = nativeChatPtySendRoute(classification, imagePaths.length)
       // Only a message carries the reply; a real command keeps it for the next message.
