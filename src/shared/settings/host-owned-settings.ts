@@ -156,6 +156,7 @@ const HostOwnedSettingsSchema = z.object({
   nativeChatAutoName: z.boolean(),
   nativeChatAutoContinueAfterUsageLimit: z.boolean(),
   nativeChatIdleStopMinutes: z.number().min(0),
+  nativeChatBackgroundIdleStopMinutes: z.number().min(0),
   nativeChatIdleCompaction: z.boolean(),
   nativeChatInheritShellEnvironment: z.boolean(),
   // Names are filtered when a chat starts (normalizeNativeChatShellEnvironmentVariables).
@@ -199,6 +200,8 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   nativeChatAutoName: true,
   nativeChatAutoContinueAfterUsageLimit: true,
   nativeChatIdleStopMinutes: DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES,
+  // DEFAULT_NATIVE_CHAT_BACKGROUND_IDLE_STOP_MINUTES (native-chat-idle-stop.ts); inline for max-lines.
+  nativeChatBackgroundIdleStopMinutes: 15,
   nativeChatIdleCompaction: true,
   nativeChatInheritShellEnvironment: true,
   nativeChatShellEnvironmentVariables: [],
