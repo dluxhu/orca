@@ -12,6 +12,7 @@ import { resolveDesktopBunAotRuntimePath } from '../../../shared/runtime/desktop
 import { buildOrcaInternalChildArgs } from '../../../shared/runtime/orcad-internal-child'
 import { getAppEnvironment, hasAppEnvironment } from '../../../shared/app-lifecycle/app-environment'
 import { RuntimeClientError } from '../runtime-client-error'
+import { profileComputerSidecarExecPath } from '../../app-profiles/app-profile'
 import { COMPUTER_SIDECAR_DEV_BUILD_ENV } from './computer-sidecar-dev-build-env'
 import { isComputerSidecarDiagnostic, logComputerDiagnostic } from './computer-sidecar-diagnostics'
 
@@ -189,6 +190,7 @@ export class ComputerSidecarProcess {
           modulePath: this.entryPath,
           args: [],
           cwd: dirname(process.execPath),
+          execPath: profileComputerSidecarExecPath(),
           execArgv: isBunStandaloneRuntime() ? [] : ['--max-semi-space-size=4'],
           stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
           env: nodeModeEnv(baseEnv)
