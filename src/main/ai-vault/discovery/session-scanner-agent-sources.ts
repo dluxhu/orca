@@ -125,7 +125,7 @@ export const AI_VAULT_AGENT_SOURCES: AiVaultAgentSourceTable = {
   },
   codex: {
     rootDirs: (options, wslHomeDirs) => {
-      const defaultHome = options.defaultCodexHomeDir ?? DEFAULT_CODEX_HOME_DIR
+      const defaultHome = options.defaultCodexHomeDir ?? defaultCodexHomeDir()
       const rank = (dir: string) => codexSessionRootRank(codexHomeForSessionsDir(dir, defaultHome))
       // Linked roots keep their first spelling, so it must be the home listing prefers.
       return uniqueCodexSessionsDirs([
