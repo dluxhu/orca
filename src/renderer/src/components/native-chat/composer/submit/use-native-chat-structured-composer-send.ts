@@ -7,11 +7,8 @@ import {
 } from '../reply/native-chat-reply-target'
 import { shortenedQuotes, withNativeChatReplyContext } from './native-chat-send-quotes'
 import type { NativeChatPickerState } from '../pickers/use-native-chat-picker-state'
-import {
-  hasNativeChatStagedFiles,
-  hasRestoredNativeChatDraftPaths,
-  captureNativeChatStagedInput
-} from '../../drafts/native-chat-draft-attachment-staging'
+// Fork patch: a namespace import, so the quote shortening fits under max-lines.
+import * as staging from '../../drafts/native-chat-draft-attachment-staging'
 import { mayHoldAgentReferences } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import { getAgentLabel } from '@/lib/agent-catalog/agent-catalog'
 import { formatAgentTypeLabel } from '../../../../../../shared/agent-status/presentation/agent-type-label'
@@ -178,10 +175,10 @@ export function useNativeChatStructuredComposerSend({
       const stagedInput =
         !hostCommand &&
         !structuredTransport.attachmentStagingScope &&
-        (hasNativeChatStagedFiles(draftScopeKey) ||
+        (staging.hasNativeChatStagedFiles(draftScopeKey) ||
           (structuredTransport.runtimeEnvironmentId !== null &&
-            hasRestoredNativeChatDraftPaths(draftScopeKey)))
-          ? captureNativeChatStagedInput(draftScopeKey, { text, attachments })
+            staging.hasRestoredNativeChatDraftPaths(draftScopeKey)))
+          ? staging.captureNativeChatStagedInput(draftScopeKey, { text, attachments })
           : undefined
       let transferred = false
       const consume = () => {
