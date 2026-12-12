@@ -3,6 +3,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync
@@ -11,7 +12,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { isAppProfileRuntime, resolveAppProfile } from './app-profile'
+import { defaultAppHelperExecutable, isAppProfileRuntime, resolveAppProfile } from './app-profile'
 import {
   ensureAppProfileMarker,
   isProfileManagerBundle,
@@ -262,5 +263,38 @@ describe('isProfileManagerBundle', () => {
       false
     )
     expect(isProfileManagerBundle(plain, '/Applications/Orca Profile Manager.app')).toBe(false)
+  })
+})
+
+describe('defaultAppHelperExecutable', () => {
+  it("finds the plain Helper of the app that a profile's app.asar.unpacked links to", () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'orca-profile-helper-')))
+    try {
+      const contents = join(root, 'Orca.app', 'Contents')
+      mkdirSync(join(contents, 'Resources', 'app.asar.unpacked'), { recursive: true })
+      writeFileSync(join(contents, 'Info.plist'), plist({ CFBundleName: 'Orca' }))
+      const resources = join(root, 'Orca - Work.app', 'Contents', 'Resources')
+      mkdirSync(resources, { recursive: true })
+      symlinkSync(
+        join(contents, 'Resources', 'app.asar.unpacked'),
+        join(resources, 'app.asar.unpacked')
+      )
+      // No Helper yet: Electron keeps its own.
+      expect(defaultAppHelperExecutable(resources)).toBeNull()
+      const helper = join(
+        contents,
+        'Frameworks',
+        'Orca Helper.app',
+        'Contents',
+        'MacOS',
+        'Orca Helper'
+      )
+      mkdirSync(join(helper, '..'), { recursive: true })
+      writeFileSync(helper, '')
+      expect(defaultAppHelperExecutable(resources)).toBe(helper)
+      expect(defaultAppHelperExecutable(join(root, 'missing'))).toBeNull()
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
   })
 })
