@@ -17,6 +17,7 @@ import { withBotOfferAnswer } from '../bots/bot-offer-answers'
 import { type BotCancelledWait, withBotCancelledWait } from '../bots/bot-cancelled-waits'
 import { OptionalBoolean, OptionalString, requiredString } from './rpc-param-primitives'
 import type { BotCreate, BotDelete, BotUpdate } from './bots-lifecycle-params'
+import type { BotMove } from '../bots/bot-move'
 
 export * from './bots-lifecycle-params'
 
@@ -165,10 +166,17 @@ export type BotHostUpdates = BotUpdateParams['updates'] &
   Pick<Bot, 'google' | 'googleAccounts' | 'hostMcpServers'> &
   Pick<
     Bot,
-    'acceptedOffers' | 'handedPairedWorkspaces' | 'itemsSeen' | 'itemActivityMarks' | 'shares'
+    | 'acceptedOffers'
+    | 'handedPairedWorkspaces'
+    | 'itemsSeen'
+    | 'itemActivityMarks'
+    | 'shares'
+    | 'importedFrom'
   > & {
     /** Host-only: a wait of this bot's was cancelled. */
     cancelledWait?: BotCancelledWait
+    /** Host-only: a move's step; null when the bot is no longer moving. */
+    move?: BotMove | null
   }
 export type BotDeleteParams = z.infer<typeof BotDelete>
 export { BotAvatarRead, BotAvatarUpload, type BotAvatarUploadParams } from './bot-avatar-params'
@@ -217,9 +225,15 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     cancelledWait,
     lookAtRevision,
     lookAtEpoch,
+    move,
     ...rest
   } = updates
   const next: Bot = { ...bot, ...rest }
+  if (move === null) {
+    delete next.move
+  } else if (move) {
+    next.move = move
+  }
   if (projectId === null) {
     delete next.projectId
   } else if (projectId !== undefined) {
