@@ -28,7 +28,7 @@ import {
 import { NativeChatMentionChatList } from './NativeChatMentionChatList'
 import { cn } from '@/lib/class-names'
 import { NativeChatMentionLabel } from './NativeChatMentionLabel'
-import { nativeChatMentionSessionOf } from './native-chat-mentions'
+import { nativeChatMentionSessionCount, nativeChatMentionSessionOf } from './native-chat-mentions'
 import { localizeSlashCommandDescription } from './native-chat-slash-command-descriptions'
 import { nativeChatPickerEmptyText } from './native-chat-picker-empty-text'
 
@@ -314,11 +314,9 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
   // Paused bots are listed in the Bots group too, so they keep its heading when no other bot matches.
   const pausedListed = grouped && (room?.unavailable.length ?? 0) > 0
   const headed = grouped || agentCount > 0
-  const sessionOf = (value: string) => nativeChatMentionSessionOf(mention.sessions, value)
-  const sessionEnd = files.findIndex((value, index) => index >= listed && sessionOf(value) === null)
-  const sessions = (sessionEnd === -1 ? files.length : sessionEnd) - listed
+  const sessions = nativeChatMentionSessionCount(files, listed, mention.sessions)
   const option = (path: string, index: number) => {
-    const session = sessionOf(path)
+    const session = nativeChatMentionSessionOf(mention.sessions, path)
     const member = room ? memberOf(path) : undefined
     const selected = index === selectedIndex
     const opens = member?.id && chats?.picker.offers(member.id) ? member.id : null
