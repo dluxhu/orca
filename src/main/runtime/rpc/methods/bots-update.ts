@@ -24,6 +24,11 @@ import { BOT_TELEGRAM_OFF } from '../../../../shared/connector-bot-telegram-cont
 import { telegramConnectorOn } from '../../../telegram/telegram-switch'
 
 export async function updateBot(params: BotUpdateParams, context: RpcContext) {
+  if (params.updates.paused === false && botInMove(context, params.botId)) {
+    throw new InvalidArgumentError(
+      'This bot is moving: it resumes once its move is done or cancelled.'
+    )
+  }
   if (params.updates.slackMirror !== undefined) {
     ownerOnly(context, 'Only the owner can change what posts to Slack')
   }
@@ -117,4 +122,8 @@ export async function updateBot(params: BotUpdateParams, context: RpcContext) {
   }
   // A teammate's copy, as their list has it: never the share list, and their own Home.
   return { bot: botShareScopedView(context)?.['bots.list']([bot])[0] ?? bot }
+}
+
+function botInMove(context: RpcContext, botId: string): boolean {
+  return context.runtime.bots.list().some((bot) => bot.id === botId && bot.move !== undefined)
 }
