@@ -226,7 +226,7 @@ describe('runProfileManagerApp', () => {
   it('runs before the app preflight, so the main window and the profile lock never start', () => {
     const entry = readFileSync(join(import.meta.dirname, '..', 'index.ts'), 'utf8')
     expect(entry).toMatch(
-      /const preflightReady =\s*!runProfileManagerApp\(\) &&\s*!runWslHolderUninstallPreflight\(\)/
+      /const preflightReady =\s*!runMainCompileCacheGenerationPreflight\(__dirname\) &&\s*!runProfileManagerApp\(\) &&\s*!runWslHolderUninstallPreflight\(\)/
     )
   })
 })

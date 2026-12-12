@@ -266,7 +266,7 @@ const ALLOWED: Allowed[] = [
   },
   {
     file: 'src/main/ai-vault/deletion/session-delete-command.ts',
-    line: '!args.wslDistro && resolve(args.homePath)',
+    line: "resolve(join(homedir(), '.codex'))",
     reason:
       "compares only: a profile's own Codex home is never ~/.codex, so it keeps its CODEX_HOME"
   },
@@ -284,6 +284,47 @@ const ALLOWED: Allowed[] = [
     line: '${home}/.orca/agent-hooks',
     reason: "a remote host's home, read on that host"
   },
+  {
+    file: 'src/main/antigravity/antigravity-session-slot-cleanup.ts',
+    line: "join(userHome, '.gemini')",
+    reason: ANTIGRAVITY
+  },
+  {
+    file: 'src/main/antigravity/antigravity-session-store-hooks.ts',
+    line: "join(userHome, '.gemini')",
+    reason: ANTIGRAVITY
+  },
+  {
+    file: 'src/main/antigravity/tui-state-settings.ts',
+    line: 'antigravity-cli',
+    reason: ANTIGRAVITY
+  },
+  {
+    file: 'src/main/antigravity/tui-state-settings.ts',
+    line: '${home}/.orca/agent-hooks',
+    reason: "a remote host's home, read on that host"
+  },
+  {
+    file: 'src/main/claude-accounts/runtime-auth/claude-login-renewal-due.ts',
+    line: "configDir ?? path.join(home, '.claude')",
+    reason: "configDir is CLAUDE_CONFIG_DIR, the profile's, read before the default"
+  },
+  {
+    file: 'src/main/mcp-servers/terminal/terminal-mcp-claude-adapters.ts',
+    line: "join(homeDir, '.claude')",
+    reason: "the launch's CLAUDE_CONFIG_DIR, the profile's, is read before the default"
+  },
+  {
+    file: 'src/main/mcp-servers/terminal/terminal-mcp-claude-adapters.ts',
+    line: "win32.join(home, '.claude')",
+    reason: WSL
+  },
+  {
+    file: 'src/main/rate-limits/providers/claude/claude-non-subscription-auth.ts',
+    line: "configDir || userDir || join(homedir(), '.claude')",
+    reason: "userDir is the profile's CLAUDE_CONFIG_DIR, read before the default"
+  },
+  { file: 'src/main/rate-limits/providers/copilot/copilot-wsl-usage.ts', reason: WSL },
   {
     file: 'src/main/qwen-code/qwen-config-dir.ts',
     line: "join(cliHome, '.qwen')",
