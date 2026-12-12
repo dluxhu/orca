@@ -10,6 +10,7 @@ import {
   type NativeChatComposerInput
 } from '../editor/native-chat-composer-input'
 import { nativeChatFileMentionToken } from './native-chat-file-mention-token'
+import { completeNativeChatMention, type NativeChatMentionSession } from './native-chat-mentions'
 
 function readLiveDraft(
   textareaRef: RefObject<NativeChatComposerInput | null>,
@@ -67,6 +68,7 @@ export function useNativeChatPickerCompletion(args: {
 }): {
   completeItem: (item: NativeChatPickerItem) => void
   completeMention: (path: string, token?: Parameters<typeof applyMention>[4], from?: number) => void
+  completeSessionMention: (session: NativeChatMentionSession) => void
 } {
   const {
     agent,
@@ -165,5 +167,39 @@ export function useNativeChatPickerCompletion(args: {
     ]
   )
 
-  return { completeItem, completeMention }
+  const completeSessionMention = useCallback(
+    (session: NativeChatMentionSession) => {
+      if (!disabledRef.current && autocomplete.mode === 'mention') {
+        completeNativeChatMention(
+          textareaRef.current,
+          session,
+          readLiveDraft(textareaRef, draft, caret),
+          (result) =>
+            commitCompletion({
+              textareaRef,
+              isComposing,
+              setDraft,
+              setCaret,
+              setActiveSuggestion,
+              clearDismissed,
+              result
+            })
+        )
+      }
+    },
+    [
+      autocomplete,
+      caret,
+      clearDismissed,
+      disabledRef,
+      draft,
+      isComposing,
+      setActiveSuggestion,
+      setCaret,
+      setDraft,
+      textareaRef
+    ]
+  )
+
+  return { completeItem, completeMention, completeSessionMention }
 }
