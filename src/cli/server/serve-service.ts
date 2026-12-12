@@ -9,6 +9,7 @@ import { getOptionalServeBind, resolveServeBindValue } from '../runtime/commands
 import { formatServeServiceInstall, formatServeServiceStatus } from './serve-service-format'
 import { resolveLaunchUserDataPath } from '../runtime/profile/launch-user-data-path'
 import { getPlatformUserDataPath } from '../runtime/profile/metadata'
+import { appProfileBundleIds, appProfileServiceEnv } from './serve-service-profile'
 import {
   clearServeSupervisorBrake,
   readServeSupervisorBrake
@@ -72,11 +73,14 @@ function serviceSpec(
     refusePublic?: boolean
   }
 ): ServeServiceSpec {
+  const userDataPath = resolveLaunchUserDataPath(deps.env)
   return renderServeService({
     platform: deps.platform,
     homeDir: deps.homeDir,
     command: options.command,
-    userDataPath: resolveLaunchUserDataPath(deps.env),
+    userDataPath,
+    env: appProfileServiceEnv(userDataPath, deps.env),
+    associatedBundleIds: appProfileBundleIds(userDataPath),
     defaultUserDataPath: getPlatformUserDataPath(deps.platform, deps.homeDir),
     path: resolveServicePath(deps.env),
     port: options.port,
