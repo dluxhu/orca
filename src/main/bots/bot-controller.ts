@@ -36,12 +36,10 @@ import {
 } from './bot-avatar-revision'
 import { allocateBotHome, makeBotsHome, type BotsHomeCreateInput } from './bot-home-workspace'
 import { withoutBotHandover } from './bot-side-chat-handover'
-import { newBotRecord } from './bot-new-record'
+import { newBotRecord, type BotOrigin } from './bot-new-record'
+export type { BotOrigin } from './bot-new-record'
 import type { FolderWorkspace } from '../../shared/folder-workspaces/folder-workspace-types'
 import type { BotHomeOf, BotHomePointer } from '../../shared/bots/bot-home-of'
-
-/** Where a new bot came from, kept on its record. */
-export type BotOrigin = Partial<Pick<Bot, 'sharedFrom' | 'templateId'>>
 
 export type BotControllerDependencies = {
   getStore: () => RuntimeStore | null
