@@ -36,9 +36,7 @@ export function formerSkillRootPaths(
   destination: BundledSkillTargetRequest['destination']
 ): string[] {
   const scopeRoot = bundledSkillScopeRoot(destination)
-  return scopeRoot
-    ? FORMER_SKILL_ROOTS[destination.scope].map((rootIn) => rootIn(scopeRoot))
-    : []
+  return scopeRoot ? FORMER_SKILL_ROOTS[destination.scope].map((rootIn) => rootIn(scopeRoot)) : []
 }
 
 /** Orca only made a plain folder here; a linked one, or one a target links to, is another root. */
