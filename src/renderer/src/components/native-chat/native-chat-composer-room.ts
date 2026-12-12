@@ -38,36 +38,14 @@ import {
   useNativeChatSessionMentionPick,
   type NativeChatSessionMentionPicker
 } from './composer/pickers/use-native-chat-session-mention-pick'
-import {
-  nativeChatChatNameMatches,
-  nativeChatMentionKeepsQuery,
-  nativeChatTypesMention
-} from './composer/pickers/native-chat-mention-chat-search'
+import { useNativeChatMentionChatMatches } from './composer/pickers/use-native-chat-mention-chat-matches'
+export { useNativeChatMentionNameMatches } from './composer/pickers/use-native-chat-mention-chat-matches'
 
 const memberOf = (room: NativeChatComposerRoom | undefined, value: string) =>
   room?.mentions.find((mention) => nativeChatMentionValue(mention) === value)
 
 const NO_MATCHES: NativeChatMentionFiles = { files: [], loading: false, failed: false }
 const NO_NOTICES: readonly NativeChatComposerNotice[] = []
-
-/** While a pickable member's name, or a bot's chat name, matches, an `@` query may hold spaces
- *  (`@eng n`, `@routine j`). */
-export function useNativeChatMentionNameMatches(
-  ownRoom: NativeChatComposerRoom | undefined
-): ((query: string) => boolean) | undefined {
-  const botChatRoom = useContext(NativeChatBotChatRoomContext)
-  const chatPicker = useContext(NativeChatBotChatPickerContext)
-  const mentions = (ownRoom ?? botChatRoom)?.mentions
-  // A group room lists no chats by name.
-  const named = ownRoom ? undefined : chatPicker?.named
-  return useMemo(
-    () =>
-      mentions
-        ? (query: string) => nativeChatMentionKeepsQuery(mentions, named ?? [], query)
-        : undefined,
-    [mentions, named]
-  )
-}
 
 /** A composer's mention scope: its terminal tab, its structured chat, and the terminal it sends to. */
 export function nativeChatMentionScope(
@@ -148,23 +126,12 @@ export function useNativeChatComposerMentions(
     () => (room && query !== null ? rankNativeChatRoomMembers(room.mentions, query, recent) : null),
     [room, query, recent]
   )
-  // A query also finds a bot's chat by its name, listed after the bots.
-  const searchChats = drillPicker?.search
-  const chatQuery = drill.open === null && query?.trim() ? query : null
-  // Chat names are read while an `@` word is typed, so its spaced query can match one once they load.
-  const findsChats = drill.open === null && (query !== null || nativeChatTypesMention(draft, caret))
-  useEffect(() => {
-    if (!searchChats || !findsChats) {
-      return
-    }
-    searchChats(true)
-    return () => searchChats(false)
-  }, [searchChats, findsChats])
-  const namedChats = drillPicker?.named
-  const chatMatches = useMemo(
-    () =>
-      chatQuery !== null && namedChats ? nativeChatChatNameMatches(namedChats, chatQuery) : [],
-    [chatQuery, namedChats]
+  const chatMatches = useNativeChatMentionChatMatches(
+    drillPicker,
+    drill.open !== null,
+    query,
+    draft,
+    caret
   )
   const pickable = useMemo(
     () => [

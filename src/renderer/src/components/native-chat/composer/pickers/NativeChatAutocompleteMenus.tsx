@@ -3,8 +3,6 @@ import { ChevronRight, Package, RotateCcw } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import {
-  NativeChatChatNameOption,
-  NativeChatMentionOption,
   NativeChatUnavailableMentions,
   groupNativeChatMentionValues,
   nativeChatMentionAnnouncement,
@@ -28,7 +26,7 @@ import {
 } from './NativeChatPickerParts'
 import { NativeChatMentionChatList } from './NativeChatMentionChatList'
 import { cn } from '@/lib/class-names'
-import { NativeChatMentionLabel } from './NativeChatMentionLabel'
+import { NativeChatMentionRowLabel } from './NativeChatMentionRowLabel'
 import { nativeChatMentionSessionOf } from './native-chat-mentions'
 import { localizeSlashCommandDescription } from './native-chat-slash-command-descriptions'
 import { nativeChatPickerEmptyText } from './native-chat-picker-empty-text'
@@ -317,11 +315,9 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
   // Paused bots are listed in the Bots group too, so they keep its heading when no other bot matches.
   const pausedListed = grouped && (room?.unavailable.length ?? 0) > 0
   const headed = grouped || agentCount > 0 || chatCount > 0
-  const sessionOf = (value: string) => nativeChatMentionSessionOf(mention.sessions, value)
   const sessionStart = listed + chatCount
-  const sessions = files.filter((value) => sessionOf(value) !== null).length
+  const sessions = files.filter((v) => nativeChatMentionSessionOf(mention.sessions, v)).length
   const option = (path: string, index: number) => {
-    const session = sessionOf(path)
     const chat = room?.chatMatches?.find((match) => match.value === path)
     const member = room ? memberOf(path) : undefined
     const selected = index === selectedIndex
@@ -339,17 +335,14 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
         // Room for the Chats action; important, as the row's own px-2 comes later in the CSS.
         className={cn((member || chat) && 'items-center', opens && '!pr-20')}
       >
-        {session ? (
-          <NativeChatMentionLabel item={session} />
-        ) : chat ? (
-          <NativeChatChatNameOption match={chat} mentions={room?.mentions} />
-        ) : (
-          <NativeChatMentionOption
-            value={path}
-            member={member}
-            match={room ? matchOf(path) : undefined}
-          />
-        )}
+        <NativeChatMentionRowLabel
+          value={path}
+          sessions={mention.sessions}
+          chat={chat}
+          member={member}
+          match={room ? matchOf(path) : undefined}
+          mentions={room?.mentions}
+        />
         {opens ? (
           <span className="sr-only">
             {t('components.native-chat.composer.chatsHint', 'Right arrow for chats')}
