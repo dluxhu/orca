@@ -31,6 +31,8 @@ type ClaudeOpenInput = {
   sessions: Map<string, ClaudeSession>
   deps: ClaudeStructuredSessionAdapterDeps
   emit: (session: ClaudeSession, event: ClaudeStructuredSessionEvent) => void
+  /** Runs once the chat is open, with the CLI's initialize reply. */
+  afterOpen?: (session: ClaudeSession, initialization: unknown, newConversation: boolean) => void
   /** Whether a reader shows the session's prompt suggestions right now. */
   promptSuggestionsWanted?: (sessionId: string) => boolean
   publishChildWork?: (sessionId: string, session: ClaudeSession) => void
@@ -61,21 +63,22 @@ async function openStartingClaudeSession(
   const { request, session, sessions, deps, emit } = input
   const { proof, account, launchSendsCustomAuthHeader, resumesTranscript, onLateRefusal, startup } =
     session.initialization
+  const facts =
+    session.initialization.facts ??
+    readClaudeStartupFacts({
+      connection: session.connection,
+      initProof: proof,
+      sessionId: request.sessionId,
+      providerSessionId: session.providerSessionId,
+      resumesTranscript,
+      account,
+      launchSendsCustomAuthHeader,
+      requestTimeoutMs: deps.requestTimeoutMs,
+      emit: (event) => emit(session, event)
+    })
   const opened = openClaudeSession({
     session,
-    facts:
-      session.initialization.facts ??
-      readClaudeStartupFacts({
-        connection: session.connection,
-        initProof: proof,
-        sessionId: request.sessionId,
-        providerSessionId: session.providerSessionId,
-        resumesTranscript,
-        account,
-        launchSendsCustomAuthHeader,
-        requestTimeoutMs: deps.requestTimeoutMs,
-        emit: (event) => emit(session, event)
-      }),
+    facts,
     readSettings: () =>
       readClaudeStructuredSessionSettings(session.connection, deps.requestTimeoutMs),
     isCurrent: () => sessions.get(request.sessionId) === session,
@@ -203,5 +206,7 @@ async function openStartingClaudeSession(
     claudePermissionPickedWhileStarting(session, false)
   }
   kept?.releaseOutput()
+  // After catch-up, so a turn sent from claude.ai cannot race the transcript catch-up.
+  input.afterOpen?.(session, (await facts).initialization, !resumesTranscript)
   return { ...result, link: session.link, newConversation: !resumesTranscript }
 }
