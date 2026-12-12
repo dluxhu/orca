@@ -70,10 +70,7 @@ import {
 import { installFatalSignalListenerGuard } from './crash-reporting/fatal-signal-listener-guard'
 import { installStdioWriteErrorSink } from './startup/process-failure/main-process-error-guards'
 import { installWorkerThreadDiagnostics } from './worker-threads/worker-thread-diagnostics'
-import {
-  handleProfileManagerRequest,
-  openProfileManagerIfAsked
-} from './app-profiles/profile-manager-argv'
+import * as profileManagerArgv from './app-profiles/profile-manager-argv'
 import { installNativeSha256Digest } from './startup/native-sha256'
 
 // Before anything spawns, so no daemon, PTY or agent inherits it outside e2e.
@@ -121,7 +118,7 @@ function publishDeepLink(link: DeepLink): void {
 
 function requestDesktopActivation(argv: readonly string[] = []): void {
   // The Profile Manager window or its Quit Completely (fork patch).
-  if (handleProfileManagerRequest(argv)) {
+  if (profileManagerArgv.handleProfileManagerRequest(argv)) {
     return
   }
   state.deepLinks.capture(argv, publishDeepLink)
@@ -235,7 +232,7 @@ if (preflightReady) {
   })
   state.deepLinks.capture(process.argv)
   state.pluginInstallLinks.capture(process.argv)
-  openProfileManagerIfAsked(process.argv)
+  profileManagerArgv.openProfileManagerIfAsked(process.argv)
   // The first renderer pulls on mount; nothing listens this early.
   state.osOpenedDocuments.capture(process.argv)
   registerMainProcessIpcHandlers()
