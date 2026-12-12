@@ -1,3 +1,4 @@
+import { NativeChatQuotes, useUnfoldTurnOf } from './NativeChatQuotes'
 import type { NativeChatMessageListProps } from './native-chat-message-list-props'
 import { nativeChatTranscriptOuterClass } from './appearance/native-chat-appearance-style'
 import { NativeChatTranscriptViewport } from './NativeChatTranscriptViewport'
@@ -54,7 +55,6 @@ import { NativeChatBotFindUnfoldedContext } from './viewport/find/native-chat-fi
 
 import { useNativeChatTurnDiffs } from './tools/diffs/use-native-chat-turn-diffs'
 import { useNativeChatTurnOpenedPullRequests } from './tools/pull-requests/use-native-chat-turn-opened-pull-requests'
-import { NativeChatPullRequestChangeContext } from './tools/pull-requests/NativeChatOpenedPullRequestCard'
 import { useNativeChatTranscriptTail } from './conversation/slots/native-chat-transcript-tail-row'
 import { useRereadWorkersOnNewRows } from './native-chat-workers-context'
 import { NativeChatBotHomeScope } from './NativeChatBotHomeScope'
@@ -285,7 +285,8 @@ export function NativeChatMessageList({
     scrollMessageToTop,
     readerLeavesEnd,
     readerAtEnd,
-    scrollToBottom
+    scrollToBottom,
+    unfoldTurnOf: useUnfoldTurnOf(slots, rows, turnKeys, expandedTurnIds, toggleExpandedTurn)
   })
   const railRef = useRef<HTMLDivElement | null>(null)
   const onReaderScroll = useCallback(() => {
@@ -333,7 +334,7 @@ export function NativeChatMessageList({
 
   return (
     <NativeChatBotHomeScope kickoff={botHome} isVisible={isVisible}>
-      <NativeChatPullRequestChangeContext.Provider value={openedPullRequests.latestChangeKey}>
+      <NativeChatQuotes pullRequests={openedPullRequests} navigation={navigation}>
         <div className="relative flex min-h-0 flex-1 flex-col bg-chat-pane">
           {scope.header}
           <NativeChatTranscriptViewport
@@ -398,7 +399,7 @@ export function NativeChatMessageList({
           {workerChip}
           <NativeChatDockedTaskList key={session.sessionId} messages={messages} />
         </div>
-      </NativeChatPullRequestChangeContext.Provider>
+      </NativeChatQuotes>
     </NativeChatBotHomeScope>
   )
 }
