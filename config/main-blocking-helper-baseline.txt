@@ -70,6 +70,7 @@
 2 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready: the runtime pid and the LaunchAgent check
 5 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start; +2 the default app's serve start (item 82), one runtime file read (Tech Lead sign-off, 2026-12-05)
 2 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed and the missing-icon check, once when the store loads at ready
+1 src/main/app-profiles/app-profile-window-arguments.ts # app profiles (fork): getAppProfile, memoized before ready
 10 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile and isProfileManagerApp read Info.plist and the marker once, memoized, before ready
 6 src/main/app-profiles/profile-manager-app.ts # app profiles (fork): the Profile Manager app's start, before ready: getAppProfile and the Info.plist read, memoized
 3 src/main/app-profiles/profile-manager-cli.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child
@@ -593,9 +594,7 @@
 2 src/main/ipc/hooks/register-worktree-hook-file-handlers.ts
 1 src/main/ipc/linear/register-handlers.ts
 7 src/main/ipc/notebook.ts
-1 src/main/ipc/notifications/notification-permission-ipc.ts # app profiles (fork): openNotificationSystemSettings reads getAppProfile, memoized before ready
-2 src/main/ipc/notifications/notification-system-settings-link.ts # app profiles (fork): runtimeAppIdentity and the settings URL read getAppProfile, memoized before ready
-1 src/main/ipc/notifications/startup-notification-registration.ts # app profiles (fork): openNotificationSystemSettings reads getAppProfile, memoized before ready
+1 src/main/ipc/notifications/notification-system-settings-link.ts # app profiles (fork): the settings URL reads the bundle id, getAppProfile, memoized before ready
 4 src/main/ipc/orca-uninstall.ts
 3 src/main/ipc/plugins/plugin-management-ipc.ts # moved from plugins.ts for lazy IPC loading
 1 src/main/ipc/plugins/plugins.ts # lazy loader references registerPluginManagementHandlers
@@ -786,6 +785,8 @@
 1 src/main/node-runtime/managed-runtime-release-users.ts # the windows-process-tree loader: one cached readFileSync per process (relay addon check); read only when a launch runs from a managed release
 1 src/main/node-runtime/managed-runtime-release.ts
 9 src/main/notebook/python-environments.ts
+1 src/main/notifications/macos-notification-bundle-id.ts # app profiles (fork): moved from notification-system-settings-link.ts; runtimeAppIdentity reads getAppProfile, memoized before ready
+1 src/main/notifications/notification-focus-state.ts # app profiles (fork): the Focus check reads the bundle id, getAppProfile, memoized before ready
 4 src/main/observability/bundle.ts
 4 src/main/observability/index.ts
 4 src/main/observability/local-file-sink.ts
@@ -1405,12 +1406,13 @@
 1 src/main/webhooks/webhook-host-ledger.ts
 2 src/main/webhooks/webhook-host-newer-agent-hooks.ts # the ledger's two secure writes, moved out of webhook-host-ledger.ts (its count dropped by 2)
 5 src/main/window/attach-main-window-services.ts
-4 src/main/window/createMainWindow.ts # superseded-session unlink on a rare memory-only sign-in or rotation stays ordered with the sync saves, sign-out and quit flush (#44285); app profiles (fork): +2 getAppProfile, memoized before ready
+3 src/main/window/createMainWindow.ts # superseded-session unlink on a rare memory-only sign-in or rotation stays ordered with the sync saves, sign-out and quit flush (#44285); app profiles (fork): +1 getAppProfile, memoized before ready
 8 src/main/window/desktop-integration/app-icon.ts # app profiles (fork): +2 ownDockIcon (one memoized icon read) at the two Dock icon sites; +3 the helpers that now reach it
 1 src/main/window/desktop-integration/custom-app-icon.ts
 2 src/main/window/desktop-integration/macos-press-and-hold-default.ts
 1 src/main/window/desktop-integration/platform-app-icon-shape.ts # app profiles (fork): re-exports ownDockIcon, one memoized icon read
 1 src/main/window/main-window/main-window-shortcut-actions.ts # app profiles (fork): showProfileManager reads isProfileManagerApp, memoized before ready
+2 src/main/window/shared-preload-window-arguments.ts # app profiles (fork): moved from createMainWindow.ts with upstream; the profile window arguments read getAppProfile, memoized before ready
 1 src/main/windows/windows-administrator-restart.ts
 2 src/main/windows/windows-directory-acl.ts
 1 src/main/windows/windows-job-object.ts # the windows-process-tree loader: one cached readFileSync per process (relay addon check)
