@@ -51,10 +51,7 @@ import {
   applyBackgroundActivationPolicy,
   applyServeDesktopWindowActivationPolicy
 } from '../../window/activation/foreground-activation-policy'
-import {
-  keepsDockTileWithoutWindow,
-  recordProfileWindow
-} from '../../app-profiles/app-profile-dock'
+import { isProfileServe, recordProfileWindow } from '../../app-profiles/app-profile-dock'
 import { ORCA_DESKTOP_CORE_OWNER_IS_BACKEND } from '../../../shared/backend/desktop-core-owner-switch'
 import type { MainWindowOpenOptions } from '../../window/main-window/main-window-contracts'
 import { argvRequestsBackgroundOpen } from '../../../shared/app-lifecycle/launch/background-open-argv'
@@ -220,7 +217,7 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
     if (state.mainWindow === window) {
       state.mainWindow = null
       recordProfileWindow(false)
-      if (state.isServeMode && !keepsDockTileWithoutWindow()) {
+      if (state.isServeMode && !isProfileServe()) {
         applyBackgroundActivationPolicy({ serveWithoutDesktopWindow: true, warn: console.warn })
       }
     }
