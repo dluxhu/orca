@@ -1,5 +1,5 @@
 // Which app profile this process runs. See docs/fork/profiles-design.md, section 1.
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { FORK_IDENTITY } from '../../shared/fork-identity'
 import {
@@ -96,6 +96,40 @@ export function getAppProfile(): AppProfile | null {
         : null
   }
   return resolved
+}
+
+/**
+ * The plain Electron Helper of the app that holds the real app.asar (the default app for a profile
+ * app), or null. Its Resources/app.asar.unpacked is a link into that app.
+ */
+export function defaultAppHelperExecutable(resourcesPath: string): string | null {
+  try {
+    const contents = dirname(dirname(realpathSync(join(resourcesPath, 'app.asar.unpacked'))))
+    const name = readPlistString(readFileSync(join(contents, 'Info.plist'), 'utf8'), 'CFBundleName')
+    const helper = join(
+      contents,
+      'Frameworks',
+      `${name} Helper.app`,
+      'Contents',
+      'MacOS',
+      `${name} Helper`
+    )
+    return name && existsSync(helper) ? helper : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The executable for a profile app's forked computer-use sidecar: the default app's Helper. A
+ * release Computer Use helper accepts only a peer signed by its own team, and a profile app's own
+ * Helper is signed ad hoc. Undefined (Electron's own Helper) in the default app.
+ */
+export function profileComputerSidecarExecPath(): string | undefined {
+  if (!getAppProfile() || !process.resourcesPath) {
+    return undefined
+  }
+  return defaultAppHelperExecutable(process.resourcesPath) ?? undefined
 }
 
 /** The name and bundle id of the running app. Use it in place of the build-time FORK_IDENTITY. */

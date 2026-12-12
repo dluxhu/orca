@@ -1,9 +1,17 @@
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-import { isAppProfileRuntime, resolveAppProfile } from './app-profile'
+import { defaultAppHelperExecutable, isAppProfileRuntime, resolveAppProfile } from './app-profile'
 import { ensureAppProfileMarker } from '../../shared/app-profiles/app-profile-paths'
 import { applyAppProfileHomes } from '../../shared/app-profiles/app-profile-homes'
 
@@ -125,6 +133,39 @@ describe('ensureAppProfileMarker', () => {
       writeFileSync(join(userData, 'orca-app-profile.json'), '{"id":"work","kept":true}')
       ensureAppProfileMarker(userData, 'work')
       expect(readFileSync(join(userData, 'orca-app-profile.json'), 'utf8')).toContain('kept')
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('defaultAppHelperExecutable', () => {
+  it("finds the plain Helper of the app that a profile's app.asar.unpacked links to", () => {
+    const root = realpathSync(mkdtempSync(join(tmpdir(), 'orca-profile-helper-')))
+    try {
+      const contents = join(root, 'Orca.app', 'Contents')
+      mkdirSync(join(contents, 'Resources', 'app.asar.unpacked'), { recursive: true })
+      writeFileSync(join(contents, 'Info.plist'), plist({ CFBundleName: 'Orca' }))
+      const resources = join(root, 'Orca - Work.app', 'Contents', 'Resources')
+      mkdirSync(resources, { recursive: true })
+      symlinkSync(
+        join(contents, 'Resources', 'app.asar.unpacked'),
+        join(resources, 'app.asar.unpacked')
+      )
+      // No Helper yet: Electron keeps its own.
+      expect(defaultAppHelperExecutable(resources)).toBeNull()
+      const helper = join(
+        contents,
+        'Frameworks',
+        'Orca Helper.app',
+        'Contents',
+        'MacOS',
+        'Orca Helper'
+      )
+      mkdirSync(join(helper, '..'), { recursive: true })
+      writeFileSync(helper, '')
+      expect(defaultAppHelperExecutable(resources)).toBe(helper)
+      expect(defaultAppHelperExecutable(join(root, 'missing'))).toBeNull()
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
