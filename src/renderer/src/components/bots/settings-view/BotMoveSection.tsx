@@ -168,7 +168,7 @@ function StartMove({
             </span>
           }
           wrapDetail
-          wrapEnd
+          wrapEnd="button"
           end={
             preview.blockers.length > 0 ? (
               <Button type="button" variant="outline" size="sm" onClick={() => choose(to)}>
@@ -285,7 +285,7 @@ function MoveUnderWay({
                 computer: status.peer
               })
         }
-        wrapEnd
+        wrapEnd="button"
         end={
           <span className="flex gap-2">
             {status.role === 'old' && step === 'carry' && !status.packed ? (
