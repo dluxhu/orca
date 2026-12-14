@@ -41,6 +41,7 @@ import { isHoldingForNewerProtocolDaemon } from '../../daemon/providers/routing/
 import { getDaemonProvider } from '../../daemon/providers/lifecycle/daemon-provider-state'
 import type { MainWindowOpenOptions } from '../../window/main-window/main-window-contracts'
 import type { DesktopActivationRequest } from '../serve-launch/serve-desktop-activation'
+import { isProfileServe, quitServeCompletely } from '../../app-profiles/app-profile-dock'
 
 // Inject the opener to avoid an actions/lifecycle import cycle.
 let openWindow: (options?: MainWindowOpenOptions) => BrowserWindow | Promise<BrowserWindow>
@@ -152,15 +153,22 @@ export function showMessageBoxOnMainWindow(
  * Quit Completely (app menu, tray): after confirmation the renderer runs Settings'
  * Kill all sessions, then asks main to quit. The renderer does the work because Kill all also
  * retires the tabs, so nothing reopens or resumes them on next launch.
+ * Fork patch (app profiles): in a profile's serve it also stops the serve (owner, 2026-12-05).
  */
 export function quitAndStopAllSessionsFromUserCommand(): void {
   // Why: under orca serve a user Quit only closes the windows (#15537), so this would never quit.
-  if (state.isServeMode || quitAndStopAllSessionsConfirming || isWindowRevealBlocked()) {
+  const servesProfile = isProfileServe()
+  if (
+    (state.isServeMode && !servesProfile) ||
+    quitAndStopAllSessionsConfirming ||
+    isWindowRevealBlocked()
+  ) {
     return
   }
   quitAndStopAllSessionsConfirming = true
   // Why reveal first: the dialog is a sheet on this window, invisible while it is minimized or hidden.
-  if (state.mainWindow && !state.mainWindow.isDestroyed()) {
+  // A profile's serve may have no window; Kill all runs in the one this opens.
+  if (servesProfile || (state.mainWindow && !state.mainWindow.isDestroyed())) {
     showMainWindowFromTray()
   }
   // Why before asking: without a daemon provider (starting or failed) or with a newer version's daemon held,
@@ -169,7 +177,7 @@ export function quitAndStopAllSessionsFromUserCommand(): void {
     getDaemonProvider() && !isHoldingForNewerProtocolDaemon()
       ? confirmQuitAndStopAllSessions
       : explainStopAllSessionsUnavailable
-  void ask(showMessageBoxOnMainWindow)
+  void ask(showMessageBoxOnMainWindow, servesProfile)
     .then((confirmed) => {
       if (
         confirmed &&
@@ -213,6 +221,11 @@ export async function quitAfterRendererStoppedAllSessions(
     return false
   }
   // Why reveal: the window may have been hidden while Kill all ran, and a quit-time save prompt must show.
+  if (isProfileServe()) {
+    showMainWindowFromTray()
+    await quitServeCompletely()
+    return true
+  }
   quitFromSystemTray()
   return true
 }
@@ -246,22 +259,33 @@ export function getSystemTrayOptions(): SystemTrayOptions | null {
       runUserInitiatedUpdateCheck()
     },
     onQuit: quitFromSystemTray,
-    ...(state.isServeMode
+    ...(state.isServeMode && !isProfileServe()
       ? {}
       : { onQuitAndStopAllSessions: quitAndStopAllSessionsFromUserCommand })
   }
 }
 
 export function getAppMenuQuitHandlers(): AppMenuQuitHandlers {
-  return state.isServeMode
-    ? { onQuit: quitFromUserCommand }
-    : { onQuitAndStopAllSessions: quitAndStopAllSessionsFromUserCommand }
+  if (!state.isServeMode) {
+    return { onQuitAndStopAllSessions: quitAndStopAllSessionsFromUserCommand }
+  }
+  // Fork patch (app profiles): a profile's serve offers Quit Completely..., which also stops it.
+  return isProfileServe()
+    ? {
+        onQuit: quitFromUserCommand,
+        onQuitAndStopAllSessions: quitAndStopAllSessionsFromUserCommand
+      }
+    : { onQuit: quitFromUserCommand }
 }
 
 // Every caller waits for the saved rollout block so the launch's icon owner is decided once, correctly.
 export function syncMacMenuBarIcon(showMenuBarIcon: boolean, onCreated?: () => void): void {
   void loadCachedRolloutConfig().then(() => {
-    const options = process.platform === 'darwin' && !state.isServeMode && getSystemTrayOptions()
+    // Fork patch (app profiles): an app's own serve keeps the desktop app's menu bar icon (item 82).
+    const options =
+      process.platform === 'darwin' &&
+      (!state.isServeMode || isProfileServe()) &&
+      getSystemTrayOptions()
     if (options && !state.isQuitting) {
       setMacMenuBarIconVisible(showMenuBarIcon, { ...options, onCreated })
     }
