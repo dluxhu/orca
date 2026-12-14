@@ -484,6 +484,23 @@ fork installed, it finds no Electron. The Windows and Linux paths stay upstream'
 **Re-apply.** Keep the darwin branch marked "Fork patch". The test is the
 `installedElectronCandidates` case in `src/main/orcad/browser-providers/orcad-browser-provider.test.ts`.
 
+### Part 5: Linux server tarball and Docker image
+
+**What.** `.github/workflows/fork-server-release.yml` runs on a published fork release (or by
+hand with a tag). It builds `orca-server-linux-{x64,arm64}.tar.gz` from the tag with upstream's
+`orca-server-artifact.yml`, builds `config/docker/orca-server/Dockerfile` from the x64 tarball,
+runs `config/docker/orca-server/smoke.sh` (pair, a worktree terminal, a recreate), uploads the
+tarballs and `orca-server-sha256sums.txt` to the release and pushes
+`ghcr.io/dluxhu/orca-server:<version>`. A push of the Docker folder or the workflow to this
+branch runs the build and smoke only. How to run and update a container:
+`docs/fork/linux-server.md`.
+
+**Why.** Upstream's server tarball is upstream code; a fork server needs the fork patches.
+Fork-only release plumbing, not offered upstream.
+
+**Re-apply.** New files only. When upstream changes `orca-server-artifact.yml` inputs or the
+tarball layout (`bin/orca-ide`), follow it in the workflow and the Dockerfile.
+
 ### Test changes
 
 `src/main/startup/fork-identity.test.ts` checks the fork values end to end. Upstream v1.4.272
