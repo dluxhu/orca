@@ -2,6 +2,7 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
+import type { IconStyle } from '../icon-badger/badger'
 
 /** The marker in a profile's userData. serve and orcad find the profile through it. */
 export const APP_PROFILE_MARKER = 'orca-app-profile.json'
@@ -39,6 +40,19 @@ export const PROFILE_WINDOW_FILE = 'profile-window-open'
  */
 export const APP_SERVE_FILE = 'app-serve'
 
+/** The source of the profile icon: a badge character, an uploaded badge image or an uploaded icon. */
+export type AppProfileIcon =
+  // color: #rrggbb; none is APP_PROFILE_BADGE_COLOR.
+  | { kind: 'badge'; text: string; style: IconStyle; color?: string }
+  | { kind: 'image'; style: IconStyle }
+  | { kind: 'file' }
+
+export {
+  APP_PROFILE_BADGE_COLOR,
+  APP_PROFILE_BADGE_FILE,
+  APP_PROFILE_ICON_FILE
+} from './app-profile-icon-files'
+
 export type AppProfileEntry = {
   id: string
   name: string
@@ -46,6 +60,7 @@ export type AppProfileEntry = {
   appPath: string
   userDataPath: string
   port: number
+  icon?: AppProfileIcon
   /** The serve job's network settings (`orca profiles set-serve`). Without them: today's job. */
   serve?: AppServeSettings
   createdAt: number
