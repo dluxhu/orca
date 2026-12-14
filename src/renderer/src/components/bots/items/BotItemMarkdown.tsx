@@ -3,6 +3,7 @@ import { memo } from 'react'
 import { cn } from '@/lib/class-names'
 import { NativeChatMarkdown } from '../../native-chat/markdown/NativeChatMarkdown'
 import { NativeChatDeferredCodeBlock } from '../../native-chat/markdown/code/NativeChatCodeBlock'
+import type { SentAgentMention } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 
 // Chat spacing, tightened for item cards: no outer block margins, smaller gaps around code and headings.
 const ITEM_DENSITY =
@@ -11,15 +12,23 @@ const ITEM_DENSITY =
 // Memoized: the comment box and live item updates re-render the pane, never an unchanged text.
 export const BotItemMarkdown = memo(function BotItemMarkdown({
   text,
-  className
+  className,
+  quoteChips = false,
+  agentMentions
 }: {
   text: string
   className?: string
+  /** The owner's comment: its quotes show as chat's quote chips, as in a sent chat message. */
+  quoteChips?: boolean
+  /** The chats and terminals the comment mentions, shown as chat's chips. Keep it stable. */
+  agentMentions?: readonly SentAgentMention[]
 }): React.JSX.Element {
   return (
     <NativeChatMarkdown
       content={text}
       variant="document"
+      quoteChips={quoteChips}
+      agentMentions={agentMentions}
       renderCodeBlock={NativeChatDeferredCodeBlock}
       linkifyFilePaths
       className={cn(ITEM_DENSITY, className)}
