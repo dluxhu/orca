@@ -113,6 +113,8 @@ type CommentMarkdownProps = React.ComponentPropsWithoutRef<'div'> & {
   math?: boolean
   variant?: 'compact' | 'document'
   githubRepo?: GitHubRepoReference | null
+  /** False: only `owner/repo#123` links, and a bare `#123` stays text. */
+  linkBareGitHubReferences?: boolean
   linkQualifiedGitHubReferences?: boolean
   onLinkClick?: CommentMarkdownLinkClickHandler
   allowFileUriLinks?: boolean
@@ -152,6 +154,7 @@ const CommentMarkdown = React.memo(
       className,
       variant = 'compact',
       githubRepo,
+      linkBareGitHubReferences = true,
       linkQualifiedGitHubReferences,
       onLinkClick,
       allowFileUriLinks = false,
@@ -223,13 +226,17 @@ const CommentMarkdown = React.memo(
       const withFences = trackCodeFences ? [...withMath, remarkMarkdownClosingFence] : withMath
       const withExtension = extension ? [...withFences, ...extension.remarkPlugins] : withFences
       return githubRepo || linkQualifiedGitHubReferences
-        ? [...withExtension, remarkGitHubReferences(githubRepo ?? null)]
+        ? [
+            ...withExtension,
+            remarkGitHubReferences(githubRepo && linkBareGitHubReferences ? githubRepo : null)
+          ]
         : withExtension
     }, [
       extension,
       fileLinkExists,
       fileLinkWindowsHost,
       githubRepo,
+      linkBareGitHubReferences,
       linkQualifiedGitHubReferences,
       math,
       trackCodeFences,
