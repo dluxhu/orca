@@ -18,6 +18,8 @@ export const APP_PROFILES_ROOT_ENV = 'ORCA_PROFILES_ROOT'
 export const PROFILE_MANAGER_ARG = '--orca-profile-manager'
 /** The argument that makes an Orca app's serve run its Quit Completely... (the Profile Manager row). */
 export const QUIT_COMPLETELY_ARG = '--orca-quit-completely'
+/** The argument a profile app gives the default app when a newer release exists: check for updates. */
+export const UPDATE_CHECK_ARG = '--orca-update-check'
 /** Overrides the folder that holds the profile apps. */
 export const APP_PROFILES_APPS_DIR_ENV = 'ORCA_PROFILES_APPS_DIR'
 /** In an app's userData: its own "Open app at login" (the macOS login item) is on. A copy for the Profile Manager. */
@@ -154,6 +156,11 @@ export function readAppProfileRegistry(root: string): AppProfileRegistry | null 
   } catch {
     return null
   }
+}
+
+/** True when the registry lists a profile app: such an app runs the default app's code. */
+export function hasAppProfiles(root: string = appProfilesRoot()): boolean {
+  return process.platform === 'darwin' && (readAppProfileRegistry(root)?.profiles?.length ?? 0) > 0
 }
 
 /** The profile id in an app's Info.plist, or null. */

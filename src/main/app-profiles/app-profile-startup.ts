@@ -103,6 +103,8 @@ export function endsProfileStart(profile: AppProfile | null, serveMode: boolean)
   const refreshed = refreshOutdatedProfileApp(profile.userDataPath, serveMode)
   if (serveMode) {
     markProfileServe()
+    // A profile always runs as its serve, so its serve checks for updates; loaded late, off the start.
+    void import('./app-profile-update').then((update) => update.startProfileUpdateCheck())
     void addJobAttribution(profileServeJob(profile.userDataPath).unitPath, profile.bundleId).catch(
       (error: unknown) => console.warn('[profiles] Login Items attribution:', error)
     )
