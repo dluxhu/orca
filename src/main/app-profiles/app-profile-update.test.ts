@@ -7,10 +7,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AppProfileRow, AppProfileState } from '../../shared/app-profiles/app-profile-rules'
 import { hasAppProfiles, UPDATE_CHECK_ARG } from '../../shared/app-profiles/app-profile-paths'
 
-const h = vi.hoisted(() => ({
-  profile: null as null | { id: string },
-  checkFromMenu: vi.fn()
-}))
+const h = vi.hoisted(() => {
+  const state: { profile: null | { id: string }; checkFromMenu: ReturnType<typeof vi.fn> } = {
+    profile: null,
+    checkFromMenu: vi.fn()
+  }
+  return state
+})
 
 vi.mock('electron', () => ({
   app: { isPackaged: true, getVersion: () => '1.4.306', whenReady: async () => {} }
@@ -43,7 +46,7 @@ function row(id: string, state: AppProfileState): AppProfileRow {
     serviceRuns: false,
     startAtLogin: false,
     openAtLogin: false
-  } as AppProfileRow
+  }
 }
 
 afterEach(() => {
@@ -69,7 +72,11 @@ describe('closeAppProfilesForUpdate (default app, before install)', () => {
     const ask = vi.fn(async () => false)
     const stop = vi.fn()
     const result = await closeAppProfilesForUpdate({
-      list: async () => [row('default', 'running'), row('work', 'running'), row('home', 'background')],
+      list: async () => [
+        row('default', 'running'),
+        row('work', 'running'),
+        row('home', 'background')
+      ],
       ask,
       stop
     })
@@ -85,7 +92,7 @@ describe('closeAppProfilesForUpdate (default app, before install)', () => {
       [row('work', 'stopped'), row('home', 'background')],
       [row('work', 'stopped'), row('home', 'stopped')]
     ]
-    const stop = vi.fn(async () => ok)
+    const stop = vi.fn(async (_target: AppProfileRow) => ok)
     const result = await closeAppProfilesForUpdate({
       list: async () => lists.shift() ?? [],
       ask: async () => true,
@@ -167,7 +174,9 @@ describe('hasAppProfiles (staging waits for the install step)', () => {
   }
 
   it.runIf(process.platform === 'darwin')('is true only when the registry lists a profile', () => {
-    expect(hasAppProfiles(root({ version: 1, defaultAppPath: '/A.app', profiles: [{ id: 'w' }] }))).toBe(true)
+    expect(
+      hasAppProfiles(root({ version: 1, defaultAppPath: '/A.app', profiles: [{ id: 'w' }] }))
+    ).toBe(true)
     expect(hasAppProfiles(root({ version: 1, defaultAppPath: '/A.app', profiles: [] }))).toBe(false)
     expect(hasAppProfiles(root(undefined))).toBe(false)
   })

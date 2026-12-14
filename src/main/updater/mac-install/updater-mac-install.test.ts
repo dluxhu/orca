@@ -115,7 +115,7 @@ it.runIf(process.platform === 'darwin')(
     expect(updater.getUpdateStatus()).toMatchObject({ state: 'downloaded', version })
     expect(isMacInstallerReady(version)).toBe(false)
 
-    updater.quitAndInstall()
+    updater.quitAndInstall('manual')
     await vi.advanceTimersByTimeAsync(1_000)
     expect(profiles.close).toHaveBeenCalledTimes(1)
     expect(updater.getUpdateStatus()).toMatchObject({
