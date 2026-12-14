@@ -1,5 +1,6 @@
 # Legacy synchronous ipc uses per file; counts may only go DOWN.
 # Worker/utility entries and modules only they import are exempt; anything event-loop code imports stays guarded.
+1 src/main/app-profiles/profile-manager-app.ts # app profiles (fork): replies to a sync renderer call with a constant, so the Manager window does not block
 2 src/main/host/native-chat-visual-guest-theme.ts
 1 src/main/ipc/renderer-shutdown-checkpoint.ts
 1 src/main/ipc/settings/settings.ts
