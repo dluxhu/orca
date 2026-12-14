@@ -1,4 +1,5 @@
 import { compareAppVersions, isValidAppVersion } from '../app-lifecycle/identity/app-version'
+import { FORK_IDENTITY } from '../fork-identity'
 
 export type ReleaseChannel = 'stable' | 'rc' | 'hourly' | 'adhoc'
 
@@ -15,7 +16,11 @@ export const RELEASE_CHANNEL_LABELS: Readonly<Record<ReleaseChannel, string>> = 
 /** Keep dev tags out of the 10-entry main releases feed, where hourlies would evict stable/RC updates. */
 export const HOURLY_RELEASE_REPO = 'stablyai/orca-hourly'
 export const ADHOC_RELEASE_REPO = 'stablyai/orca-adhoc'
+// Upstream data feeds (agent-state rules, WSL policy) still read this repo.
 export const MAIN_RELEASE_REPO = 'stablyai/orca'
+// Every app update channel reads the fork's releases, so no upstream build replaces the fork.
+export const APP_RELEASE_REPO = FORK_IDENTITY.releaseRepo
+export const APP_RELEASE_FEED_URL = `https://github.com/${APP_RELEASE_REPO}/releases/latest/download`
 
 /** The dev channels, each published to its own repo rather than the main one. */
 const DEDICATED_REPO_CHANNELS = ['hourly', 'adhoc'] as const
@@ -23,10 +28,10 @@ const DEDICATED_REPO_CHANNELS = ['hourly', 'adhoc'] as const
 export type DedicatedRepoChannel = (typeof DEDICATED_REPO_CHANNELS)[number]
 
 const CHANNEL_RELEASE_REPOS: Record<ReleaseChannel, string> = {
-  stable: MAIN_RELEASE_REPO,
-  rc: MAIN_RELEASE_REPO,
-  hourly: HOURLY_RELEASE_REPO,
-  adhoc: ADHOC_RELEASE_REPO
+  stable: APP_RELEASE_REPO,
+  rc: APP_RELEASE_REPO,
+  hourly: APP_RELEASE_REPO,
+  adhoc: APP_RELEASE_REPO
 }
 
 export function isReleaseChannel(value: unknown): value is ReleaseChannel {
@@ -173,7 +178,7 @@ export function getVersionChannel(version: string): ReleaseChannel | null {
 /** Dev tags need their publishing repo or links 404. Missing versions use the releases list; latest can fail during GitHub API degradation. */
 export function getReleaseNotesUrlForVersion(version: string | null): string {
   const channel = version ? getVersionChannel(version) : null
-  const repo = channel ? getReleaseRepoForChannel(channel) : MAIN_RELEASE_REPO
+  const repo = channel ? getReleaseRepoForChannel(channel) : APP_RELEASE_REPO
   return version
     ? `https://github.com/${repo}/releases/tag/v${normalizeTagToVersion(version)}`
     : `https://github.com/${repo}/releases`
