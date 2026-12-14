@@ -3075,6 +3075,12 @@
     "profileSwitchTo": "Switch to",
     "profileNew": "New profile…"
   },
+  "profileUpdate": {
+    "closeTitle": "Close the profile apps to update Orca?",
+    "closeDetail": "These profile apps run Orca and must close before the update: {{names}}. Each one asks, then stops its terminals and agents.",
+    "closeAndUpdate": "Close Them and Update",
+    "later": "Later"
+  },
   "tray": {
     "openOrca": "Open Orca",
     "quit": "Quit",
