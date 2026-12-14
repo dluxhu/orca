@@ -61,7 +61,9 @@ const STATUS_LINE_CARDS = {
   botCreateOffer: (block: NativeChatBotCardBlock) => {
     const value = readCreateOffer(block)
     return value ? ({ kind: 'createOffer', value } as const) : null
-  }
+  },
+  botMove: (block: NativeChatBotCardFields) =>
+    block.botMove ? ({ kind: 'move', value: block.botMove } as const) : null
 } satisfies {
   [F in CardField]: (block: NativeChatBotCardFields) => {
     kind: string

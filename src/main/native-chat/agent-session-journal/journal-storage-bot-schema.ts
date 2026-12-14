@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import { SentSessionRequestSchema } from '../../../shared/native-chat/transcript/events/sent-session-request'
 import { storedRefusalReference } from './durable-rows/journal-storage-refusal-schema'
+import { storedBotMoveCard } from './journal-storage-bot-move-schema'
 import { storedBotSetupNotes } from './journal-storage-bot-setup-schema'
 
 const text = lazyZodSchema(() => z.string().optional())
@@ -299,6 +300,7 @@ export const storedBotStatusNotes = {
   botImportPlan: lazyZodSchema(() => storedBotImportPlan.optional()),
   botImportDone: lazyZodSchema(() => storedBotImportDone.optional()),
   botRequest: lazyZodSchema(() => storedBotRequestCard.optional()),
+  botMove: lazyZodSchema(() => storedBotMoveCard.optional()),
   sentSessionRequest: lazyZodSchema(() => SentSessionRequestSchema.optional()),
   ...storedBotSetupNotes,
   // Saved by builds that had bot take-over; still read so those chats open, as their plain text.
