@@ -9,6 +9,8 @@ export type MobileMarkdownLinks = {
   fileLinks: NativeChatFileLinkExistence | null
   /** Where bare `#123` points; null leaves it text. */
   githubRepo: GitHubRepoReference | null
+  /** False: only `owner/repo#123` links; the project turned bare `#123` links off. */
+  linkBareGitHubReferences?: boolean
   /** Opens an agent's `item:<n>` link; null where no item can open, so the link stays words. */
   openItem: ((number: number) => void) | null
 }
