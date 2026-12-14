@@ -31,11 +31,16 @@ import {
 } from './native-chat-recent-mentions'
 import {
   useNativeChatMentionFiles,
-  type NativeChatMentionFiles
+  type NativeChatMentionFiles,
+  type NativeChatMentionScope
 } from './composer/pickers/use-native-chat-mention-files'
 import { useNativeChatMentionChatDrill } from './composer/pickers/use-native-chat-mention-chat-drill'
 import { nativeChatMentionChatOptions } from './composer/pickers/NativeChatMentionChatList'
 import type { NativeChatMentionToken } from './composer/editor/native-chat-composer-input'
+import {
+  useNativeChatSessionMentionPick,
+  type NativeChatSessionMentionPicker
+} from './composer/pickers/use-native-chat-session-mention-pick'
 
 const memberOf = (room: NativeChatComposerRoom | undefined, value: string) =>
   room?.mentions.find((mention) => nativeChatMentionValue(mention) === value)
@@ -55,12 +60,26 @@ export function useNativeChatMentionNameMatches(
   )
 }
 
+/** A composer's mention scope: its terminal tab, its structured chat, and the terminal it sends to. */
+export function nativeChatMentionScope(
+  terminalTabId: string,
+  chat: { worktreeId?: string; sessionId?: string } | undefined,
+  targetPtyId: string | null | undefined
+): NativeChatMentionScope & { terminalTabId: string; structuredWorktreeId: string | undefined } {
+  return {
+    terminalTabId,
+    structuredWorktreeId: chat?.worktreeId,
+    structuredSessionId: chat?.sessionId,
+    targetPtyId
+  }
+}
+
 /** `@` names workspace files, or in a room its members (the owner's bots above the files in any other
  *  chat), in the file menu's shape so keys are shared; a bot's row opens its chats one level down. */
 export function useNativeChatComposerMentions(
   ownRoom: NativeChatComposerRoom | undefined,
   draft: string,
-  picker: {
+  picker: NativeChatSessionMentionPicker & {
     autocomplete: ComposerAutocomplete
     completeMention: (path: string, token?: NativeChatMentionToken, from?: number) => void
   },
@@ -68,7 +87,7 @@ export function useNativeChatComposerMentions(
     caret: caretAt,
     notices = NO_NOTICES,
     ...files
-  }: {
+  }: NativeChatMentionScope & {
     terminalTabId: string
     structuredWorktreeId: string | undefined
     caret?: number
@@ -110,6 +129,10 @@ export function useNativeChatComposerMentions(
   const fileQuery = query !== null && /\s/.test(query) ? null : query
   const workspaceFiles = useNativeChatMentionFiles({
     ...files,
+    draft,
+    caret,
+    withSessions: picker.completeSessionMention !== undefined,
+    setActiveSuggestion: picker.navigateSuggestion,
     query: room && !room.withFiles ? null : fileQuery
   })
   const ranked = useMemo(
@@ -132,7 +155,7 @@ export function useNativeChatComposerMentions(
     return query === null ? NO_MATCHES : { files: pickable, loading: false, failed: false }
   }, [room, query, fileQuery, pickable, workspaceFiles])
   const botIdOf = useCallback((value: string) => memberOf(room, value)?.id ?? null, [room])
-  const chooseMention = useCallback(
+  const chooseOther = useCallback(
     (value: string) => {
       const id = botIdOf(value)
       // The chat's own bot alone is this chat's bot: its row opens its other chats instead.
@@ -156,6 +179,7 @@ export function useNativeChatComposerMentions(
     },
     [botIdOf, drillPicker, drill, completeMention, room, ownRoom, botChatRoom]
   )
+  const chooseMention = useNativeChatSessionMentionPick(mentionFiles.sessions, picker, chooseOther)
 
   const chosen = useBotChatPillChecks(draft, chatPicker)
   const roomContext = useMemo<ContextType<typeof NativeChatRoomContext>>(

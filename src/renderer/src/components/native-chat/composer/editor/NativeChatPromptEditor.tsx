@@ -14,7 +14,6 @@ import {
 import { subscribeToNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
 
 import { closeHistory } from '@tiptap/pm/history'
-import { Slice } from '@tiptap/pm/model'
 import { TextSelection } from '@tiptap/pm/state'
 import { memo, useCallback, useLayoutEffect, useMemo, useRef } from 'react'
 import { shallow } from 'zustand/shallow'
@@ -265,7 +264,8 @@ function NativePromptEditor({
         ? {
             trackTextPosition: (offset, changed) =>
               textPositions.track(editor.state.doc, offset, changed),
-            insertAgentReferences: (references) => insertAgentReferences(editor, references),
+            insertAgentReferences: (references, replace) =>
+              insertAgentReferences(editor, references, replace),
             // Pastes and dictation come through here; each undoes on its own.
             insertText: (text) =>
               pastePromptContent(editor.view, editor.schema.nodeFromJSON(promptTextContent(text))),
