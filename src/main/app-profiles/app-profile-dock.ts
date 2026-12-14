@@ -11,16 +11,20 @@ import {
   runServeServiceManager,
   type ServeServiceRun
 } from '../../shared/remote-runtime/serve-supervisor/serve-service-unit-removal'
+import type { ProfileServeJob } from './app-profile-serve-start'
 
 let profileServe = false
 let appStartedServe = false
+let loginJob: Pick<ProfileServeJob, 'target'> | null = null
 
 /**
  * Set once at the start of a profile's serve, or of the default app's own serve (endsProfileStart).
- * `appStarted`: an app start started this default app's serve.
+ * `job`: the profile's "Restart service at login" job. `appStarted`: an app start started this
+ * default app's serve.
  */
-export function markProfileServe(appStarted = false): void {
+export function markProfileServe(job: Pick<ProfileServeJob, 'target'>, appStarted = false): void {
   profileServe = true
+  loginJob = job
   appStartedServe = appStarted
 }
 
@@ -103,12 +107,20 @@ export async function serveStopTarget(pid: number, run: ServeServiceRun): Promis
  * The end of Quit Completely... in a profile's serve, once every terminal session stopped (owner,
  * 2026-12-03 and 2026-12-05): the windows close and the serve stops. A supervised serve stops
  * through its supervisor, so it does not start again; plain Quit only closes the windows
- * (upstream #15537).
+ * (upstream #15537). The login job is unloaded first: its supervisor may wait in standby while
+ * another Orca holds the profile, and would start a new serve once this one quits (dlux,
+ * 2026-12-12). launchd loads it again at the next login, and an app start loads it
+ * (startProfileServe).
  */
 export async function quitServeCompletely(
   deps: { run?: ServeServiceRun; kill?: (pid: number) => void; quit?: () => void } = {}
 ): Promise<void> {
-  const target = await serveStopTarget(process.pid, deps.run ?? runServeServiceManager)
+  const run = deps.run ?? runServeServiceManager
+  if (loginJob) {
+    // Fails harmlessly when Restart service at login is off or the job is not loaded.
+    await run('/bin/launchctl', ['bootout', loginJob.target])
+  }
+  const target = await serveStopTarget(process.pid, run)
   if (target === process.pid) {
     ;(deps.quit ?? quitProcess)()
     return
