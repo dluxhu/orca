@@ -229,7 +229,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     const contextUsageSummary = useNativeChatContextUsageSummary(structuredTransport)
 
     // What every send does to the box once it takes the draft.
-    const draftEdits = { setDraft, setCaret, clearSkillOrigin }
+    const draftEdits = { setDraft, setCaret, clearSkillOrigin, recallSource }
     const sendStructured = useNativeChatStructuredComposerSend({
       agent,
       draftScopeKey,
