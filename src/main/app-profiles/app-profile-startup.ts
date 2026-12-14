@@ -102,9 +102,10 @@ export function endsProfileStart(profile: AppProfile | null, serveMode: boolean)
   // A running server keeps its mapped runtime while the bundle changes.
   const refreshed = refreshOutdatedProfileApp(profile.userDataPath, serveMode)
   if (serveMode) {
-    markProfileServe()
-    void addJobAttribution(profileServeJob(profile.userDataPath).unitPath, profile.bundleId).catch(
-      (error: unknown) => console.warn('[profiles] Login Items attribution:', error)
+    const job = profileServeJob(profile.userDataPath)
+    markProfileServe(job)
+    void addJobAttribution(job.unitPath, profile.bundleId).catch((error: unknown) =>
+      console.warn('[profiles] Login Items attribution:', error)
     )
     return false
   }
@@ -138,7 +139,7 @@ function endsDefaultAppStart(serveMode: boolean): boolean {
       const appStarted = process.env[APP_STARTED_SERVE_ENV] === '1'
       // Its children are not the app's serve.
       delete process.env[APP_STARTED_SERVE_ENV]
-      markProfileServe(appStarted)
+      markProfileServe(profileServeJob(getCanonicalUserDataPath(), homedir(), true), appStarted)
       void writeFile(join(getCanonicalUserDataPath(), APP_SERVE_FILE), String(process.pid)).catch(
         (error: unknown) => console.warn('[profiles] app serve marker:', error)
       )
