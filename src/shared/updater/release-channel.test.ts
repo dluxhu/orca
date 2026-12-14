@@ -14,7 +14,8 @@ describe('retired daily release channel', () => {
 
   it('rejects a persisted daily override', () => {
     expect(isReleaseChannel('daily')).toBe(false)
-    expect(isReleaseChannel('rc')).toBe(true)
+    // Fork patch: the fork lists only Stable.
+    expect(isReleaseChannel('rc')).toBe(false)
   })
 
   it('routes an installed daily build to the main repo as a prerelease', () => {

@@ -2,7 +2,8 @@ import { compareAppVersions, isValidAppVersion } from '../app-lifecycle/identity
 
 export type ReleaseChannel = 'stable' | 'rc' | 'hourly' | 'adhoc'
 
-export const RELEASE_CHANNELS: readonly ReleaseChannel[] = ['stable', 'rc', 'hourly', 'adhoc']
+// Fork patch: the fork has one channel. The fork's Nightly ended with upstream's daily builds.
+export const RELEASE_CHANNELS: readonly ReleaseChannel[] = ['stable']
 
 export const RELEASE_CHANNEL_LABELS: Readonly<Record<ReleaseChannel, string>> = {
   stable: 'Stable',
@@ -60,6 +61,11 @@ export function isChannelSupportedOnPlatform(
   platform: NodeJS.Platform,
   arch?: string
 ): boolean {
+  // Fork patch: a channel that the fork does not list is not available. The profile is shared with
+  // official Orca, so a saved override can name an upstream channel.
+  if (!RELEASE_CHANNELS.includes(channel)) {
+    return false
+  }
   if (!hasDedicatedReleaseRepo(channel)) {
     return true
   }
@@ -142,10 +148,16 @@ export function parseDevBuildStamp(version: string): Date | null {
   return parseHourlyVersionStamp(version) ?? parseAdhocVersionStamp(version)
 }
 
+// Fork patch: `<upstream stable>-dlux.N` is a stable fork build.
+const FORK_STABLE_VERSION = /^\d+\.\d+\.\d+-dlux\.\d+$/
+
 export function getVersionChannel(version: string): ReleaseChannel | null {
   const normalized = normalizeTagToVersion(version)
   if (!isValidAppVersion(normalized)) {
     return null
+  }
+  if (FORK_STABLE_VERSION.test(normalized)) {
+    return 'stable'
   }
   if (isHourlyVersion(normalized)) {
     return 'hourly'
