@@ -1,0 +1,113 @@
+// A profile's serve keeps its Dock tile while it runs without a window. See
+// docs/fork/profiles-design.md, section 4.
+import { rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { app, Menu, type BrowserWindow } from 'electron'
+import { PROFILE_WINDOW_FILE } from '../../shared/app-profiles/app-profile-paths'
+import { translateMain } from '../i18n/main-i18n'
+import { quitProcess } from '../startup/quit/process-quit-request'
+import type { AppMenuQuitHandlers } from '../menu/app-menu-quit-item'
+import {
+  runServeServiceManager,
+  type ServeServiceRun
+} from '../../shared/remote-runtime/serve-supervisor/serve-service-unit-removal'
+
+let profileServe = false
+
+/** Set once at the start of a profile's serve (endsProfileStart). */
+export function markProfileServe(): void {
+  profileServe = true
+}
+
+/**
+ * A profile's serve keeps its Dock tile and running dot with no window open (owner, phase 3), so
+ * a click on the tile opens a window in it. Any other serve hides the tile then (#16061).
+ */
+export function keepsDockTileWithoutWindow(): boolean {
+  return profileServe
+}
+
+/**
+ * The Dock tile of a profile's serve, which starts windowless as an accessory app: the regular
+ * policy brings the tile back without dock.show(), which would take the foreground. Its menu: Open
+ * Window, and Quit Completely (the serve stops; the settings stay).
+ */
+export function installProfileDockMenu(
+  openWindow: () => void,
+  getWindow: () => BrowserWindow | null,
+  target: Pick<typeof app, 'setActivationPolicy'> & { dock?: Pick<Electron.Dock, 'setMenu'> } = app
+): boolean {
+  const dock = target.dock
+  if (!profileServe || !dock) {
+    return false
+  }
+  target.setActivationPolicy('regular')
+  dock.setMenu(
+    Menu.buildFromTemplate([
+      {
+        label: translateMain('menu.profileDockOpenWindow', 'Open Window'),
+        click: () => {
+          const window = getWindow()
+          if (window && !window.isDestroyed()) {
+            window.show()
+            window.focus()
+          } else {
+            openWindow()
+          }
+        }
+      },
+      {
+        label: translateMain('menu.profileQuitCompletely', 'Quit Completely'),
+        click: () => void quitServeCompletely()
+      }
+    ])
+  )
+  return true
+}
+
+/** A profile's serve notes whether it shows a window, for the Profile Manager (PROFILE_WINDOW_FILE). */
+export function recordProfileWindow(open: boolean, userDataPath = app.getPath('userData')): void {
+  if (!profileServe) {
+    return
+  }
+  const file = join(userDataPath, PROFILE_WINDOW_FILE)
+  void (open ? writeFile(file, String(process.pid)) : rm(file, { force: true })).catch(
+    (error: unknown) => console.warn('[profiles] window marker:', error)
+  )
+}
+
+/**
+ * The process that stops a serve: its `serve --supervise` parent, which starts an exited serve
+ * again unless it is stopped itself, else the serve (one started by hand).
+ */
+export async function serveStopTarget(pid: number, run: ServeServiceRun): Promise<number> {
+  const parent = Number((await run('/bin/ps', ['-o', 'ppid=', '-p', String(pid)])).out.trim())
+  if (!(parent > 1)) {
+    return pid
+  }
+  const command = (await run('/bin/ps', ['-o', 'command=', '-p', String(parent)])).out
+  return / serve( .*)? --supervise/.test(command) ? parent : pid
+}
+
+/**
+ * Quit Completely of a profile's serve (owner, 2026-12-03): the windows close and the serve stops.
+ * A supervised serve stops through its supervisor, so it does not start again; plain Quit only
+ * closes the windows (upstream #15537).
+ */
+export async function quitServeCompletely(
+  deps: { run?: ServeServiceRun; kill?: (pid: number) => void; quit?: () => void } = {}
+): Promise<void> {
+  const target = await serveStopTarget(process.pid, deps.run ?? runServeServiceManager)
+  if (target === process.pid) {
+    ;(deps.quit ?? quitProcess)()
+    return
+  }
+  ;(deps.kill ?? ((supervisor: number) => process.kill(supervisor, 'SIGTERM')))(target)
+}
+
+/** The app menu's Quit handlers, plus Quit Completely in a profile's serve. */
+export function withProfileQuitCompletely(handlers: AppMenuQuitHandlers): AppMenuQuitHandlers {
+  return profileServe
+    ? { ...handlers, onQuitServeCompletely: () => void quitServeCompletely() }
+    : handlers
+}
