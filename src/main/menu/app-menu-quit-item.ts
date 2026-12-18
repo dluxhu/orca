@@ -5,10 +5,8 @@ const QUIT_AND_STOP_ALL_SESSIONS_MENU_ITEM_ID = 'quit-and-stop-all-sessions'
 
 export type AppMenuQuitHandlers = {
   onQuit?: () => void
-  /** Confirm, then quit with every terminal session stopped; omitted where the item must not show (serve mode). */
+  /** Confirm, then quit with every terminal session stopped; omitted where the item must not show (serve mode, but a profile's serve). */
   onQuitAndStopAllSessions?: () => void
-  /** Fork patch (app profiles): a profile's serve closes its windows and stops (Quit Completely). */
-  onQuitServeCompletely?: () => void
 }
 
 /** Use onQuit so persistent hosts can refuse user Quit; the native guard covers only macOS. */
@@ -51,21 +49,7 @@ export function createAppMenuQuitItems(
   macAppName?: string
 ): Electron.MenuItemConstructorOptions[] {
   const quitItem = createAppMenuQuitItem(handlers.onQuit, macAppName)
-  const { onQuitAndStopAllSessions, onQuitServeCompletely } = handlers
-  if (onQuitServeCompletely) {
-    // Terminal sessions live in the terminal daemon and keep running, unlike upstream's item.
-    return [
-      {
-        label: translateMain('menu.profileQuitCompletely', 'Quit Completely'),
-        toolTip: translateMain(
-          'menu.profileQuitCompletelyTooltip',
-          "Also stops this profile's background server. Quit keeps it running."
-        ),
-        click: () => onQuitServeCompletely()
-      },
-      quitItem
-    ]
-  }
+  const { onQuitAndStopAllSessions } = handlers
   if (!onQuitAndStopAllSessions) {
     return [quitItem]
   }
