@@ -130,7 +130,8 @@ describe('remote-server-release-policy perf contracts', () => {
     const getUI = vi.fn(() => {
       throw new Error('getUI() must not run on remote status or narrow policy reads')
     })
-    const getReleaseChannelOverride = vi.fn(() => 'rc' as const)
+    // Fork patch: the fork has only the Stable channel, so an RC override is not one.
+    const getReleaseChannelOverride = vi.fn(() => 'stable' as const)
     const reader = {
       getSettings: () => ({ updateDelayDays: 7 }),
       getReleaseChannelOverride,
@@ -172,7 +173,7 @@ describe('remote-server-release-policy perf contracts', () => {
     expect(rewriteUpdaterStatusResultWithClientPolicy(pinnedUpdaterStatus)).toBe(false)
 
     const ctx = readDesktopRemoteServerPolicyContext(reader)
-    expect(ctx.memberChannel).toBe('rc')
+    expect(ctx.memberChannel).toBe('stable')
     expect(getReleaseChannelOverride).toHaveBeenCalledTimes(1)
     expect(getUI).not.toHaveBeenCalled()
   })
