@@ -370,6 +370,13 @@ checks for a newer release and opens the default app, which offers it. Before it
 default app asks once to close the running profile apps, runs their Quit Completely, and installs
 only when all are closed. Its PR on the fork holds the description and the check.
 
+First shipped in 1.4.306-dlux.5. The release pick conflicts with `dlux/quit-stops-login-job` in
+`src/main/app-profiles/app-profile-startup.ts` (keep `markProfileServe(job)` and add the update
+check import) and with `dlux/profile-manager-app` in `docs/fork/profiles-design.md` (keep the
+"Checked:" paragraph; the "Not done yet" line ends with the update rule built as section 7 says).
+rerere replays the resolution in the clone that built the release; in another clone, resolve it
+the same way.
+
 ## Branch dlux/fork-setup
 
 Fork-only. It is the top patch and is always last in the release order.
