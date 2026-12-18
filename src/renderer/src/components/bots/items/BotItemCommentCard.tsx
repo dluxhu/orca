@@ -25,6 +25,8 @@ import { stripSentImagePromptMarkers } from '../../../../../shared/native-chat/t
 import { BotItemActivityCard, BotItemActorAvatar } from './BotItemActivityCard'
 import { BotItemClampedText } from './BotItemClampedText'
 import { BotItemMarkdown } from './BotItemMarkdown'
+import { plainNativeChatAgentMentions } from '../../native-chat/markdown/native-chat-agent-mentions'
+import { splitAgentReferenceNotes } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import type { BotItemActivityEntry } from '../../../../../shared/bots/bot-item-activity'
 import { botItemActorName } from '../../../../../shared/bots/bot-item-actor-name'
 import { botItemQuestionLine, botItemQuestionShape } from '../../../../../shared/bots/bot-item-ask'
@@ -131,6 +133,11 @@ export function BotItemCommentCard({
     stripSentImagePromptMarkers(entry.beside ?? shape.body, images.length)
   )
   const { files } = botItemCommentFiles(typeof event.data.text === 'string' ? event.data.text : '')
+  // The owner's words show as chat shows a sent message: quotes and mentions as the box's chips, the
+  // mentions' routing notes (for the agent) left out.
+  const owner = event.actor.kind === 'owner'
+  const ownerSent = owner ? splitAgentReferenceNotes(words) : null
+  const shown = ownerSent ? plainNativeChatAgentMentions(ownerSent.body, ownerSent.mentions) : words
   const viewerAccountId = useAppStore((state) => state.orcaProfileAuthStatus?.cloud?.userId)
   const name = botItemActorName(event, item, t, bot, viewerAccountId)
   const fullTime = useNativeChatMessageTimeLabel(event.at)
@@ -207,12 +214,15 @@ export function BotItemCommentCard({
         </button>
       ) : null}
       <div ref={body} className={folded ? 'hidden' : undefined}>
-        {words.trim() ? (
-          total === 0 && !waiting && !latest ? (
+        {shown.trim() ? (
+          // The owner's words keep their chips, so only other comments clamp.
+          total === 0 && !waiting && !latest && !owner ? (
             <BotItemClampedText text={words} clampClassName="max-h-[57px]" variant="underlined" />
           ) : (
             <BotItemMarkdown
-              text={words}
+              text={shown}
+              quoteChips={owner}
+              agentMentions={ownerSent?.mentions}
               // On the card's edge: list markers stay inside it.
               className={
                 rows
