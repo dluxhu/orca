@@ -47,5 +47,13 @@ export const LAZY_HOST_RPC_METHOD_GROUPS: readonly LazyRpcMethodGroup[] = [
       ],
       streamingNames: ['workspaceCleanup.scanStream']
     }
+  ),
+  // Before the 'nativeChat.' prefix group, which loads only NATIVE_CHAT_METHODS.
+  prefixRpcMethodGroup(
+    [],
+    async () =>
+      (await import('./native-chat/native-chat-mention-sessions'))
+        .NATIVE_CHAT_MENTION_SESSION_METHODS,
+    { exactNames: ['nativeChat.mentionSessions'] }
   )
 ]
