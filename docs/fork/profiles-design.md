@@ -685,7 +685,21 @@ profile (`src/cli/specs/profile-state.ts:6-19`).
 
 - The updater is off in a profile app and in the Profile Manager. A profile runs the code of the
   default app through its links, so it follows the default app's version with no update of its own.
-- **Restart rule** (owner: acceptable; "The Chrome apps quit in that case, too"). A running profile
+- **Built (2026-12-14, `dlux/profile-updates`; dlux, 2026-12-12: only the default app updates).**
+  - A profile app's serve checks for a newer stable release (`fetchLatestStableReleaseTag`) a
+    minute after it starts and then daily. It never downloads. A newer release opens the default
+    app with `--orca-update-check` (`open -n`, so a running default app gets it as a second start),
+    once per version; the default app then runs its menu check and offers the update as usual.
+  - With a profile in `profiles.json`, the default app hands an update to Squirrel only at install
+    (the deferred staging of team-managed updates), so a plain quit of the default app installs
+    nothing under a running profile app.
+  - Before it installs, the default app lists the profile apps that are not stopped (the Profile
+    Manager's states, "running" and "background") and asks once: "Close Them and Update" or
+    "Later". Close runs each one's Quit Completely (the Profile Manager row's `stop`): each asks,
+    stops its terminals and agents, and stops its serve. The default app waits up to a minute until
+    all are stopped, then installs. One that stays open stops the install, and the update card
+    names it. The profile apps do not start again after the update.
+- **Restart rule** (the first plan; the built rule above quits and does not restart) (owner: acceptable; "The Chrome apps quit in that case, too"). A running profile
   must not see the default app's files change under it: a new framework or a new `app.asar` with an
   old main process can crash it. So:
   - When an update is ready, the default app does not install it while a profile runs. Its update
@@ -1276,4 +1290,4 @@ app as the default app. Sizes: outer app 980 MB, nested app 277 MB. Not checked:
 and `orca:`), Gatekeeper on a quarantined download of the zip or dmg.
 
 Not done yet: U8, the icon picker (slice 4 supplies the icons), the `orca:`
-section (slice 6), the update rule ("Restart all Orca apps to update").
+section (slice 6). The update rule is built as section 7 says (quit, not restart).
