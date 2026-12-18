@@ -1,3 +1,5 @@
+import type { QuoteSource } from '../../selection-quotes/native-chat-quote-sources'
+import { quoteSourceOf } from '../../selection-quotes/native-chat-quote-highlight'
 import type { FileLinkActions } from '@/components/terminal-pane/links/files/terminal-file-link-actions'
 import type { NativeChatComposerHandle } from '../../composer/native-chat-composer-types'
 import type { NativeChatFileLinkContext } from '../../links/actions/native-chat-file-link-context'
@@ -9,6 +11,8 @@ import type { NativeChatReplySource } from '../../composer/reply/native-chat-rep
 export type NativeChatContextMenuTarget = {
   /** The selection the "Add to chat" offer would quote. */
   quoteText: string | null
+  /** The message and the place the quote comes from, for the sent quote's jump. */
+  quoteSource: QuoteSource | null
   link: FileLinkActions | null
   codeText: string | null
   messageText: string | null
@@ -21,6 +25,7 @@ export type NativeChatContextMenuTarget = {
 
 export const noNativeChatContextMenuTarget: NativeChatContextMenuTarget = {
   quoteText: null,
+  quoteSource: null,
   link: null,
   codeText: null,
   messageText: null,
@@ -57,6 +62,7 @@ export function readNativeChatContextMenuTarget(
   const messageText = (messageId && messageList?.messageCopyText?.(messageId)) || null
   return {
     quoteText: quotable?.text ?? null,
+    quoteSource: quotable ? quoteSourceOf(quotable.sourceElement, quotable.range) : null,
     link:
       href && link
         ? nativeChatLinkActions(

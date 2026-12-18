@@ -101,6 +101,20 @@
   }
 }
 
+/* A quote chip line is a line of its own, as in the composer: no paragraph gap above or below it. */
+.native-chat-markdown > :has(+ [data-native-chat-quote-line]) {
+  margin-bottom: 0;
+}
+.native-chat-markdown > [data-native-chat-quote-line] + * {
+  margin-top: 0;
+}
+
+/* The quoted text, for a short time after a sent quote jumps back to it. */
+::highlight(native-chat-quote-jump) {
+  background-color: color-mix(in srgb, var(--markdown-search-match-active) 60%, transparent);
+  color: inherit;
+}
+
 /* KaTeX's 2px .vlist-s strut overflows fitting LTR inline-math scrollers (#56850); :not() not :dir(), which lightningcss rewrites to :lang(). */
 [data-math-source]:not([dir='rtl'] *) > .katex .vlist-t2 {
   margin-right: 0;
