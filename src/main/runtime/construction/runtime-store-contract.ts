@@ -261,6 +261,7 @@ export type RuntimeStore = {
     nativeChatIdleStopMinutes?: GlobalSettings['nativeChatIdleStopMinutes']
     nativeChatIdleCompaction?: GlobalSettings['nativeChatIdleCompaction']
     nativeChatInlineVisuals?: GlobalSettings['nativeChatInlineVisuals']
+    claudeRemoteControlForNewChats?: GlobalSettings['claudeRemoteControlForNewChats']
     nativeChatPromptSuggestions?: GlobalSettings['nativeChatPromptSuggestions']
     experimentalSharedCodexServers?: GlobalSettings['experimentalSharedCodexServers']
     experimentalSharedCodexServersUserSet?: GlobalSettings['experimentalSharedCodexServersUserSet']

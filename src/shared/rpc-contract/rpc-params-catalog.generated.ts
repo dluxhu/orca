@@ -1088,6 +1088,7 @@ import {
   QueuedMessageMoveParams,
   QueuedMessageUpdateParams
 } from './structured-agent-session/structured-agent-session-queued-edit-params'
+import { RemoteControlParams } from './structured-agent-session/structured-agent-session-remote-control-params'
 import { RenameParams } from './structured-agent-session/structured-agent-session-rename-params'
 import {
   EarlierOperationsParams,
@@ -1351,6 +1352,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.readVisualImage': ReadVisualImageParams,
   'agentSession.regenerateName': OptionsParams,
   'agentSession.release': HoldParams,
+  'agentSession.remoteControl': RemoteControlParams,
   'agentSession.rename': RenameParams,
   'agentSession.respondToApproval': RespondParams,
   'agentSession.respondToQuestion': RespondToQuestionParams,
