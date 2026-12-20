@@ -29796,7 +29796,6 @@
         "otherLabel": "Autre réponse",
         "otherToBox": "Maj+Entrée permet de répondre dans la zone de commentaire, pour joindre des fichiers",
         "sendOther": "Envoyer la réponse",
-        "answered": "Répondue",
         "answeredCount": "Réponses : {{count}} sur {{total}}",
         "change": "Modifier",
         "answeredSkippedCount": "Réponses : {{count}}, ignorées : {{skipped}}",
