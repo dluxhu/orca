@@ -7,10 +7,7 @@ import {
   type KeyboardEvent
 } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import {
-  nativeChatRoomNameMatches,
-  rankNativeChatRoomMembers
-} from '../../../../shared/native-chat/input/native-chat-room-mentions'
+import { rankNativeChatRoomMembers } from '../../../../shared/native-chat/input/native-chat-room-mentions'
 import {
   nativeChatMentionValue,
   type NativeChatComposerRoom
@@ -41,24 +38,14 @@ import {
   useNativeChatSessionMentionPick,
   type NativeChatSessionMentionPicker
 } from './composer/pickers/use-native-chat-session-mention-pick'
+import { useNativeChatMentionChatMatches } from './composer/pickers/use-native-chat-mention-chat-matches'
+export { useNativeChatMentionNameMatches } from './composer/pickers/use-native-chat-mention-chat-matches'
 
 const memberOf = (room: NativeChatComposerRoom | undefined, value: string) =>
   room?.mentions.find((mention) => nativeChatMentionValue(mention) === value)
 
 const NO_MATCHES: NativeChatMentionFiles = { files: [], loading: false, failed: false }
 const NO_NOTICES: readonly NativeChatComposerNotice[] = []
-
-/** While a pickable member's name matches, an `@` query may hold spaces (`@eng n`). */
-export function useNativeChatMentionNameMatches(
-  ownRoom: NativeChatComposerRoom | undefined
-): ((query: string) => boolean) | undefined {
-  const botChatRoom = useContext(NativeChatBotChatRoomContext)
-  const mentions = (ownRoom ?? botChatRoom)?.mentions
-  return useMemo(
-    () => (mentions ? (query: string) => nativeChatRoomNameMatches(mentions, query) : undefined),
-    [mentions]
-  )
-}
 
 /** A composer's mention scope: its terminal tab, its structured chat, and the terminal it sends to. */
 export function nativeChatMentionScope(
@@ -139,9 +126,19 @@ export function useNativeChatComposerMentions(
     () => (room && query !== null ? rankNativeChatRoomMembers(room.mentions, query, recent) : null),
     [room, query, recent]
   )
+  const chatMatches = useNativeChatMentionChatMatches(
+    drillPicker,
+    drill.open !== null,
+    query,
+    draft,
+    caret
+  )
   const pickable = useMemo(
-    () => ranked?.matches.filter((match) => !match.unavailable).map((match) => match.value) ?? [],
-    [ranked]
+    () => [
+      ...(ranked?.matches.filter((match) => !match.unavailable).map((match) => match.value) ?? []),
+      ...chatMatches.map((match) => match.value)
+    ],
+    [ranked, chatMatches]
   )
   const mentionFiles = useMemo<NativeChatMentionFiles>(() => {
     if (!room) {
@@ -157,6 +154,14 @@ export function useNativeChatComposerMentions(
   const botIdOf = useCallback((value: string) => memberOf(room, value)?.id ?? null, [room])
   const chooseOther = useCallback(
     (value: string) => {
+      const chat = chatMatches.find((match) => match.value === value)
+      if (chat) {
+        const token = drillPicker?.token(chat.botId, chat.chat)
+        if (token) {
+          completeMention(value, token, drill.parent?.from)
+        }
+        return
+      }
       const id = botIdOf(value)
       // The chat's own bot alone is this chat's bot: its row opens its other chats instead.
       if (id !== null && drillPicker && id === drillPicker.selfId) {
@@ -177,7 +182,7 @@ export function useNativeChatComposerMentions(
         completeMention(value, picked)
       }
     },
-    [botIdOf, drillPicker, drill, completeMention, room, ownRoom, botChatRoom]
+    [chatMatches, botIdOf, drillPicker, drill, completeMention, room, ownRoom, botChatRoom]
   )
   const chooseMention = useNativeChatSessionMentionPick(mentionFiles.sessions, picker, chooseOther)
 
@@ -195,10 +200,11 @@ export function useNativeChatComposerMentions(
             matches: ranked?.matches,
             recentCount: ranked?.recentCount ?? 0,
             query: query ?? '',
+            chatMatches,
             ...(drillPicker ? { chats: { picker: drillPicker, drill } } : {})
           }
         : null,
-    [room, draft, ranked, query, drillPicker, drill]
+    [room, draft, ranked, query, chatMatches, drillPicker, drill]
   )
 
   const handleKey = useCallback(
