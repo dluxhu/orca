@@ -29217,7 +29217,6 @@
         "otherLabel": "その他の回答",
         "otherToBox": "Shift+Enter を押すと、ファイルを添付できるコメント欄で回答できます",
         "sendOther": "回答を送信",
-        "answered": "回答済み",
         "answeredCount": "{{total}} 件中 {{count}} 件に回答済み",
         "change": "変更",
         "answeredSkippedCount": "{{count}} 件回答済み、{{skipped}} 件スキップ",
