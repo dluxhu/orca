@@ -12,6 +12,7 @@ import {
   serveInstallRefusalMessage
 } from '../lifecycle/serve-supervisor-install-park'
 import { UpdaterPackageRecovery } from '../linux-package/updater-package-recovery'
+import { closeRunningAppProfilesForUpdate } from '../../app-profiles/app-profile-update'
 
 export abstract class UpdaterMacInstallPreflight extends UpdaterPackageRecovery {
   protected async preflightMacInstall(pendingVersion: string): Promise<boolean> {
@@ -19,6 +20,26 @@ export abstract class UpdaterMacInstallPreflight extends UpdaterPackageRecovery 
       return true
     }
     setMacInstallPreflightInProgress(true)
+    // Fork patch (app profiles): profile apps run this bundle's code through links, so they close first.
+    const profiles = await closeRunningAppProfilesForUpdate()
+    if (profiles.kind !== 'closed') {
+      this.sendToMainWindow('updater:quitAndInstallAborted')
+      if (profiles.kind === 'later') {
+        this.cancelAutomaticInstall(pendingVersion)
+        return false
+      }
+      this.resetQuitForUpdateState()
+      this.sendInstallFailureStatus({
+        state: 'error',
+        version: pendingVersion,
+        retryAction: 'install',
+        message: `Orca did not update because these profile apps are still open: ${profiles.names.join(', ')}. Quit them, then try again.`
+      })
+      recordUpdaterLifecycle('macos_install_blocked_by_app_profiles', {
+        count: profiles.names.length
+      })
+      return false
+    }
     let blockers: number[]
     try {
       blockers = await getMacUpdateRunningInstances()
