@@ -3,6 +3,7 @@ import type { ConnectorOffer } from '../../bots/bot-connector-offer'
 import type { BotCreateOffer } from '../../bots/bot-proposal'
 import type { BotImportDone, BotImportPlan } from '../../bots/bot-import-cards'
 import type { BotRequestCard } from '../../bots/bot-request-card'
+import type { BotMoveCard } from '../../bots/bot-move-card'
 import type { GoogleSetupCardRef } from '../../google/google-setup-card'
 import type { ComposioSetupCardRef } from '../../composio/composio-setup-card'
 import type { AgentJournalToolAddedItem } from '../../agent-journal-orca-card-items'
@@ -26,6 +27,8 @@ export type NativeChatBotCardFieldValues = {
   composioSetup: ComposioSetupCardRef
   /** A bot's proposal for a new bot; read with `botCreateOfferOf`. */
   botCreateOffer: BotCreateOffer
+  /** A move's Move or channel card; read with `botMoveCardOf`. */
+  botMove: BotMoveCard
 }
 
 /** Clients read these only through `nativeChatBotCardOf`, so a new field needs a kind (and a phone

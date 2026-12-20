@@ -1,5 +1,4 @@
 /** Stores mail to a bot with Orca's record of the request beside it, after the checks pass. */
-
 import { isBotGroupMemberSession } from '../../../../../../shared/bots/bot-group'
 import { runtimeBotGroups } from '../../../../../bots/bot-group-runtime'
 import { randomUUID } from 'node:crypto'
@@ -132,6 +131,7 @@ async function admitBotRequestMail(
           toOtherChat: landsInOtherChat,
           type: params.type,
           fromWorker: acting.worker !== undefined,
+          pairedSenderBot: args.pairedSender ? (args.pairedSender.botName ?? '') : null,
           inGroup
         })
       : botNotFound(receiving.bot.name, runtime.bots.list())
@@ -266,13 +266,12 @@ async function admitBotRequestMail(
     if (admission.kind !== 'sent') {
       return blockedReceipt(admission)
     }
-    const { message } = admission
     runtimeBotGroups(runtime).noteMailed(groupScope?.operationId, target.id)
-    card.write({ messageId: message.id })
+    card.write({ messageId: admission.message.id })
     const sent = recordReceiptForPostCommitNudge(
       args.recordMutationReceipt,
-      { message: exposeMessage(message), next: heldChatSentNext(record, held) },
-      () => runtime.notifyMessageArrived(message.to_handle, message.type)
+      { message: exposeMessage(admission.message), next: heldChatSentNext(record, held) },
+      () => runtime.notifyMessageArrived(admission.message.to_handle, admission.message.type)
     )
     if (args.held) {
       args.held.push(sent.nudge)
