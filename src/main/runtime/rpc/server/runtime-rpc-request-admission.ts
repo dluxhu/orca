@@ -1,4 +1,8 @@
-import type { RuntimeMetadata } from '../../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
+import type {
+  RuntimeMetadata,
+  RuntimeRole
+} from '../../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
+import type { OrcaRuntimeRpcServerOptions } from './runtime-rpc-pairing-types'
 import { watchRuntimeMetadataOwnership } from './runtime-metadata-ownership-watch'
 import { writeRuntimeMetadata } from './runtime-metadata'
 import type { RpcMessageContext } from '../transport'
@@ -17,6 +21,15 @@ const DISCONNECT_FORWARDED_METHODS = new Set([
 ])
 
 export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
+  // Fork patch (profiles): the runtime file names its owner. An Electron `orca serve` has --serve,
+  // as main-process-preflight reads it; orcad passes its role.
+  protected readonly role: RuntimeRole
+
+  constructor(options: OrcaRuntimeRpcServerOptions) {
+    super(options)
+    this.role = options.role ?? (process.argv.includes('--serve') ? 'serve' : 'app')
+  }
+
   // One-shot Unix requests use shared tokens from mode-0600 metadata (design §3.1).
   protected async handleMessage(
     rawMessage: string,
@@ -213,7 +226,9 @@ export class RuntimeRpcRequestAdmission extends RuntimeRpcBinaryRouting {
       pid: this.pid,
       transports: this.transports,
       authToken: this.authToken,
-      startedAt: this.runtime.getStartedAt()
+      startedAt: this.runtime.getStartedAt(),
+      role: this.role,
+      userDataPath: this.userDataPath
     }
     writeRuntimeMetadata(this.userDataPath, metadata)
   }
