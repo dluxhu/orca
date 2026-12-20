@@ -30067,7 +30067,6 @@
         "otherLabel": "Otra respuesta",
         "otherToBox": "Pulsa Shift+Enter para llevar tu respuesta al cuadro de comentarios, donde puedes adjuntar archivos",
         "sendOther": "Enviar respuesta",
-        "answered": "Respondida",
         "answeredCount": "Respondidas: {{count}} de {{total}}",
         "change": "Cambiar",
         "answeredSkippedCount": "Respondidas: {{count}}, omitidas: {{skipped}}",

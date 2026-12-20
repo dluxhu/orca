@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
-import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, expect, it } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { makeTestBotItem } from '../../../../../shared/bots/bot-item.test-fixture'
 import type { BotItem, BotItemEvent } from '../../../../../shared/bots/bot-items'
@@ -81,67 +81,14 @@ const longPlain = (id: string, text: string, at = 0): BotItemEvent => ({
   at
 })
 
-it('expands a clamped plain comment on keyboard focus-visible of a hidden link', () => {
-  const long = longPlain(
-    'c1',
-    `Visible lead.\n${'Context line.\n'.repeat(20)}[Hidden link](https://example.invalid)`,
-    1
-  )
-  const newer = longPlain('c2', 'Follow-up.', 2)
-  render(<Activity item={asking(null)} events={[long, newer]} />)
+const notFolded = (id: string): void => {
+  const card = document.querySelector<HTMLElement>(`[data-bot-item-comment-id="${id}"]`)!
+  expect(card.querySelector('[class*="max-h-[57px]"]')).toBeNull()
+  expect(card.querySelector('button[aria-expanded="false"]')).toBeNull()
+  expect(shownWhole(id)).toBe(true)
+}
 
-  const longCard = document.querySelector<HTMLElement>('[data-bot-item-comment-id="c1"]')!
-  const clampBox = longCard.querySelector<HTMLElement>('[class*="max-h-[57px]"]')!
-  const link = longCard.querySelector<HTMLAnchorElement>('a')!
-  vi.spyOn(clampBox, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 57))
-  vi.spyOn(link, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 95, 100, 19))
-  vi.spyOn(link, 'matches').mockImplementation((selector) => selector === ':focus-visible')
-
-  fireEvent.focus(link)
-  expect(longCard.querySelector('[class*="max-h-[57px]"]')).toBeNull()
-})
-
-it('does not expand a clamped plain comment on keyboard focus-visible of a visible link', () => {
-  const long = longPlain(
-    'c1',
-    `[Visible link](https://example.invalid)\n${'Context line.\n'.repeat(20)}`,
-    1
-  )
-  const newer = longPlain('c2', 'Follow-up.', 2)
-  render(<Activity item={asking(null)} events={[long, newer]} />)
-
-  const longCard = document.querySelector<HTMLElement>('[data-bot-item-comment-id="c1"]')!
-  const clampBox = longCard.querySelector<HTMLElement>('[class*="max-h-[57px]"]')!
-  const link = longCard.querySelector<HTMLAnchorElement>('a')!
-  vi.spyOn(clampBox, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 300, 57))
-  vi.spyOn(link, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 10, 100, 19))
-  vi.spyOn(link, 'matches').mockImplementation((selector) => selector === ':focus-visible')
-
-  fireEvent.focus(link)
-  expect(longCard.querySelector('[class*="max-h-[57px]"]')).toBeTruthy()
-})
-
-it('does not expand a clamped plain comment on mouse click of a visible link', () => {
-  const long = longPlain(
-    'c1',
-    `[Visible link](https://example.invalid)\n${'Context line.\n'.repeat(20)}`,
-    1
-  )
-  const newer = longPlain('c2', 'Follow-up.', 2)
-  render(<Activity item={asking(null)} events={[long, newer]} />)
-
-  const longCard = document.querySelector<HTMLElement>('[data-bot-item-comment-id="c1"]')!
-  const link = longCard.querySelector<HTMLAnchorElement>('a')!
-  link.addEventListener('click', (event) => event.preventDefault())
-  vi.spyOn(link, 'matches').mockReturnValue(false)
-
-  fireEvent.mouseDown(link)
-  fireEvent.focus(link)
-  fireEvent.click(link)
-  expect(longCard.querySelector('[class*="max-h-[57px]"]')).toBeTruthy()
-})
-
-it('shows the newest plain comment unclamped while older plain comments stay clamped', () => {
+it('shows every plain comment whole, older ones too', () => {
   const older = longPlain('c1', `Older lead.\n${'Context line.\n'.repeat(20)}`, 1)
   const latest = longPlain('c2', `Newest lead.\n${'Context line.\n'.repeat(20)}`, 2)
   const moved: BotItemEvent = {
@@ -153,16 +100,12 @@ it('shows the newest plain comment unclamped while older plain comments stay cla
   }
   render(<Activity item={asking(null)} events={[older, latest, moved]} />)
 
-  const olderCard = document.querySelector<HTMLElement>('[data-bot-item-comment-id="c1"]')!
-  const latestCard = document.querySelector<HTMLElement>('[data-bot-item-comment-id="c2"]')!
-  expect(olderCard.querySelector('[class*="max-h-[57px]"]')).toBeTruthy()
-  expect(latestCard.querySelector('[class*="max-h-[57px]"]')).toBeNull()
-  expect(toggles()).toHaveLength(1)
-  expect(olderCard.contains(toggles()[0]!)).toBe(true)
-  expect(shownWhole('c2')).toBe(true)
+  notFolded('c1')
+  notFolded('c2')
+  expect(toggles()).toHaveLength(0)
 })
 
-it('keeps the newest bot comment expanded after an owner reply', () => {
+it('keeps every bot comment whole after an owner reply', () => {
   const older = longPlain('c1', `Older lead.\n${'Context line.\n'.repeat(20)}`, 1)
   const latest = longPlain('c2', `Newest lead.\n${'Context line.\n'.repeat(20)}`, 2)
   const ownerReply: BotItemEvent = {
@@ -174,16 +117,12 @@ it('keeps the newest bot comment expanded after an owner reply', () => {
   }
   render(<Activity item={asking(null)} events={[older, latest, ownerReply]} />)
 
-  const olderCard = document.querySelector<HTMLElement>('[data-bot-item-comment-id="c1"]')!
-  const latestCard = document.querySelector<HTMLElement>('[data-bot-item-comment-id="c2"]')!
-  expect(olderCard.querySelector('[class*="max-h-[57px]"]')).toBeTruthy()
-  expect(latestCard.querySelector('[class*="max-h-[57px]"]')).toBeNull()
-  expect(toggles()).toHaveLength(1)
-  expect(olderCard.contains(toggles()[0]!)).toBe(true)
-  expect(shownWhole('c2')).toBe(true)
+  notFolded('c1')
+  notFolded('c2')
+  expect(toggles()).toHaveLength(0)
 })
 
-it('does not let a pending or refused owner comment collapse the newest bot comment', () => {
+it('does not let a pending or refused owner comment clamp a bot comment', () => {
   const older = longPlain('c1', `Older lead.\n${'Context line.\n'.repeat(20)}`, 1)
   const latest = longPlain('c2', `Newest lead.\n${'Context line.\n'.repeat(20)}`, 2)
   const pendingEvent: BotItemEvent = {
@@ -225,13 +164,9 @@ it('does not let a pending or refused owner comment collapse the newest bot comm
     if (failed) {
       rerender(view(true))
     }
-    const olderCard = document.querySelector<HTMLElement>('[data-bot-item-comment-id="c1"]')!
-    const latestCard = document.querySelector<HTMLElement>('[data-bot-item-comment-id="c2"]')!
-    expect(olderCard.querySelector('[class*="max-h-[57px]"]')).toBeTruthy()
-    expect(latestCard.querySelector('[class*="max-h-[57px]"]')).toBeNull()
-    expect(toggles()).toHaveLength(1)
-    expect(olderCard.contains(toggles()[0]!)).toBe(true)
-    expect(shownWhole('c2')).toBe(true)
+    notFolded('c1')
+    notFolded('c2')
+    expect(toggles()).toHaveLength(0)
     if (failed) {
       expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy()
     }
@@ -403,7 +338,7 @@ it("shows an open ask's long context whole over its reply rows", () => {
   expect(card.querySelector('.line-clamp-2')).toBeNull()
 })
 
-it('opens an answered ask whole from its answer line, with no Show more', () => {
+it('shows an answered ask whole, with its context, question and answer, and no fold', () => {
   const asked: BotItemEvent = {
     ...askOf('q1', ['Merge it now?'], 1),
     data: {
@@ -415,10 +350,12 @@ it('opens an answered ask whole from its answer line, with no Show more', () => 
     }
   }
   render(<Activity item={asking(null)} events={[asked, reply('r1', 'q1', 2)]} />)
-  fireEvent.click(screen.getByRole('button', { name: /^Answered/ }))
+  expect(screen.queryAllByRole('button', { name: /^Answered/ })).toHaveLength(0)
   expect(toggles()).toHaveLength(0)
-  expect(shownWhole('q1')).toBe(true)
+  notFolded('q1')
   const card = document.querySelector('[data-bot-item-comment-id="q1"]')!
+  expect(card.textContent).toContain('Why it waited.')
+  expect(card.textContent).toContain('Merge it now?')
   expect(card.querySelector('[class*="max-h-[152px]"]')).toBeNull()
 })
 
@@ -454,12 +391,8 @@ it('keeps an owner answer chronological under You and never shows it under the b
   const askCard = cards[0]!
   const answerCard = cards[2]!
   expect(askCard.textContent).toContain(fixtureCos.name)
-  expect(askCard.querySelector('button[aria-expanded="false"]')?.textContent).toContain(
-    'Approve the release plan?'
-  )
-  expect(askCard.querySelector('button[aria-expanded="false"]')?.textContent).not.toContain(
-    'No, stop all work on this'
-  )
+  expect(askCard.querySelector('button[aria-expanded="false"]')).toBeNull()
+  expect(askCard.textContent).toContain('Approve the release plan?')
   expect(answerCard.textContent).toContain('You')
   expect(answerCard.textContent).toContain('No, stop all work on this')
   expect(
@@ -528,7 +461,7 @@ it('shows a pending owner answer immediately under You while the host read is in
   expect(cards[2]!.textContent).toContain('Done')
 })
 
-it('folds a multi-question ask as answered count while keeping the owner reply card under You', () => {
+it('shows an answered multi-question ask whole while keeping the owner reply card under You', () => {
   const asked = askOf('q1', ['Region?', 'Ship now?'], 1)
   const ownerAnswer: BotItemEvent = {
     id: 'r1',
@@ -540,9 +473,10 @@ it('folds a multi-question ask as answered count while keeping the owner reply c
   render(<Activity item={asking(null)} events={[asked, ownerAnswer]} />)
   const askCard = document.querySelector<HTMLElement>('[data-bot-item-comment-id="q1"]')!
   const answerCard = document.querySelector<HTMLElement>('[data-bot-item-comment-id="r1"]')!
-  expect(askCard.querySelector('button[aria-expanded="false"]')?.textContent).toContain(
-    '2 of 2 answered'
-  )
+  expect(askCard.querySelector('button[aria-expanded="false"]')).toBeNull()
+  expect(askCard.textContent).not.toContain('2 of 2 answered')
+  expect(askCard.textContent).toContain('Region?')
+  expect(askCard.textContent).toContain('Ship now?')
   expect(answerCard.textContent).toContain('You')
   expect(answerCard.textContent).toContain('Region? → Yes')
 })
