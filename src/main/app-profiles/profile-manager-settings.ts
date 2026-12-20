@@ -1,12 +1,14 @@
-// Settings of this app's own profile: Restart service at login, Open app at login and the saved
-// port.
+// Settings of this app's own profile: Restart service at login, Open app at login, the saved
+// port and the icon.
 // See docs/fork/profiles-design.md, section 4.
 import { rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { app, ipcMain, type IpcMainInvokeEvent } from 'electron'
 import { OPEN_AT_LOGIN_FILE } from '../../shared/app-profiles/app-profile-paths'
 import {
+  appProfileIconFlags,
   DEFAULT_APP_PORT,
+  type AppProfileIconSource,
   type AppProfileChange,
   type AppProfileReply,
   type AppProfilesState,
@@ -14,6 +16,16 @@ import {
 } from '../../shared/app-profiles/app-profile-rules'
 import { isTrustedUIRenderer } from '../ipc/ui'
 import { isProfileManagerRenderer } from './profile-manager-window'
+import { refreshMacMenuBarImage } from './app-profile-menu-bar-refresh'
+import { applyAppIcon } from '../window/desktop-integration/app-icon'
+import { getCustomAppIconPath } from '../window/desktop-integration/custom-app-icon'
+import { forgetOwnDockIcon } from './app-profile-dock-icon'
+import {
+  chooseAppProfileIconFile,
+  importIconBase,
+  previewAppProfileIcon
+} from './profile-manager-icon'
+import { runCli } from './profile-manager-cli'
 
 /** This app's own profile, as Settings shows it. */
 export function ownAppProfile({ rows, currentId }: AppProfilesState): OwnAppProfile {
@@ -25,6 +37,7 @@ export function ownAppProfile({ rows, currentId }: AppProfilesState): OwnAppProf
   }
   return {
     id: own.id,
+    name: own.name,
     enabled: own.startAtLogin,
     openAtLogin: own.openAtLogin === true,
     port: own.port,
@@ -33,7 +46,9 @@ export function ownAppProfile({ rows, currentId }: AppProfilesState): OwnAppProf
       .filter((row) => row.id !== own.id && row.id !== 'default')
       .map((row) => row.port),
     defaultPort: rows.find((row) => row.id === 'default')?.port ?? DEFAULT_APP_PORT,
-    serverRuns: own.state === 'background'
+    serverRuns: own.state === 'background',
+    userDataPath: own.userDataPath,
+    ...(own.icon ? { icon: own.icon } : {})
   }
 }
 
@@ -65,12 +80,19 @@ export function registerOwnProfileIpc(
     .whenReady()
     .then(() => syncOpenAtLogin(app.getPath('userData')))
     .catch((error: unknown) => console.warn('[profiles] Open app at login copy:', error))
+  // An icon that Settings imported before (appIcon `custom`) can be the base of a new one. Upstream
+  // keeps it unshaped and shapes it for the Dock; the base gets the same tile shape.
   ipcMain.handle(
     'appProfiles:ownProfile',
-    fromSettings(async () => ({
-      ...ownAppProfile(await readState()),
-      openAtLogin: await syncOpenAtLogin(app.getPath('userData'))
-    }))
+    fromSettings(async () => {
+      // No imported icon: upstream's checks return `unreadable`.
+      const custom = await importIconBase(getCustomAppIconPath())
+      return {
+        ...ownAppProfile(await readState()),
+        openAtLogin: await syncOpenAtLogin(app.getPath('userData')),
+        ...(typeof custom === 'string' ? { customIconPath: custom } : {})
+      }
+    })
   )
   ipcMain.handle(
     'appProfiles:setOwnOpenAtLogin',
@@ -84,6 +106,38 @@ export function registerOwnProfileIpc(
     fromSettings(async (enabled: unknown) =>
       change({ kind: 'start-at-login', id: await ownId(), enabled: enabled === true })
     )
+  )
+  // The icon: the same preview and file choice as the Profile Manager, for this app's own id.
+  ipcMain.handle(
+    'appProfiles:ownIconPreview',
+    fromSettings(async (icon: AppProfileIconSource) => previewAppProfileIcon(icon, await ownId()))
+  )
+  ipcMain.handle('appProfiles:chooseOwnIconFile', (event: IpcMainInvokeEvent, kind: unknown) =>
+    fromSettings(async () =>
+      chooseAppProfileIconFile(kind === 'file' ? 'file' : 'image', event.sender)
+    )(event)
+  )
+  // The CLI checks the icon. This app runs, and shows the new icon itself (`appIcon`: the setting
+  // that the window saves with it).
+  ipcMain.handle(
+    'appProfiles:setOwnIcon',
+    fromSettings(async (icon: AppProfileIconSource, appIcon: unknown) => {
+      const flags = appProfileIconFlags(icon)
+      const reply = await runCli([
+        'profiles',
+        'set-icon',
+        await ownId(),
+        ...flags,
+        '--while-running',
+        '--json'
+      ])
+      if (reply.ok) {
+        forgetOwnDockIcon()
+        applyAppIcon(appIcon)
+        refreshMacMenuBarImage()
+      }
+      return reply
+    })
   )
   // The CLI checks the port: its range, and the ports of the other profiles.
   ipcMain.handle(
