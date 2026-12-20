@@ -69,10 +69,12 @@
 5 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start; +2 the default app's serve start (item 82), one runtime file read (Tech Lead sign-off, 2026-12-05)
 1 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed, once when the store loads at ready
 1 src/main/app-profiles/app-profile-window-arguments.ts # app profiles (fork): getAppProfile, memoized before ready
-6 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile reads Info.plist and the marker and checks the folder once, memoized, before ready
+10 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile and isProfileManagerApp read Info.plist and the marker once, memoized, before ready
+6 src/main/app-profiles/profile-manager-app.ts # app profiles (fork): the Profile Manager app's start, before ready: getAppProfile and the Info.plist read, memoized
 3 src/main/app-profiles/profile-manager-cli.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child
 1 src/main/app-profiles/profile-manager-serve.ts # app profiles (fork): Start in background, a user action, runs startProfileServe (one launchctl or one spawn)
-22 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child; +2 the serve changes (profile-manager-serve)
+2 src/main/app-profiles/profile-manager-window.ts # app profiles (fork): isProfileManagerApp and getAppProfile, memoized before ready
+27 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile and isProfileManagerApp, memoized before ready; the Profile Manager reads profiles through the CLI child; +2 the serve changes (profile-manager-serve)
 6 src/main/artifacts/artifact-cloud-auth-context.ts
 7 src/main/artifacts/artifact-cloud-service.ts
 2 src/main/artifacts/artifact-create-intent-store.ts # sign-out clear (bestEffortFsyncDirectorySync) plus writeArtifactFileWhileCurrent, whose only sync step is the fenced renameSync; was 8
@@ -156,6 +158,7 @@
 10 src/main/browser/extensions/profile-storage/browser-extension-data-removal.ts
 8 src/main/browser/extensions/profile-storage/browser-extension-retired-profile-storage.ts
 1 src/main/browser/extensions/web-store/browser-extension-webstore-service.ts
+1 src/main/browser/guest-lifecycle/input/shortcuts/browser-guest-shortcut-dispatch.ts # app profiles (fork): showProfileManager reads isProfileManagerApp, memoized before ready
 1 src/main/browser/guest-lifecycle/prompts/browser-system-dialogs.ts
 7 src/main/browser/identity/mode/browser-identity-mode-store.ts
 1 src/main/browser/import/browser-data-import-categories.ts # user-initiated import orchestrates existing cookie importer and off-main-thread history worker
@@ -531,7 +534,7 @@
 2 src/main/host/deferred-secret-protection-report.ts
 1 src/main/host/electron-speech-services.ts
 1 src/main/host/secret-protection-report.ts
-11 src/main/index.ts
+12 src/main/index.ts # app profiles (fork): +1 the Profile Manager app's start, once before ready
 2 src/main/ipc/accounts/codex-accounts.ts
 1 src/main/ipc/accounts/codex-config-sync.ts
 1 src/main/ipc/accounts/grok-accounts.ts
@@ -1404,6 +1407,7 @@
 3 src/main/window/desktop-integration/app-icon.ts
 1 src/main/window/desktop-integration/custom-app-icon.ts
 2 src/main/window/desktop-integration/macos-press-and-hold-default.ts
+1 src/main/window/main-window/main-window-shortcut-actions.ts # app profiles (fork): showProfileManager reads isProfileManagerApp, memoized before ready
 2 src/main/window/shared-preload-window-arguments.ts # app profiles (fork): moved from createMainWindow.ts with upstream; the profile window arguments read getAppProfile, memoized before ready
 1 src/main/windows/windows-administrator-restart.ts
 2 src/main/windows/windows-directory-acl.ts

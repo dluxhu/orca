@@ -71,6 +71,7 @@ import { installFatalSignalListenerGuard } from './crash-reporting/fatal-signal-
 import { installStdioWriteErrorSink } from './startup/process-failure/main-process-error-guards'
 import { installWorkerThreadDiagnostics } from './worker-threads/worker-thread-diagnostics'
 import * as profileManagerArgv from './app-profiles/profile-manager-argv'
+import { runProfileManagerApp } from './app-profiles/profile-manager-app'
 import { installNativeSha256Digest } from './startup/native-sha256'
 
 // Before anything spawns, so no daemon, PTY or agent inherits it outside e2e.
@@ -178,8 +179,10 @@ installWindowsIsolatedSpawner()
 // A relaunch or installer inherits the parent's published WSL gate state; this process recomputes.
 ignoreInheritedWslHostsGateState()
 // Build-time cache generation and uninstaller cleanups run instead of the app, never alongside it.
+// The Profile Manager app runs only its own window, instead of the app (fork patch).
 const preflightReady =
   !runMainCompileCacheGenerationPreflight(__dirname) &&
+  !runProfileManagerApp() &&
   !runWslHolderUninstallPreflight() &&
   !runAgentHooksUninstallPreflight() &&
   runMainProcessPreflight({
