@@ -1,4 +1,6 @@
-const MACOS_PACKAGED_BUNDLE_ID = 'com.stablyai.orca'
+import { FORK_IDENTITY } from '../../shared/fork-identity'
+
+const MACOS_PACKAGED_BUNDLE_ID = FORK_IDENTITY.appId
 
 // Dev launches run a rebranded Electron.app whose bundle ID the launcher exports.
 export function getMacosNotificationBundleId(): string {
