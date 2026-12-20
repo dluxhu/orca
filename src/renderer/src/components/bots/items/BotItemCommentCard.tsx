@@ -3,7 +3,7 @@
 // its body and attachments, then its question footer (BotItemQuestionLines). A reply to a question quotes it, and leads back to it.
 // Every comment shows whole, nothing folds or clamps (fork-only): an open ask's context reads muted over the
 // bold question and its reply rows, a Needs you tag by its name; the owner's answer stays its own card.
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { CornerDownRight } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -95,6 +95,21 @@ export function BotItemCommentCard({
           ? // A send that failed keeps its lines closed but isn't sent: its Retry is in the Activity.
             steps !== null && steps.lines.length === 0 && (steps.sending || postedCount === total)
           : answeredCount === total || (entry.ended === 'skipped' && answeredCount > 0))
+  const article = useRef<HTMLDivElement | null>(null)
+  // Answering removes what had focus (Send, a reply row, Other…): focus goes to the card, so the
+  // pane's keys keep working. A card already answered as the item opens never takes focus.
+  const wasDone = useRef(done)
+  useLayoutEffect(() => {
+    const active = document.activeElement
+    if (
+      done &&
+      !wasDone.current &&
+      (active === document.body || (active && article.current?.contains(active)))
+    ) {
+      article.current?.focus({ preventScroll: true })
+    }
+    wasDone.current = done
+  }, [done])
   // The open ask with reply rows: its context reads muted over them.
   const rows = waiting && quickReplies !== undefined && !done && (total === 1 || steps !== null)
   // Its images show after the words, so the [Image #N] its send wrote go, as in chat's sent messages.
@@ -110,6 +125,7 @@ export function BotItemCommentCard({
     'rounded-sm outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50'
   return (
     <BotItemActivityCard
+      ref={article}
       avatar={<BotItemActorAvatar bot={bot} actor={event.actor} name={name} />}
       name={name}
       at={event.at}
