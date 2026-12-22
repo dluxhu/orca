@@ -92,5 +92,7 @@ describe('the old bot', () => {
     const long = oldBotName('x'.repeat(64), 64)
     expect(long).toHaveLength(64)
     expect(long.endsWith(' (old)')).toBe(true)
+    // An emoji at the cut is dropped whole, never half.
+    expect(oldBotName(`a${'🎉'.repeat(31)}`, 64)).toBe(`a${'🎉'.repeat(28)} (old)`)
   })
 })

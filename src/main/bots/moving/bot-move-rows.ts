@@ -28,10 +28,15 @@ export type BotMoveRekey = {
 function assertOwnRows(
   rows: BotMoveItemRows,
   work: readonly BotMoveRow[],
-  owner: string | undefined
+  rekey: Pick<BotMoveRekey, 'ids' | 'ownerBotId'>
 ): void {
+  const owner = rekey.ownerBotId
   if (owner === undefined) {
     return
+  }
+  // Without the new bot's id the rows would land under the old bot's.
+  if (!Object.hasOwn(rekey.ids, owner)) {
+    throw new Error('bot-move-rows-ids')
   }
   const uids = new Set(rows.items.map((item) => String(item.uid)))
   if (
@@ -118,10 +123,20 @@ function insert(db: SyncDatabase, table: string, row: BotMoveRow, columns: Set<s
   if (keys.some((key) => !columns.has(key))) {
     throw new Error('bot-move-rows-schema')
   }
-  const result = db
-    .prepare(`INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`)
-    .run(...keys.map((key) => sqlValue(row[key])))
-  return Number(result.lastInsertRowid)
+  try {
+    const result = db
+      .prepare(
+        `INSERT INTO ${table} (${keys.join(', ')}) VALUES (${keys.map(() => '?').join(', ')})`
+      )
+      .run(...keys.map((key) => sqlValue(row[key])))
+    return Number(result.lastInsertRowid)
+  } catch (error) {
+    // SQLITE_CONSTRAINT: the rows are already here (an import repeated without its drop).
+    if (((error as { errcode?: number } | null)?.errcode ?? 0) % 256 === 19) {
+      throw new Error('bot-move-rows-conflict')
+    }
+    throw error
+  }
 }
 
 function inTransaction<T>(db: SyncDatabase, work: () => T): T {
@@ -143,7 +158,7 @@ export function importBotItemRows(
   rows: BotMoveItemRows,
   rekey: BotMoveRekey
 ): Record<number, number> {
-  assertOwnRows(rows, [], rekey.ownerBotId)
+  assertOwnRows(rows, [], rekey)
   return inTransaction(db, () => {
     // Fresh uids: the computer may still hold this bot's items from before (a move back), and a uid
     // is unique across all owners. Text naming an old uid in actor or data follows it.
@@ -232,7 +247,7 @@ export function importBotWorkRows(
   rows: readonly BotMoveRow[],
   rekey: BotMoveRekey
 ): void {
-  assertOwnRows({ items: [], links: [], events: [] }, rows, rekey.ownerBotId)
+  assertOwnRows({ items: [], links: [], events: [] }, rows, rekey)
   inTransaction(db, () => {
     const columns = tableColumns(db, 'bot_work')
     for (const row of rows) {

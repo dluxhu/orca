@@ -16,6 +16,7 @@ import {
   BOT_MOVE_PACKAGE_TAG_BYTES,
   BotMovePackageError,
   botMovePackageKeyBytes,
+  isMissing,
   parseBotMovePackageManifest,
   sha256OfFile,
   type BotMovePackageManifest
@@ -128,10 +129,12 @@ export async function readBotMovePackage(input: {
   rowSchemas: Record<string, number>
 }): Promise<BotMovePackageManifest> {
   const key = botMovePackageKeyBytes(input.key)
+  const { size } = await stat(input.packagePath).catch((error: unknown) => {
+    throw isMissing(error) ? new BotMovePackageError('bot-move-package-missing') : error
+  })
   if ((await sha256OfFile(input.packagePath)) !== input.sha256) {
     throw new BotMovePackageError('bot-move-package-digest-mismatch')
   }
-  const { size } = await stat(input.packagePath)
   if (size < MAGIC.length + IV_BYTES + TAG_BYTES) {
     throw new BotMovePackageError('bot-move-package-unreadable')
   }
@@ -167,7 +170,11 @@ export async function readBotMovePackage(input: {
     throw new BotMovePackageError('bot-move-package-unreadable')
   }
   await mkdir(dirname(input.destinationDirectory), { recursive: true })
-  await mkdir(input.destinationDirectory, { mode: 0o700 })
+  await mkdir(input.destinationDirectory, { mode: 0o700 }).catch((error: unknown) => {
+    throw (error as NodeJS.ErrnoException).code === 'EEXIST'
+      ? new BotMovePackageError('bot-move-package-destination-exists')
+      : error
+  })
   try {
     const reader = new ByteReader(plain[Symbol.asyncIterator]())
     const manifest = await (async () => {

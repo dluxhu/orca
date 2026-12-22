@@ -145,7 +145,10 @@ async function unpack(
   } catch (error) {
     // A package that fails its check is no use: the bots carry it again. A local failure (a full
     // disk) keeps it, to unpack again once that is fixed.
-    if (error instanceof BotMovePackageError) {
+    if (
+      error instanceof BotMovePackageError &&
+      error.code !== 'bot-move-package-destination-exists'
+    ) {
       await rm(packagePath, { force: true })
     }
     throw error

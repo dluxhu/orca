@@ -141,6 +141,12 @@ describe('moving a bot’s items', () => {
       importBotItemRows(target, { ...rows, events: [{ ...rows.events[0], item_uid: 'x' }] }, rekey)
     ).toThrow('bot-move-rows-scope')
     expect(target.prepare('SELECT COUNT(*) AS n FROM items').get()?.n).toBe(0)
-    expect(importBotItemRows(target, rows, rekey)).toEqual({ 1: 1 })
+    expect(() => importBotItemRows(target, rows, { ...rekey, ids: {} })).toThrow(
+      'bot-move-rows-ids'
+    )
+    const recorded = { ...rekey, newIds: { a: 'a-here' } }
+    expect(importBotItemRows(target, rows, recorded)).toEqual({ 1: 1 })
+    // The same import again, without its drop, collides with the rows it wrote.
+    expect(() => importBotItemRows(target, rows, recorded)).toThrow('bot-move-rows-conflict')
   })
 })
