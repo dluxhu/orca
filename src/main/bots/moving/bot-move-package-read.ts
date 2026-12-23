@@ -12,6 +12,7 @@ import {
   BOT_MOVE_PACKAGE_HEADER,
   BOT_MOVE_PACKAGE_IV_BYTES,
   BOT_MOVE_PACKAGE_MAGIC,
+  BOT_MOVE_PACKAGE_MAX_BYTES,
   BOT_MOVE_PACKAGE_MAX_MANIFEST_BYTES as MAX_MANIFEST_BYTES,
   BOT_MOVE_PACKAGE_TAG_BYTES,
   BotMovePackageError,
@@ -132,6 +133,9 @@ export async function readBotMovePackage(input: {
   const { size } = await stat(input.packagePath).catch((error: unknown) => {
     throw isMissing(error) ? new BotMovePackageError('bot-move-package-missing') : error
   })
+  if (size > BOT_MOVE_PACKAGE_MAX_BYTES) {
+    throw new BotMovePackageError('bot-move-package-size-limit')
+  }
   if ((await sha256OfFile(input.packagePath)) !== input.sha256) {
     throw new BotMovePackageError('bot-move-package-digest-mismatch')
   }
@@ -153,15 +157,6 @@ export async function readBotMovePackage(input: {
   const decipher = createDecipheriv('aes-256-gcm', key, head.subarray(MAGIC.length))
   decipher.setAuthTag(tag)
   const plain = new PassThrough()
-  // pipeline tears every stage down together, whichever fails or is abandoned first.
-  pipeline(
-    createReadStream(input.packagePath, { start: head.length, end: size - TAG_BYTES - 1 }),
-    decipher,
-    createGunzip(),
-    plain
-  ).catch((error: unknown) =>
-    plain.destroy(error instanceof Error ? error : new Error(String(error)))
-  )
   // Every stage's failure (a wrong key, a forged tag, bad gzip) ends up as one unreadable package.
   const failed = (error: unknown): never => {
     if (error instanceof BotMovePackageError) {
@@ -176,6 +171,16 @@ export async function readBotMovePackage(input: {
       : error
   })
   try {
+    // Started once its folder exists, so a refused folder leaves no stream open. pipeline tears every
+    // stage down together, whichever fails or is abandoned first.
+    pipeline(
+      createReadStream(input.packagePath, { start: head.length, end: size - TAG_BYTES - 1 }),
+      decipher,
+      createGunzip(),
+      plain
+    ).catch((error: unknown) =>
+      plain.destroy(error instanceof Error ? error : new Error(String(error)))
+    )
     const reader = new ByteReader(plain[Symbol.asyncIterator]())
     const manifest = await (async () => {
       if (!(await reader.readExact(HEADER.length)).equals(HEADER)) {

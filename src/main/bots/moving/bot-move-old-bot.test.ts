@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { botRequestRefusal } from '../bot-request-policy'
+import type { Bot } from '../../../shared/bot-types'
+import { applyBotUpdates } from '../../../shared/rpc-contract/bots-params'
 import {
   type BotMove,
+  BotMoveStateError,
+  botMovedRefusalText,
   nextBotMove,
   oldBotName,
   oldBotReminderDue
@@ -85,6 +89,15 @@ describe('the old bot', () => {
     expect(oldBotReminderDue(nextBotMove(reminded, { kind: 'keep' }), 100 * DAY)).toBe(false)
     // Not before its package went out: until then the move can still be cancelled.
     expect(oldBotReminderDue({ ...old, packedAt: undefined }, 100 * DAY)).toBe(false)
+  })
+
+  it('quotes its computer in the --on hint, and a move the record can’t keep is refused', () => {
+    expect(botMovedRefusalText('reviewer (old)', { ...old, peer: "Joe's Mac" })).toContain(
+      `--on "Joe's Mac".`
+    )
+    const bot = { id: 'b', name: 'reviewer', members: [] } as unknown as Bot
+    expect(applyBotUpdates(bot, { move: old }).move).toEqual(old)
+    expect(() => applyBotUpdates(bot, { move: { ...old, peer: '' } })).toThrow(BotMoveStateError)
   })
 
   it('is named “<name> (old)” within the name limit', () => {

@@ -83,16 +83,24 @@ export class BotMovePackageError extends Error {
   }
 }
 
-/** A relative path made of plain segments, under one of the known roles. */
+// What Windows can't create in a file name: its reserved characters (a colon also names a drive or
+// a stream), its device names with any extension, and a name ending in a dot or a space.
+const WINDOWS_UNSAFE_SEGMENT = /[<>:"|?*]|^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$|[. ]$/i
+
+/** A relative path made of plain segments, under one of the known roles, that every supported system
+ *  can create. */
 export function botMovePackageRoleOf(path: string): BotMovePackageRole | null {
   const segments = path.split('/')
   if (
     path.length > 1024 ||
     path.includes('\\') ||
     /\p{Cc}/u.test(path) ||
-    // A colon names a drive or a stream on Windows, in any segment.
     segments.some(
-      (segment) => segment === '' || segment === '.' || segment === '..' || segment.includes(':')
+      (segment) =>
+        segment === '' ||
+        segment === '.' ||
+        segment === '..' ||
+        WINDOWS_UNSAFE_SEGMENT.test(segment)
     )
   ) {
     return null
@@ -104,7 +112,14 @@ export function botMovePackageRoleOf(path: string): BotMovePackageRole | null {
   return BOT_MOVE_PACKAGE_ROLES.find((known) => known === role && segments.length > 1) ?? null
 }
 
-/** Every rule a manifest meets on either side: known paths, each once (case folded), within limits. */
+/** A carried row file's store: `rows/<store>.<ext>`; only the last extension comes off. */
+export function botMovePackageRowStore(path: string): string {
+  return (path.split('/')[1] ?? '').replace(/\.[^.]*$/, '')
+}
+
+/** Every rule a manifest meets on either side: known paths, each once as a case-folding,
+ *  normalizing volume sees it, none both a file and a folder, every carried row store with its
+ *  schema version, within limits. */
 export function parseBotMovePackageManifest(value: unknown): BotMovePackageManifest {
   const parsed = BotMovePackageManifestSchema.safeParse(value)
   if (!parsed.success) {
@@ -113,12 +128,26 @@ export function parseBotMovePackageManifest(value: unknown): BotMovePackageManif
   const seen = new Set<string>()
   let total = 0
   for (const file of parsed.data.files) {
-    const folded = file.path.toLocaleLowerCase('en-US')
+    const folded = file.path.normalize('NFC').toLocaleLowerCase('en-US')
     if (botMovePackageRoleOf(file.path) !== file.role || seen.has(folded)) {
       throw new BotMovePackageError('bot-move-package-path')
     }
+    if (
+      file.role === 'rows' &&
+      !Object.hasOwn(parsed.data.rowSchemas, botMovePackageRowStore(file.path))
+    ) {
+      throw new BotMovePackageError('bot-move-package-schema-mismatch')
+    }
     seen.add(folded)
     total += file.size
+  }
+  for (const folded of seen) {
+    const segments = folded.split('/')
+    if (
+      segments.slice(1, -1).some((_, index) => seen.has(segments.slice(0, index + 2).join('/')))
+    ) {
+      throw new BotMovePackageError('bot-move-package-path')
+    }
   }
   if (total > BOT_MOVE_PACKAGE_MAX_BYTES) {
     throw new BotMovePackageError('bot-move-package-size-limit')
@@ -234,8 +263,20 @@ export async function writeBotMovePackage(input: {
   rowSchemas: Record<string, number>
   entries: readonly BotMovePackageEntry[]
 }): Promise<WrittenBotMovePackage> {
+  // Limits first: the copies below would otherwise allocate past them before the manifest refuses.
+  const inMemoryBytes = input.entries.reduce((sum, entry) => sum + (entry.bytes?.length ?? 0), 0)
+  if (
+    input.entries.length > BOT_MOVE_PACKAGE_MAX_FILES ||
+    inMemoryBytes > BOT_MOVE_PACKAGE_MAX_BYTES
+  ) {
+    throw new BotMovePackageError('bot-move-package-size-limit')
+  }
+  // One owned copy of each in-memory entry, so the bytes hashed are the bytes sealed.
+  const entries = input.entries.map((entry) =>
+    entry.bytes ? { path: entry.path, bytes: Uint8Array.from(entry.bytes) } : entry
+  )
   const files: BotMovePackageFile[] = []
-  for (const entry of input.entries) {
+  for (const entry of entries) {
     files.push(await describe(entry))
   }
   const manifest = parseBotMovePackageManifest({
@@ -265,7 +306,7 @@ export async function writeBotMovePackage(input: {
     await writeFile(temporary, head, { mode: 0o600, flag: 'wx' })
     // The file stream is the pipeline's last stage, so a full disk fails the pack like any other step.
     await pipeline(
-      Readable.from(plainStream(manifest, input.entries)),
+      Readable.from(plainStream(manifest, entries)),
       createGzip(),
       cipher,
       hashed,
@@ -275,6 +316,9 @@ export async function writeBotMovePackage(input: {
     hash.update(tag)
     await appendFile(temporary, tag)
     const { size: bytes } = await stat(temporary)
+    if (bytes > BOT_MOVE_PACKAGE_MAX_BYTES) {
+      throw new BotMovePackageError('bot-move-package-size-limit')
+    }
     await rename(temporary, input.outputPath)
     return { manifest, sha256: hash.digest('hex'), bytes, key }
   } catch (error) {

@@ -17,7 +17,7 @@ import { withBotOfferAnswer } from '../bots/bot-offer-answers'
 import { type BotCancelledWait, withBotCancelledWait } from '../bots/bot-cancelled-waits'
 import { OptionalBoolean, OptionalString, requiredString } from './rpc-param-primitives'
 import type { BotCreate, BotDelete, BotUpdate } from './bots-lifecycle-params'
-import type { BotMove } from '../bots/bot-move'
+import { assertBotMoveFits, type BotMove } from '../bots/bot-move'
 
 export * from './bots-lifecycle-params'
 
@@ -232,6 +232,7 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
   if (move === null) {
     delete next.move
   } else if (move) {
+    assertBotMoveFits(move)
     next.move = move
   }
   if (projectId === null) {

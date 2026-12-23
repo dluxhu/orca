@@ -2,9 +2,7 @@
 // computer and written on the new one in one transaction per store. The bot's own id and its chats'
 // ids are rewritten to the new ones; item numbers and event ids are given fresh, since the new
 // computer's other bots already hold theirs. Anything naming another bot stays as it was.
-import { randomUUID } from 'node:crypto'
 import type SyncDatabase from '../../sqlite/sync-database'
-import { botMoveNewRowIds } from './bot-move-row-ids'
 import type { SqliteRow } from '../../sqlite/sqlite-statement'
 
 export type BotMoveRow = Record<string, unknown>
@@ -16,11 +14,11 @@ export type BotMoveRekey = {
   ids: Readonly<Record<string, string>>
   /** Where an item whose chat wasn't carried lands: the new bot's Home chat. */
   fallbackChatId: string
-  /** The ids the rows get here, old → new, chosen and recorded before the import so an import whose
-   *  answer was lost can be taken back exactly. Fresh ones when absent. */
-  newIds?: Readonly<Record<string, string>>
+  /** The ids the rows get here, old → new, for every item and work row, chosen and recorded before
+   *  the import so an import whose answer was lost can be taken back exactly. */
+  newIds: Readonly<Record<string, string>>
   /** The old bot's id: every row must be its own, or its own items', or the import is refused. */
-  ownerBotId?: string
+  ownerBotId: string
 }
 
 /** The package is checked whole, but its rows are still the old computer's word: a row that isn't
@@ -28,14 +26,17 @@ export type BotMoveRekey = {
 function assertOwnRows(
   rows: BotMoveItemRows,
   work: readonly BotMoveRow[],
-  rekey: Pick<BotMoveRekey, 'ids' | 'ownerBotId'>
+  rekey: Pick<BotMoveRekey, 'ids' | 'newIds' | 'ownerBotId'>
 ): void {
   const owner = rekey.ownerBotId
-  if (owner === undefined) {
-    return
-  }
-  // Without the new bot's id the rows would land under the old bot's.
-  if (!Object.hasOwn(rekey.ids, owner)) {
+  // A row without a recorded new id would land where undo can't take it back, and one without the
+  // new bot's id would land under the old bot's.
+  if (
+    !Object.hasOwn(rekey.ids, owner) ||
+    [...rows.items.map((item) => item.uid), ...work.map((row) => row.id)].some(
+      (id) => !Object.hasOwn(rekey.newIds, String(id))
+    )
+  ) {
     throw new Error('bot-move-rows-ids')
   }
   const uids = new Set(rows.items.map((item) => String(item.uid)))
@@ -131,8 +132,9 @@ function insert(db: SyncDatabase, table: string, row: BotMoveRow, columns: Set<s
       .run(...keys.map((key) => sqlValue(row[key])))
     return Number(result.lastInsertRowid)
   } catch (error) {
-    // SQLITE_CONSTRAINT: the rows are already here (an import repeated without its drop).
-    if (((error as { errcode?: number } | null)?.errcode ?? 0) % 256 === 19) {
+    // SQLITE_CONSTRAINT_UNIQUE or _PRIMARYKEY: the rows are already here (an import repeated
+    // without its drop). Any other constraint keeps its own error.
+    if ([2067, 1555].includes((error as { errcode?: number } | null)?.errcode ?? 0)) {
       throw new Error('bot-move-rows-conflict')
     }
     throw error
@@ -162,7 +164,7 @@ export function importBotItemRows(
   return inTransaction(db, () => {
     // Fresh uids: the computer may still hold this bot's items from before (a move back), and a uid
     // is unique across all owners. Text naming an old uid in actor or data follows it.
-    const uids = rekey.newIds ?? botMoveNewRowIds(rows.items, [])
+    const uids = rekey.newIds
     const ids = { ...rekey.ids, ...uids }
     const uidOf = (value: unknown): string => uids[String(value)] ?? String(value)
     const columns = {
@@ -216,6 +218,7 @@ export function importBotItemRows(
           made_by: rekeyJsonText(item.made_by, ids),
           question_event: mapEvent(item.question_event),
           wait_event: mapEvent(item.wait_event),
+          reassign_event: mapEvent(item.reassign_event),
           last_event_id: mapEvent(item.last_event_id),
           others_last_event_id: mapEvent(item.others_last_event_id)
         },
@@ -257,7 +260,7 @@ export function importBotWorkRows(
         {
           ...row,
           // A fresh id, as items get: the computer may still hold this bot's rows from before.
-          id: rekey.newIds?.[String(row.id)] ?? randomUUID(),
+          id: rekey.newIds[String(row.id)],
           bot_id: rekey.ids[String(row.bot_id)] ?? row.bot_id,
           current: 0,
           closed_at: row.closed_at ?? row.created_at,
