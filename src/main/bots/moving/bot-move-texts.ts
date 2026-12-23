@@ -84,6 +84,8 @@ export function botMoveStartedTurn(input: {
   source: string
   oldName: string
   numbers: Record<number, number>
+  /** The note in the home that keeps the renumbering, when there is one. */
+  numbersNote?: string | null
   checklist: string[]
   heldMail: string[]
 }): string {
@@ -93,7 +95,7 @@ export function botMoveStartedTurn(input: {
     `${input.oldName} stays on ${input.source} for questions about anything the package didn’t explain (\`orca bot list\` shows how to reach it). First ask it to delete the package from the channel and its outbox.`,
     ...(renumbered.length
       ? [
-          `Your items have new numbers here: ${renumbered.map(([from, to]) => `#${from} is #${to}`).join(', ')}.`
+          `Your items have new numbers here: ${renumbered.map(([from, to]) => `#${from} is #${to}`).join(', ')}.${input.numbersNote ? ` This list is kept in ${input.numbersNote} in your home.` : ''}`
         ]
       : []),
     [

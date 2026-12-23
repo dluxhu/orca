@@ -34,7 +34,8 @@ import {
   unpublishBotMoveChat
 } from './bot-move-chats'
 import { resolveGrokSessionsDir } from '../../../shared/agent-hook-listener/providers/grok/grok-session-paths'
-import { BOT_MOVE_GENERATED_HOME_FILES } from './bot-move-home'
+import { resetBotMoveHome } from './bot-move-home'
+import { writeBotMoveNumbersNote } from './bot-move-numbers-note'
 import { BotMoveHeldMailSchema, botMoveFolder, botMoveRowSchemas } from './bot-move-source-runtime'
 import { botMoveStartedTurn } from './bot-move-texts'
 
@@ -80,16 +81,6 @@ async function readJson<T>(path: string, schema: z.ZodType<T>): Promise<T> {
   return schema.parse(JSON.parse(await readFile(path, 'utf8')))
 }
 
-/** Back to the home as bots.create made it: the move's files out, the starter files back. */
-async function resetHome(bot: Bot, home: string): Promise<void> {
-  for (const name of await readdir(home).catch(() => [])) {
-    if (!BOT_MOVE_GENERATED_HOME_FILES.has(name)) {
-      await rm(join(home, name), { recursive: true, force: true })
-    }
-  }
-  await writeBotHome(localBotHomeFilesystem, home, bot)
-}
-
 /** Takes back what an unpack did, in the order it did it backwards; each step is safe to repeat. */
 async function undoUnpack(
   runtime: OrcaRuntimeService,
@@ -111,7 +102,7 @@ async function undoUnpack(
   for (const written of done.written) {
     await unpublishBotMoveChat(written)
   }
-  await resetHome(
+  await resetBotMoveHome(
     runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot,
     botHomeFolder(bot)
   )
@@ -242,6 +233,12 @@ async function unpack(
     const rekey = { ids, fallbackChatId, newIds, ownerBotId: moveRecord.botId }
     await runtime.botWork.moveStore().importMoveRows(work, rekey)
     const numbers = await runtime.botItems.store().importMoveRows(items, rekey)
+    // In the home, so a failed unpack's reset takes it back with the rest.
+    const numbersNote = await writeBotMoveNumbersNote(home, {
+      source: state.sourceName,
+      at: new Date(),
+      numbers
+    })
     // Kept in the home, so the first turn's facts and the held mail survive a turn that can't start.
     await writeFile(
       join(home, BOT_MOVE_NOTE_FILE),
@@ -249,6 +246,7 @@ async function unpack(
         source: state.sourceName,
         oldName: state.oldBotName,
         numbers,
+        numbersNote,
         checklist: moveRecord.checklist,
         heldMail: held.map(
           (mail) => `From ${mail.from} (${mail.type}, ${mail.at}): ${mail.subject}\n${mail.body}`

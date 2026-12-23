@@ -2,8 +2,10 @@
 // Orca's own (AGENTS.md, CLAUDE.md, bot.json, rewritten on the new computer), links (re-made there)
 // and workspaces handed to it (handed again there). A text file that looks like it holds a secret
 // stops the move, naming the file and line, as sharing does.
-import { lstat, mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import type { Bot } from '../../../shared/bot-types'
+import { localBotHomeFilesystem, writeBotHome } from '../bot-home'
 import { scanBotText } from '../../../shared/bots/bot-text-scan'
 import type { BotMovePackageEntry } from './bot-move-package'
 
@@ -75,4 +77,14 @@ export async function readBotMoveHome(home: string, snapshot?: string): Promise<
   }
   await walk(home, '')
   return out
+}
+
+/** Back to the home as bots.create made it: the move's files out, the starter files back. */
+export async function resetBotMoveHome(bot: Bot, home: string): Promise<void> {
+  for (const name of await readdir(home).catch(() => [])) {
+    if (!BOT_MOVE_GENERATED_HOME_FILES.has(name)) {
+      await rm(join(home, name), { recursive: true, force: true })
+    }
+  }
+  await writeBotHome(localBotHomeFilesystem, home, bot)
 }
