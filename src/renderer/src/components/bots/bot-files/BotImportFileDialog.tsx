@@ -79,9 +79,8 @@ export function BotImportFileDialog(): React.JSX.Element {
       await work()
     } catch (failure) {
       setError(botFileErrorText(failure))
-    } finally {
-      setStage('idle')
     }
+    setStage('idle')
   }
 
   const look = async (file: Chosen): Promise<void> => {

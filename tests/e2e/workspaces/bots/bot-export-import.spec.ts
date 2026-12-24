@@ -191,6 +191,7 @@ test('a bot goes to another computer and back in files', async ({
   electronApp,
   orcaPage: page
 }, testInfo) => {
+  // Two apps start, each with a cold start of up to two minutes.
   test.setTimeout(300_000)
   const root = mkdtempSync(path.join(os.tmpdir(), 'orca-bot-files-'))
   const onA = caller(page)

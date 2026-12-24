@@ -86,38 +86,40 @@ export function BotExportDialog({
   const working = stage !== 'idle'
   const titleRef = useStepFocus(exported ? 'done' : working ? 'working' : 'choose')
 
+  const pack = async (folder: string): Promise<void> => {
+    setStage('packing')
+    const params = { bot: bot.id, path: joinPath(folder, exportFileName(bot.name, copy)) }
+    if (copy === 'full') {
+      const { path, key, report } = await callBotRpc<BotFullExportResult>(
+        bot,
+        'bots.export.full',
+        params
+      )
+      const { secretLines } = report
+      setExported({ path, key, contents: fullContents(t, report), secretLines })
+    } else {
+      const result = await callBotRpc<BotPlainExportResult>(bot, 'bots.export.file', params)
+      setExported({
+        path: result.path,
+        key: null,
+        contents: plainExportContents(t, result),
+        secretLines: []
+      })
+    }
+  }
+
   const run = async (): Promise<void> => {
     setError(null)
     setStage('picking')
     try {
       const folder = await window.api.shell.pickDirectory({})
-      if (!folder) {
-        return
-      }
-      setStage('packing')
-      const params = { bot: bot.id, path: joinPath(folder, exportFileName(bot.name, copy)) }
-      if (copy === 'full') {
-        const { path, key, report } = await callBotRpc<BotFullExportResult>(
-          bot,
-          'bots.export.full',
-          params
-        )
-        const { secretLines } = report
-        setExported({ path, key, contents: fullContents(t, report), secretLines })
-      } else {
-        const result = await callBotRpc<BotPlainExportResult>(bot, 'bots.export.file', params)
-        setExported({
-          path: result.path,
-          key: null,
-          contents: plainExportContents(t, result),
-          secretLines: []
-        })
+      if (folder) {
+        await pack(folder)
       }
     } catch (failure) {
       setError(botFileErrorText(failure))
-    } finally {
-      setStage('idle')
     }
+    setStage('idle')
   }
 
   // The key is shown once, so only Done closes it.
