@@ -2,7 +2,7 @@ import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Bot } from '../../shared/bot-types'
+import { makeBot } from './bot-finished-chat-close.test-fixture'
 import { importBotMigrationBundle } from './bot-migration-import'
 
 const EXPORTED_AT = '2026-12-20T00:00:00.000Z'
@@ -50,14 +50,14 @@ describe.skipIf(process.platform === 'win32')('bot import stays inside the bot h
     importBotMigrationBundle(
       {
         bots: {
-          list: () => [{ id: 'bot_old', name: 'Atlas', folder: 'atlas', agent: 'claude' } as Bot],
+          list: () => [{ ...makeBot(), id: 'bot_old', name: 'Atlas', folder: 'atlas' }],
           create: async () => {
             await mkdir(join(root, 'bots', 'atlas-2'), { recursive: true })
-            return { id: 'bot_new', name: 'Atlas', folder: 'atlas-2', agent: 'claude' } as Bot
+            return { ...makeBot(), id: 'bot_new', name: 'Atlas', folder: 'atlas-2' }
           },
-          delete: async () => undefined,
-          setAvatarImage: async () => undefined
-        } as unknown as Parameters<typeof importBotMigrationBundle>[0]['bots'],
+          delete: async () => ({ deleted: true }),
+          setAvatarImage: async () => makeBot()
+        },
         botsRoot: () => join(root, 'bots'),
         createAutomation: async () => ({ id: 'auto' })
       },
