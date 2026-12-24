@@ -500,17 +500,23 @@ describe('a full bot export and import', () => {
       expect(await importFullBot(again.deps, { path: file, key })).toMatchObject({ chats: 1 })
       expect(again.made.chats).toMatchObject([{ conversationId: 'conv-1' }])
 
-      // The conversation went on after the export: it stays as it is, and the bot starts a new chat.
-      await rm(newHome, { recursive: true, force: true })
+      // It went on here after the export: the longer one stays, and the bot continues it.
       const history = left.find(
         (path) => path.endsWith('.jsonl') && !path.includes('session_index')
       )!
+      await rm(newHome, { recursive: true, force: true })
       await appendFile(history, 'later\n')
-      const third = computer()
-      const report = await importFullBot(third.deps, { path: file, key })
+      expect(await importFullBot(computer().deps, { path: file, key })).toMatchObject({ chats: 1 })
+      expect(await readFile(history, 'utf8')).toBe(`${before[left.indexOf(history)]}later\n`)
+
+      // Another history: it stays as it is, and the bot starts a new chat.
+      await rm(newHome, { recursive: true, force: true })
+      await writeFile(history, 'something else entirely, and longer than what was exported\n')
+      const other = await readFile(history, 'utf8')
+      const report = await importFullBot(computer().deps, { path: file, key })
       expect(report).toMatchObject({ chats: 0, bot: { id: 'bot_new' } })
       expect(report.leftOut.join()).toContain('already on this computer')
-      expect(await readFile(history, 'utf8')).toBe(`${before[left.indexOf(history)]}later\n`)
+      expect(await readFile(history, 'utf8')).toBe(other)
     }
   )
 

@@ -82,7 +82,7 @@ export function botFullImportDeps(runtime: OrcaRuntimeService): BotFullImportDep
       placed: (chat, home) => layKimiIndexLine(chat, home, roots),
       adopt: async (bot, sessionId, providerSessionId) => {
         const host = await requireStructuredHost(runtime)
-        // The conversation's files are the export's own by now, so this record adds nothing to them.
+        // The conversation itself is in place by now; only one chat's record may name it.
         const holder = conversationHolder(host, bot.agent, providerSessionId)
         if (holder && leftByDeletedBot(runtime, holder.workspaceId)) {
           await forgetChatRecord(host, holder.sessionId)

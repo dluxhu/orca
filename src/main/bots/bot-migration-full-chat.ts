@@ -1,7 +1,9 @@
 // Brings one chat of a full export into Orca as a real chat, or takes all of it back.
-import { randomUUID } from 'node:crypto'
-import { readdir, rm } from 'node:fs/promises'
+import { createHash, randomUUID } from 'node:crypto'
+import { createReadStream } from 'node:fs'
+import { readdir, rm, stat } from 'node:fs/promises'
 import { join, relative } from 'node:path'
+import { pipeline } from 'node:stream/promises'
 import type { Bot } from '../../shared/bot-types'
 import {
   publishBotMoveChat,
@@ -53,7 +55,19 @@ export async function takeBackBotImport(undo: BotImportUndo[]): Promise<string[]
 /** Another version of the conversation is where this one goes: it stays, and this chat is left out. */
 export class ConversationAlreadyHere extends Error {}
 
-/** Whether the conversation is already here byte for byte, as after its bot was deleted here. */
+/** Whether `here` is the carried file, or that file with more lines after it: a deleted bot's chat
+ *  that went on after the export. */
+async function holdsFile(carried: string, here: string): Promise<boolean> {
+  const { size } = await stat(carried)
+  const digest = createHash('sha256')
+  if (here.endsWith('.jsonl') && size > 0) {
+    await pipeline(createReadStream(here, { end: size - 1 }), digest)
+    return digest.digest('hex') === (await sha256OfFile(carried))
+  }
+  return (await sha256OfFile(here)) === (await sha256OfFile(carried))
+}
+
+/** Whether the conversation is already here, as after its bot was deleted here. */
 async function holdsSameConversation({
   agent,
   temp,
@@ -66,9 +80,7 @@ async function holdsSameConversation({
           .map((entry) => relative(temp, join(entry.parentPath, entry.name)))
       : ['']
     for (const file of files) {
-      if (
-        (await sha256OfFile(join(temp, file))) !== (await sha256OfFile(join(destination, file)))
-      ) {
+      if (!(await holdsFile(join(temp, file), join(destination, file)))) {
         return false
       }
     }
