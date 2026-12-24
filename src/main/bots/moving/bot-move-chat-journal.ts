@@ -100,7 +100,6 @@ export function botMoveJournalLine(body: AgentJournalItemBody): string | null {
     case 'status':
     case 'tool-call':
     case 'turn':
-    default:
       return null
   }
 }
