@@ -5,8 +5,8 @@ import { useEffect, useRef } from 'react'
 export function useStepFocus(
   step: string,
   field?: React.RefObject<HTMLElement | null> | null
-): React.RefObject<HTMLHeadingElement | null> {
-  const title = useRef<HTMLHeadingElement>(null)
+): React.RefObject<HTMLSpanElement | null> {
+  const title = useRef<HTMLSpanElement>(null)
   const shown = useRef(step)
   useEffect(() => {
     if (shown.current !== step) {

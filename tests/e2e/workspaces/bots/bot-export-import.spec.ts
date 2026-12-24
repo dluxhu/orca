@@ -219,9 +219,12 @@ test('a bot goes to another computer and back in files', async ({
       botId: atlas.id
     })
     await say(onA, chat, 'Remember the blue notebook.')
-    await expect.poll(() => launchArgs(a).some((args) => args.includes('--session-id'))).toBe(true)
-    const started = launchArgs(a).find((args) => args.includes('--session-id'))!
-    const conversation = started[started.indexOf('--session-id') + 1]!
+    const startedOn = () =>
+      launchArgs(a)
+        .map((args) => /--session-id[= ]([0-9a-f-]{36})/.exec(args.join(' '))?.[1])
+        .find(Boolean)
+    await expect.poll(startedOn, { timeout: 30_000 }).toBeTruthy()
+    const conversation = startedOn()!
     const homeA = path.join(a.userData, 'bots', atlas.folder)
     // The stub keeps no transcript, so the test writes the one Claude would.
     const transcript = (computer: Computer, id: string) => {
@@ -286,7 +289,9 @@ test('a bot goes to another computer and back in files', async ({
       await page.getByRole('button', { name: 'Export to a folder…' }).click({ timeout: 2_000 })
       await expect(page.getByLabel('Key', { exact: true })).toBeVisible({ timeout: 10_000 })
     }).toPass({ timeout: 60_000 })
-    await expect(page.getByRole('heading', { name: 'Atlas is exported' })).toBeFocused()
+    await expect(
+      page.getByRole('heading', { name: 'Atlas is exported' }).locator('span')
+    ).toBeFocused()
     await page.screenshot({ path: testInfo.outputPath('export-done.png') })
     const key = await page.getByLabel('Key', { exact: true }).inputValue()
     const [file] = readdirSync(exports)
@@ -387,7 +392,7 @@ test('a bot goes to another computer and back in files', async ({
     await expect(keyField).toBeFocused()
     await keyField.fill(readFileSync(backKey, 'utf8').trim())
     await page.keyboard.press('Enter')
-    await expect(page.getByRole('heading', { name: 'Import Atlas?' })).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Import Atlas?' }).locator('span')).toBeFocused()
     // The conversation is still this computer's own Atlas's, so the preview says it stays behind.
     await expect(page.getByText('already continues it')).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('import-preview.png') })

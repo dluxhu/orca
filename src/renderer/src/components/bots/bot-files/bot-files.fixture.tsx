@@ -19,6 +19,7 @@ const atlas: Bot = {
   members: [],
   slack: null,
   linear: null,
+  github: null,
   skillProjects: [],
   chatSessionId: null,
   createdAt: 1,

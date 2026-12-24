@@ -15,7 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import { readHostBots, refreshBotHost } from '@/lib/bot-catalog'
-import { callBotRpc } from '@/lib/bot-hosts'
+import { callBotRpc, type BotOnHost } from '@/lib/bot-hosts'
 import { basename } from '@/lib/path'
 import { appStoreActions } from '@/store/actions'
 import type { BotFullImportReport } from '../../../../../shared/bots/bot-migration-full'
@@ -32,7 +32,7 @@ import { BotFileContentsList } from './BotFileContentsList'
 import { BotFileProgress } from './BotFileProgress'
 import { useStepFocus } from './use-step-focus'
 
-const HERE = { hostId: LOCAL_EXECUTION_HOST_ID }
+const HERE: BotOnHost = { hostId: LOCAL_EXECUTION_HOST_ID }
 
 type Chosen = { path: string; full: boolean }
 type Answer = { bot: { id: string | null; name: string }; contents: BotFileContents }
@@ -151,10 +151,12 @@ export function BotImportFileDialog(): React.JSX.Element {
     <Dialog open onOpenChange={(open) => !open && appStoreActions.closeModal()}>
       <DialogContent size="form" scrollable busy={working}>
         <DialogHeader>
-          <DialogTitle ref={titleRef} tabIndex={-1} className="outline-none">
-            {preview
-              ? t('bots.importFile.previewTitle', 'Import {{name}}?', preview.bot)
-              : t('bots.importFile.title', 'Import a bot from a file')}
+          <DialogTitle>
+            <span ref={titleRef} tabIndex={-1} className="outline-none">
+              {preview
+                ? t('bots.importFile.previewTitle', 'Import {{name}}?', preview.bot)
+                : t('bots.importFile.title', 'Import a bot from a file')}
+            </span>
           </DialogTitle>
           <DialogDescription>
             {preview

@@ -136,10 +136,12 @@ export function BotExportDialog({
         onEscapeKeyDown={keepOpen}
       >
         <DialogHeader>
-          <DialogTitle ref={titleRef} tabIndex={-1} className="outline-none">
-            {exported
-              ? t('bots.export.doneTitle', '{{name}} is exported', { name: bot.name })
-              : t('bots.export.title', 'Export {{name}}', { name: bot.name })}
+          <DialogTitle>
+            <span ref={titleRef} tabIndex={-1} className="outline-none">
+              {exported
+                ? t('bots.export.doneTitle', '{{name}} is exported', { name: bot.name })
+                : t('bots.export.title', 'Export {{name}}', { name: bot.name })}
+            </span>
           </DialogTitle>
           <DialogDescription>
             {exported
@@ -157,24 +159,25 @@ export function BotExportDialog({
             disabled={working}
             onValueChange={(value) => setCopy(value === 'plain' ? 'plain' : 'full')}
             aria-label={t('bots.export.what', 'What to export')}
-            className="gap-3 py-1"
           >
-            <CopyChoice
-              value="full"
-              title={t('bots.export.full', 'Everything, encrypted')}
-              note={t(
-                'bots.export.fullNote',
-                'All files, chats, items with their history, and automations. Opens with a key.'
-              )}
-            />
-            <CopyChoice
-              value="plain"
-              title={t('bots.export.plain', 'The basics, not encrypted')}
-              note={t(
-                'bots.export.plainNote',
-                'Soul, memory, skills, tools, open items, automations and a Home Chat summary.'
-              )}
-            />
+            <div className="flex flex-col gap-3 py-1">
+              <CopyChoice
+                value="full"
+                title={t('bots.export.full', 'Everything, encrypted')}
+                note={t(
+                  'bots.export.fullNote',
+                  'All files, chats, items with their history, and automations. Opens with a key.'
+                )}
+              />
+              <CopyChoice
+                value="plain"
+                title={t('bots.export.plain', 'The basics, not encrypted')}
+                note={t(
+                  'bots.export.plainNote',
+                  'Soul, memory, skills, tools, open items, automations and a Home Chat summary.'
+                )}
+              />
+            </div>
           </RadioGroup>
         )}
         <BotFileProgress>
