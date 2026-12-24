@@ -1,4 +1,5 @@
 import {
+  automationRunTurnEnded,
   isFinalAutomationRunStatus,
   type AutomationRun,
   type AutomationRunStatus
@@ -9,7 +10,7 @@ export const RUN_TERMINAL_GRACE_MS = 10 * 60_000
 export const RUN_TERMINALS_KEPT_PER_AUTOMATION = 3
 
 export type RunTerminalRetentionDeps = {
-  listRuns: () => readonly AutomationRun[]
+  listRuns: (automationId?: string) => readonly AutomationRun[]
   /** Used, viewed, or unknown-use terminals belong to the user and must stay open. */
   terminalClientUse: (run: AutomationRun) => 'used' | 'unused' | 'unknown'
   /** True only while the pane holds this run's PTY and it has not exited. */
@@ -59,7 +60,7 @@ export function createRunTerminalRetention(deps: RunTerminalRetentionDeps): RunT
       return false
     }
     return (
-      (run.status === 'completed' && !deps.runPaneHoldsLiveWork(run)) ||
+      (automationRunTurnEnded(run) && !deps.runPaneHoldsLiveWork(run)) ||
       (await deps.shellAloneAtPrompt(run))
     )
   }
@@ -72,7 +73,7 @@ export function createRunTerminalRetention(deps: RunTerminalRetentionDeps): RunT
     let kept = 0
     const ownedPaneKeys = new Set<string>()
     const runs = deps
-      .listRuns()
+      .listRuns(automationId)
       .filter(
         (run): run is PanedRun =>
           run.automationId === automationId &&
@@ -106,8 +107,8 @@ export function createRunTerminalRetention(deps: RunTerminalRetentionDeps): RunT
         if (!(await mayClose(run, policy.graceMs))) {
           continue
         }
-        // Closing a completed run's own workspace would lose its resumable session.
-        if (run.status === 'completed' && deps.runOwnsWorkspace(run)) {
+        // Closing a finished run's own workspace would lose its resumable session.
+        if (automationRunTurnEnded(run) && deps.runOwnsWorkspace(run)) {
           if (await deps.sleepRunWorkspace(run)) {
             firstSeenAt.delete(run.id)
             releasedCount += 1

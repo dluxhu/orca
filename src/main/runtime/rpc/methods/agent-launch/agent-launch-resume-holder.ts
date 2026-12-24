@@ -1,5 +1,6 @@
 import type { RpcContext } from '../../core'
 import type { AgentLaunchStructuredSurface } from '../../../../agent-launch/agent-launch-surface-factories'
+import { isAgentSessionCreateAdmissionRefusal } from '../../../../../shared/agent-session/failures/agent-session-definitive-refusal'
 import type { AgentSessionWireRefusal } from '../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { StructuredAgentId } from '../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { AgentSessionRecord } from '../../../../../shared/agent-session/lifecycle/agent-session-record'
@@ -8,6 +9,19 @@ import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-ses
 import { callerTabPerson } from '../../../../bots/team-share/teammate-rules'
 import { agentSessionOwnerObservationIsLive } from '../../../../../shared/agent-session/lifecycle/leases/agent-session-lease-adjudication'
 import { structuredAgentRuntimeMetadata } from '../../../agent-session/installation/structured-agent-runtime-metadata'
+
+/** The create proved it changed nothing: refused before commit, or an attach admission refusal
+ *  that carries the attempt proof (the renderer trusts the same proof). */
+export function createRefusedBeforeCommit(created: {
+  beforeCommit?: true
+  refusal: AgentSessionWireRefusal
+}): boolean {
+  return (
+    created.beforeCommit === true ||
+    (created.refusal.createAttemptRefusedBeforeCommit === true &&
+      isAgentSessionCreateAdmissionRefusal(created.refusal))
+  )
+}
 
 /** A resume whose conversation a chat without a live owner holds opens that chat, so one chat
  *  holds each conversation. A live owner, another workspace or another agent keeps the refusal. */

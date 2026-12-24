@@ -29,7 +29,7 @@ export function createRuntimeRunTerminalRetention(
   runtime: OrcaRuntimeService
 ): RunTerminalRetention {
   return createRunTerminalRetention({
-    listRuns: () => store.listAutomationRuns(),
+    listRuns: (automationId) => store.listAutomationRuns(automationId),
     terminalClientUse: (run) => {
       if (runTabWasFocused(runtime, run)) {
         return 'used'
@@ -86,7 +86,12 @@ export function createRuntimeRunTerminalRetention(
         return false
       }
       // Preserve tab and pane keys for resuming the slept agent.
-      await service.markDispatchResult({ runId: run.id, status: run.status, terminalPtyId: null })
+      await service.markDispatchResult({
+        runId: run.id,
+        status: run.status,
+        error: run.error,
+        terminalPtyId: null
+      })
       return true
     },
     inAutomationLane: (automationId, operation) =>

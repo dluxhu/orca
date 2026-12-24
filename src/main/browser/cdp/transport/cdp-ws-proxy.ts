@@ -5,7 +5,7 @@ import type { WebContents } from 'electron'
 import { CdpClientResponseWriter } from './cdp-client-response-writer'
 import { CdpSyntheticSessionRegistry } from './cdp-synthetic-session-registry'
 import { CdpTargetDiscovery } from './cdp-target-discovery'
-import { CdpDebuggerChannel } from '../debugger/cdp-debugger-channel'
+import { CdpDebuggerChannel, type DevicePresetResult } from '../debugger/cdp-debugger-channel'
 import { CdpPageNavigationCommands } from '../commands/cdp-page-navigation-commands'
 import { CdpDomFocusReplay } from '../input/cdp-dom-focus-replay'
 import { CdpElementCapture } from '../commands/cdp-element-capture'
@@ -20,6 +20,7 @@ import {
   assertRemoteCliPageAccess,
   runUnderRemoteCliPageAdmission
 } from '../../routing/input-ownership/remote-cli-page-admission'
+import { errorMessage } from '../../../../shared/errors/error-message'
 
 export class CdpWsProxy {
   private httpServer: Server | null = null
@@ -81,6 +82,10 @@ export class CdpWsProxy {
     this.pointAtNextResolvedNode = enabled
   }
 
+  withDevicePreset<T>(run: () => Promise<T>): Promise<DevicePresetResult<T>> {
+    return this.debuggerChannel.withDevicePreset(run)
+  }
+
   async start(): Promise<string> {
     if (this.stopped) {
       throw new Error('CDP proxy has been stopped')
@@ -102,6 +107,7 @@ export class CdpWsProxy {
       })
       this.wss = new WebSocketServer({
         server: this.httpServer,
+        maxPayload: 100 * 1024 * 1024,
         verifyClient: ({ req }, done) => verifyCdpProxyUpgrade(req, this.port, this.token, done)
       })
       const failStart = (error: Error): void => {
@@ -224,11 +230,7 @@ export class CdpWsProxy {
     try {
       assertRemoteCliPageAccess(this.webContents.id)
     } catch (error) {
-      this.responder.sendError(
-        clientId,
-        error instanceof Error ? error.message : String(error),
-        client
-      )
+      this.responder.sendError(clientId, errorMessage(error), client)
       return
     }
     // This socket only serves agents; a profile-wide cookie wipe signs the user out everywhere.
