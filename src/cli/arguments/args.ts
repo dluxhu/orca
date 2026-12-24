@@ -186,7 +186,7 @@ export function isCommandGroup(specs: CommandSpec[], commandPath: string[]): boo
 export function normalizeCommandPositionals(specs: CommandSpec[], parsed: ParsedArgs): ParsedArgs {
   // Never let a shorter command's positional argument steal an exact canonical subcommand.
   if (specs.some((spec) => matches(spec.path, parsed.commandPath))) {
-    return parsed
+    return { ...parsed, positionalFlagConflicts: [] }
   }
   let best: { spec: CommandSpec; base: string[]; positionalArgs: string[] } | undefined
   for (const spec of specs) {
