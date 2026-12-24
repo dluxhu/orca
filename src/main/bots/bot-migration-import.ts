@@ -16,7 +16,7 @@ import {
 import type { BotController } from './bot-controller'
 import { botHomeFolder } from './bot-home'
 import type { BotItemsStore } from './bot-items-store'
-import { isTargetContained } from './bot-migration-file-safety'
+import { assertReimportStaysInHome, isTargetContained } from './bot-migration-file-safety'
 import { buildMigrationDryRunReport } from './bot-migration-dry-run'
 import {
   applyOrRecordBotMigrationHandoff,
@@ -129,6 +129,9 @@ export async function importBotMigrationBundle(
   const skipped: BotMigrationSkippedEntry[] = []
   const existingTarget = await findReimportTargetBot(deps, name, bundle.exportedAt, bundle.bot.name)
   const reimported = existingTarget !== null
+  if (existingTarget) {
+    await assertReimportStaysInHome(botHomeFolder(existingTarget, deps.botsRoot()))
+  }
   const bot =
     existingTarget ??
     (await deps.bots.create({

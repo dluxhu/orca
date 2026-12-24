@@ -1,5 +1,11 @@
 import { lstat, mkdir, realpath, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative } from 'node:path'
+import { BOT_AVATAR_FILE } from '../../shared/bot-avatar'
+import {
+  BOT_MIGRATION_HANDOFF_PATH,
+  BOT_MIGRATION_ORCA_OWNED_FILES,
+  BOT_MIGRATION_TRANSCRIPT_PATH
+} from '../../shared/bots/bot-migration-bundle'
 
 export const REFUSED_SECRET_FILE =
   /^(\.env.*|auth\.json|(openclaw|clawdbot|moltbot)\.json|auth-profiles.*|.*\.(pem|key|p12|keychain|keychain-db|sqlite|db|db-wal|db-shm)|.*(secret|token|credential|password).*)$/i
@@ -43,15 +49,35 @@ export async function isHomeFileContained(home: string, relPath: string): Promis
   return isTargetContained(homeReal, join(home, ...relPath.split('/')))
 }
 
+async function assertHomeFilesContained(home: string, relPaths: Iterable<string>): Promise<void> {
+  for (const relPath of relPaths) {
+    if (!(await isHomeFileContained(home, relPath))) {
+      throw new Error(
+        `${relPath} leads outside the bot's home through a link, so it wasn't written.`
+      )
+    }
+  }
+}
+
+/** Every file Orca itself writes on a re-import, checked before the first write so a refused one
+ *  leaves the bot as it was. */
+export function assertReimportStaysInHome(home: string): Promise<void> {
+  return assertHomeFilesContained(home, [
+    ...BOT_MIGRATION_ORCA_OWNED_FILES,
+    BOT_AVATAR_FILE,
+    'MEMORY.md',
+    BOT_MIGRATION_HANDOFF_PATH,
+    BOT_MIGRATION_TRANSCRIPT_PATH
+  ])
+}
+
 /** Writes a file Orca itself adds to the home, refusing one a link leads out of it. */
 export async function writeContainedHomeFile(
   home: string,
   relPath: string,
   content: string
 ): Promise<void> {
-  if (!(await isHomeFileContained(home, relPath))) {
-    throw new Error(`${relPath} leads outside the bot's home through a link, so it wasn't written.`)
-  }
+  await assertHomeFilesContained(home, [relPath])
   const path = join(home, ...relPath.split('/'))
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, content, 'utf8')

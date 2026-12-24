@@ -99,24 +99,29 @@ describe.skipIf(process.platform === 'win32')('bot import stays inside the bot h
     expect(await exists(join(home, 'skills'))).toBe(false)
   })
 
-  it.each(['memory/migration-handoff.md', 'memory/archive/migrated-home-chat.md', 'MEMORY.md'])(
-    'refuses to write the handoff through %s when it links outside',
-    async (path) => {
-      await mkdir(join(home, 'memory', 'archive'), { recursive: true })
-      await symlink(join(outside, 'created.md'), join(home, path))
-      await writeFile(
-        join(home, '.orca', 'migration-handoff.json'),
-        JSON.stringify({
-          ...JSON.parse(marker),
-          summaryPath: 'memory/migration-handoff.md',
-          transcriptPath: 'memory/archive/migrated-home-chat.md'
-        })
-      )
+  it.each([
+    'memory/migration-handoff.md',
+    'memory/archive/migrated-home-chat.md',
+    'MEMORY.md',
+    'avatar.png',
+    'AGENTS.md',
+    'CLAUDE.md'
+  ])('refuses a re-import before its first write when %s links outside', async (path) => {
+    await mkdir(join(home, 'memory', 'archive'), { recursive: true })
+    await symlink(join(outside, 'created.md'), join(home, path))
+    await writeFile(
+      join(home, '.orca', 'migration-handoff.json'),
+      JSON.stringify({
+        ...JSON.parse(marker),
+        summaryPath: 'memory/migration-handoff.md',
+        transcriptPath: 'memory/archive/migrated-home-chat.md'
+      })
+    )
 
-      await expect(
-        run(bundle({ handoff: { summary: 'What I know', homeChatTranscript: 'Hello' } }))
-      ).rejects.toThrow(path)
-      expect(await exists(join(outside, 'created.md'))).toBe(false)
-    }
-  )
+    await expect(
+      run(bundle({ handoff: { summary: 'What I know', homeChatTranscript: 'Hello' } }))
+    ).rejects.toThrow(path)
+    expect(await exists(join(outside, 'created.md'))).toBe(false)
+    expect(await exists(join(home, 'skills'))).toBe(false)
+  })
 })
