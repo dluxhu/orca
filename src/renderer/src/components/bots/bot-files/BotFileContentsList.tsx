@@ -18,9 +18,11 @@ function Lines({ lines }: { lines: readonly string[] }): React.JSX.Element {
 
 /** What a bot file carries, what must be signed in again and what stays behind. */
 export function BotFileContentsList({
+  label,
   contents,
   secretLines
 }: {
+  label: string
   contents: BotFileContents
   secretLines?: readonly string[]
 }): React.JSX.Element {
@@ -29,7 +31,7 @@ export function BotFileContentsList({
   return (
     <div className="flex min-w-0 flex-col gap-2.5">
       <p className="text-[13px]">
-        <span className="text-muted-foreground">{t('bots.file.carried', 'In the file:')}</span>{' '}
+        <span className="text-muted-foreground">{label}</span>{' '}
         {carried.map((part, index) => (
           <Fragment key={part}>
             {index > 0 && ' · '}

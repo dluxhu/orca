@@ -35367,6 +35367,7 @@
       "another": "Choose another…",
       "key": "Key",
       "keyNote": "Shown when the file was exported.",
+      "comesIn": "Comes in:",
       "reading": "Reading the file.",
       "importing": "Importing. A large bot takes a few minutes.",
       "run": "Import",
@@ -35391,13 +35392,13 @@
       "copyKey": "Copy key",
       "keyNote": "Orca keeps no copy. Without this key nobody can open the file, and it cannot be recovered later.",
       "savedTo": "Saved to",
+      "carried": "In the file:",
       "row": "Export to a file",
       "rowOnHost": "Export it in Orca on {{host}}.",
       "rowDetail": "A copy of this bot for another computer or a backup.",
       "open": "Export…"
     },
     "file": {
-      "carried": "In the file:",
       "signInAgain": "Sign in again after the import ({{count}})",
       "leftOut": "Left out ({{count}})",
       "secretLines": "Lines that may hold a secret ({{count}})",

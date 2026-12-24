@@ -253,7 +253,11 @@ function ExportedFile({ exported }: { exported: Exported }): React.JSX.Element {
         <span className="text-muted-foreground">{t('bots.export.savedTo', 'Saved to')}</span>
         <span className="font-mono text-xs break-all">{exported.path}</span>
       </div>
-      <BotFileContentsList contents={exported.contents} secretLines={exported.secretLines} />
+      <BotFileContentsList
+        label={t('bots.export.carried', 'In the file:')}
+        contents={exported.contents}
+        secretLines={exported.secretLines}
+      />
     </div>
   )
 }

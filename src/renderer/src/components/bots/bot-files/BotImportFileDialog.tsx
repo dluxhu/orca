@@ -187,7 +187,10 @@ export function BotImportFileDialog(): React.JSX.Element {
                   onChange={(event) => setName(event.target.value)}
                 />
               </div>
-              <BotFileContentsList contents={preview.contents} />
+              <BotFileContentsList
+                label={t('bots.importFile.comesIn', 'Comes in:')}
+                contents={preview.contents}
+              />
             </>
           ) : chosen ? (
             <>
