@@ -83,6 +83,18 @@ export async function writeContainedHomeFile(
   await writeFile(path, content, 'utf8')
 }
 
+/** Like `writeContainedHomeFile`, but a file already there stays: the owner may have edited it. */
+export async function addContainedHomeFile(
+  home: string,
+  relPath: string,
+  content: string
+): Promise<void> {
+  await assertHomeFilesContained(home, [relPath])
+  if (!(await lstat(join(home, ...relPath.split('/'))).catch(() => null))) {
+    await writeContainedHomeFile(home, relPath, content)
+  }
+}
+
 export function decodeTextFile(bytes: Buffer): string | null {
   if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) {
     try {

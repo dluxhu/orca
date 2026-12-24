@@ -1,16 +1,19 @@
-// A full bot export and import: `bots.export.full` and `bots.import.full`. The file stays on this
-// computer, so only its own command and windows may ask.
+// A full bot export and import, `bots.export.full` and `bots.import.full`, and `bots.import.file` for a
+// plain bundle over one request's size. The file stays on this computer, so only its own command and
+// windows may ask.
+import { open } from 'node:fs/promises'
 import {
   BotFullExportParams,
-  BotFullImportParams
+  BotFullImportParams,
+  BotImportFileParams
 } from '../../../../shared/rpc-contract/bots-migration-full-params'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { refuseBotChatCaller } from './bots-migration'
+import { BOT_MIGRATION_METHODS, refuseBotChatCaller } from './bots-migration'
 
 function requireOwnComputer(context: RpcContext, command: string): void {
   if (context.pairedDeviceId) {
     throw new InvalidArgumentError(
-      `A full ${command} reads and writes files on the computer that has the bot. Run it there.`
+      `This ${command} uses a file on the computer that has the bot. Run it there.`
     )
   }
   refuseBotChatCaller(
@@ -19,7 +22,40 @@ function requireOwnComputer(context: RpcContext, command: string): void {
   )
 }
 
+const [, PLAIN_IMPORT] = BOT_MIGRATION_METHODS
+/** The most the command reads from a bundle file. */
+const MAX_BUNDLE_BYTES = 32 * 1024 * 1024
+
+async function readBundleFile(path: string): Promise<unknown> {
+  const handle = await open(path, 'r')
+  try {
+    if ((await handle.stat()).size > MAX_BUNDLE_BYTES) {
+      throw new InvalidArgumentError('The bundle is over 32 MiB.')
+    }
+    return JSON.parse(await handle.readFile('utf8'))
+  } finally {
+    await handle.close()
+  }
+}
+
 export const BOT_MIGRATION_FULL_METHODS = [
+  defineMethod({
+    name: 'bots.import.file',
+    permission: 'workspace',
+    share: 'not-shared',
+    params: BotImportFileParams,
+    handler: async ({ path, ...options }, context) => {
+      requireOwnComputer(context, 'import')
+      const params = PLAIN_IMPORT.params.safeParse({
+        ...options,
+        bundle: await readBundleFile(path)
+      })
+      if (!params.success) {
+        throw new InvalidArgumentError('The bundle file is not one `orca bot export` made.')
+      }
+      return PLAIN_IMPORT.handler(params.data, context)
+    }
+  }),
   defineMethod({
     name: 'bots.export.full',
     permission: 'workspace',

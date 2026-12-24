@@ -45,7 +45,7 @@ export const BOT_MIGRATION_COMMAND_SPECS: CommandSpec[] = [
       'Assigns fresh host IDs and regenerates CLAUDE.md, AGENTS.md, and bot.json on the target Orca.',
       'Writes the archived Home Chat transcript to memory/archive/migrated-home-chat.md, the summary to memory/migration-handoff.md, appends a dated pointer to MEMORY.md, and posts the handoff to Home Chat unless --no-handoff is passed.',
       'Portable automations and Look Around are imported paused by default so nothing runs twice; pass --enable-automations to preserve automation enabled state.',
-      'Re-importing the same bundle is idempotent: it does not duplicate the MEMORY.md pointer line or post the handoff twice.',
+      'Re-importing the same bundle is idempotent: it does not duplicate the MEMORY.md pointer line or post the handoff twice. It puts back missing files and keeps everything that is there, so what you changed since stays.',
       'A file made with `orca bot export --full` needs its key: --key-file names the file that holds it, or - reads it from stdin. Its automations and Look Around always arrive paused, and an import that fails takes back everything it made.',
       'Only import a file you made yourself: it can hold tools, scripts and settings that the new bot then uses.'
     ]
