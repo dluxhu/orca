@@ -1,6 +1,8 @@
 // A full import on this runtime: its bots, stores, agents' conversation folders and chat host.
 import { join } from 'node:path'
+import type { Bot } from '../../shared/bot-types'
 import { OWNER_ACTS_FOR } from '../../shared/bots/bot-acts-for'
+import { parseWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { listStructuredProviderSessionOwnership } from '../native-chat/agent-session-wire/host/structured-provider-session-ownership'
 import { findConflictingStructuredAdoption } from '../native-chat/conversation-adoption/structured-agent-session-history-adoption'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
@@ -17,14 +19,14 @@ import {
 } from './moving/bot-move-chat-placements'
 import { withBotMoveLookAround } from './moving/bot-move-look-around'
 
-/** Closes an adopted chat and drops its record: while that stays, no other chat can adopt it. */
-async function forgetAdoptedChat(runtime: OrcaRuntimeService, sessionId: string): Promise<void> {
-  const host = await requireStructuredHost(runtime)
+type Host = Awaited<ReturnType<typeof requireStructuredHost>>
+
+/** Drops an idle chat's record: while that stays, no other chat can adopt its conversation. */
+async function forgetChatRecord(host: Host, sessionId: string): Promise<void> {
   const record = host.deps.store.getConversation(sessionId)
   if (!record) {
     return
   }
-  await closeBotSession(runtime, sessionId, 'bot-request-refused')
   const forgotten = await host.serialize(sessionId, () =>
     host.deps.store.forgetIdleChat(
       { sessionId, location: record.location, idleBefore: Date.now() },
@@ -34,6 +36,26 @@ async function forgetAdoptedChat(runtime: OrcaRuntimeService, sessionId: string)
   if (forgotten !== true) {
     throw new Error(`the chat ${sessionId} is still in this computer's chat history`)
   }
+}
+
+function conversationHolder(host: Host, agent: Bot['agent'], providerSessionId: string) {
+  return findConflictingStructuredAdoption({
+    agent,
+    providerSessionId,
+    selfSessionId: '',
+    ownership: listStructuredProviderSessionOwnership(host.deps.store.listConversations())
+  })
+}
+
+/** Whether a chat's bot was deleted here: its record stays, but its folder is no workspace now. */
+function leftByDeletedBot(runtime: OrcaRuntimeService, workspaceId: string): boolean {
+  const scope = parseWorkspaceKey(workspaceId)
+  const folders = runtime.requireStore().getFolderWorkspaces?.()
+  return (
+    scope?.type === 'folder' &&
+    folders !== undefined &&
+    !folders.some((folder) => folder.id === scope.folderWorkspaceId)
+  )
 }
 
 export function botFullImportDeps(runtime: OrcaRuntimeService): BotFullImportDeps {
@@ -53,25 +75,31 @@ export function botFullImportDeps(runtime: OrcaRuntimeService): BotFullImportDep
     chats: {
       heldElsewhere: async (chat) => {
         const host = await requireStructuredHost(runtime)
-        return (
-          findConflictingStructuredAdoption({
-            agent: chat.agent,
-            providerSessionId: chat.providerSessionId,
-            selfSessionId: '',
-            ownership: listStructuredProviderSessionOwnership(host.deps.store.listConversations())
-          }) !== null
-        )
+        const holder = conversationHolder(host, chat.agent, chat.providerSessionId)
+        return holder !== null && !leftByDeletedBot(runtime, holder.workspaceId)
       },
       placements: (chat, home) => botMoveChatPlacements(runtime, chat, home, roots),
       placed: (chat, home) => layKimiIndexLine(chat, home, roots),
       adopt: async (bot, sessionId, providerSessionId) => {
+        const host = await requireStructuredHost(runtime)
+        // The conversation's files are the export's own by now, so this record adds nothing to them.
+        const holder = conversationHolder(host, bot.agent, providerSessionId)
+        if (holder && leftByDeletedBot(runtime, holder.workspaceId)) {
+          await forgetChatRecord(host, holder.sessionId)
+        }
         await startBotSession(runtime, bot, {
           sessionId,
           actsFor: { actsFor: [...OWNER_ACTS_FOR] },
           resumeFrom: { providerSessionId }
         })
       },
-      forget: (sessionId) => forgetAdoptedChat(runtime, sessionId),
+      forget: async (sessionId) => {
+        const host = await requireStructuredHost(runtime)
+        if (host.deps.store.getConversation(sessionId)) {
+          await closeBotSession(runtime, sessionId, 'bot-request-refused')
+          await forgetChatRecord(host, sessionId)
+        }
+      },
       note: (input) => noteBotMoveChatJournal(runtime, input),
       ensureHome: (bot) => runtimeBotChats(runtime).ensure(bot.id, 'owner')
     }

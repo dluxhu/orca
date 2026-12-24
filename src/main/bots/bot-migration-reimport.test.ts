@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -96,4 +96,15 @@ it('keeps what the owner changed since the first import, and puts back a missing
     'skills/audit/SKILL.md',
     'skills/flat/SKILL.md'
   ])
+
+  // A file, or a link to one, where whole folders were: they stay, and the import still finishes.
+  await rm(join(home, 'memory'), { recursive: true })
+  await writeFile(join(home, 'memory'), 'my note')
+  if (process.platform !== 'win32') {
+    await rm(join(home, 'skills', 'last'), { recursive: true })
+    await symlink(join(home, 'SOUL.md'), join(home, 'skills', 'last'))
+  }
+  expect((await run()).reimported).toBe(true)
+  expect(await read('memory')).toBe('my note')
+  expect(await read('SOUL.md')).toBe('my soul')
 })

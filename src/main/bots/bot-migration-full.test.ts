@@ -142,7 +142,10 @@ async function exportBot(
           rrule: 'FREQ=DAILY',
           runsIn: 'chat',
           chatSessionId: HOME_CHAT,
-          resultsTo
+          resultsTo,
+          precheck: { command: 'test -f go', timeoutSeconds: 5 },
+          extraAgentArgs: '--verbose',
+          missedRunGraceMinutes: 20_000
         }
       }
     ],
@@ -311,7 +314,7 @@ describe('a full bot export and import', () => {
       chats: 1,
       openItems: 1,
       closedItems: 1,
-      leftOut: ['Wait "Later"']
+      leftOut: ['Wait "Later"', 'Look Around: it is off now, turn it on again']
     })
     for (const title of ['Still open', 'Shipped']) {
       expect(history(newItems, title, 'bot_new')).toEqual(history(oldItems, title, 'bot_old'))
@@ -361,6 +364,21 @@ describe('a full bot export and import', () => {
       }
     }
   )
+
+  it('refuses a file name that is taken, and carries how an automation runs', async () => {
+    const { key } = await exportBot('claude', 'owner')
+    await expect(exportBot()).rejects.toThrow('already exists')
+    const { deps, made } = computer()
+    await importFullBot(deps, { path: file, key })
+    expect(made.automations).toMatchObject([
+      {
+        bot: { resultsTo: 'owner' },
+        precheck: { command: 'test -f go', timeoutSeconds: 5 },
+        extraAgentArgs: '--verbose',
+        missedRunGraceMinutes: 20_000
+      }
+    ])
+  })
 
   it('says what a dry run would bring in and makes nothing', async () => {
     addItems()
@@ -443,6 +461,9 @@ describe('a full bot export and import', () => {
     expect(report.chats).toBe(0)
     expect(report.leftOut).toContain(
       'Home Chat: another chat on this computer already continues it'
+    )
+    expect(report.leftOut).toContain(
+      'The chat automation "Daily check" runs in: it uses the Home Chat now'
     )
     await held.deps.bots.delete({ botId: 'bot_new', deleteFolder: true })
 

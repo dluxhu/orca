@@ -1,4 +1,4 @@
-import { lstat, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import { BOT_AVATAR_FILE } from '../../shared/bot-avatar'
 import {
@@ -83,14 +83,14 @@ export async function writeContainedHomeFile(
   await writeFile(path, content, 'utf8')
 }
 
-/** Like `writeContainedHomeFile`, but a file already there stays: the owner may have edited it. */
+/** Like `writeContainedHomeFile`, but what is already there stays: the owner may have edited it. */
 export async function addContainedHomeFile(
   home: string,
   relPath: string,
   content: string
 ): Promise<void> {
   await assertHomeFilesContained(home, [relPath])
-  if (!(await lstat(join(home, ...relPath.split('/'))).catch(() => null))) {
+  if (!(await heldHomeFile(join(home, ...relPath.split('/')), Buffer.from(content)))) {
     await writeContainedHomeFile(home, relPath, content)
   }
 }
@@ -101,17 +101,16 @@ export async function heldHomeFile(
   targetPath: string,
   bytes: Buffer
 ): Promise<'same' | 'changed' | 'blocked' | null> {
-  if (await lstat(targetPath).catch(() => null)) {
-    const here = await readFile(targetPath).catch(() => null)
+  const held = await lstat(targetPath).catch(() => null)
+  if (held) {
+    const here = held.isFile() ? await readFile(targetPath).catch(() => null) : null
     return here?.equals(bytes) ? 'same' : 'changed'
   }
   let folder = dirname(targetPath)
-  let info = await lstat(folder).catch(() => null)
-  while (!info && folder !== dirname(folder)) {
+  while (!(await lstat(folder).catch(() => null)) && folder !== dirname(folder)) {
     folder = dirname(folder)
-    info = await lstat(folder).catch(() => null)
   }
-  return info?.isFile() ? 'blocked' : null
+  return (await stat(folder).catch(() => null))?.isDirectory() ? null : 'blocked'
 }
 
 export function decodeTextFile(bytes: Buffer): string | null {

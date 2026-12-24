@@ -131,10 +131,6 @@ export async function exportFullBot(
   bot: Bot,
   outputPath: string
 ): Promise<BotFullExportResult> {
-  // Also what stops a key file and an export of one name from becoming the same file.
-  if (await lstat(outputPath).catch(() => null)) {
-    throw new Error(`${outputPath} already exists. Name a new file for the export.`)
-  }
   // The chats are found from the native-chat host's records, so it must be there first.
   await requireStructuredHost(runtime)
   const ownChats = botMoveBotChats(runtime, bot)
@@ -190,6 +186,10 @@ export async function exportFullBot(
 /** Seals everything into `outputPath` and returns the key that opens it, which is kept nowhere. */
 export async function packFullBot(input: FullBotExportInput): Promise<BotFullExportResult> {
   const { bot, home, transcripts, items, work } = input
+  // Also what stops a key file and an export of one name from becoming the same file.
+  if (await lstat(input.outputPath).catch(() => null)) {
+    throw new Error(`${input.outputPath} already exists. Name a new file for the export.`)
+  }
   const homeFiles = await readBotMoveHome(home)
   const { links, emptyFolders } = await linksAndEmptyFolders(home, homeFiles.workspaces)
   const leftOut = [

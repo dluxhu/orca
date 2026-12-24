@@ -143,7 +143,10 @@ export async function importFullBot(
   return withOpenedFullExport(deps.stagingRoot, input, async (staging, manifest, records) => {
     const { record, chats, automations, lookAround, items, work } = records
     const { bot: from, source, notes } = record
-    const leftOut = [...notes.leftOut]
+    const leftOut = [
+      ...notes.leftOut,
+      ...(botLookAround(from).on ? ['Look Around: it is off now, turn it on again'] : [])
+    ]
     const toBring: BotMoveChat[] = []
     for (const chat of chats.chats) {
       if (await deps.chats.heldElsewhere(chat)) {
@@ -250,6 +253,11 @@ export async function importFullBot(
           { bot: made, moveId: importId, index, chatIds: ids },
           leftOut
         )
+        if (automation.chatSessionId && !ids[automation.chatSessionId]) {
+          leftOut.push(
+            `The chat automation "${automation.name}" runs in: it uses the Home Chat now`
+          )
+        }
         if (id) {
           automationIds.set(record.automationIds[index] ?? '', id)
           report.automations.push(automation.name)

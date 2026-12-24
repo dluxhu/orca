@@ -1,6 +1,6 @@
 // `orca bot export --full` and the import of its file. The key only ever sits in the file the owner
 // names: never printed, never an argument.
-import { mkdir, open, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, open, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import type { BotFullExportResult, BotFullImportReport } from '../../shared/bots/bot-migration-full'
 import { resolveCallerFilePath } from '../arguments/caller-file-path'
@@ -17,6 +17,10 @@ const FULL_TIMEOUT_MS = 60 * 60 * 1000
 const FULL_EXPORT_MAGIC = Buffer.from('ORCAMV1\0', 'latin1')
 
 async function isFullBotExport(path: string): Promise<boolean> {
+  // A pipe gives its bytes once, and the plain import still has to read them.
+  if (!(await stat(path).catch(() => null))?.isFile()) {
+    return false
+  }
   const handle = await open(path, 'r').catch(() => null)
   if (!handle) {
     return false
