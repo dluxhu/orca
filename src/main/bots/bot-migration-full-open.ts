@@ -14,22 +14,18 @@ import {
 } from './moving/bot-move-package'
 import { readBotMovePackage } from './moving/bot-move-package-read'
 
-function importFailure(error: BotMovePackageError): Error {
-  switch (error.code) {
-    case 'bot-move-package-missing':
-      return new Error('The file could not be found.')
-    case 'bot-move-package-schema-mismatch':
-      return new Error(
-        'The file was made by an Orca that keeps items in another format. Update both Orcas to the same version, then export again.'
-      )
-    case 'bot-move-package-size-limit':
-      return new Error('The file is over the 2 GiB limit.')
-    default:
-      return new Error(
-        'The file did not open: the key is wrong, or the file is damaged or was changed. Nothing was imported.'
-      )
-  }
+const FAILURES: Partial<Record<BotMovePackageError['code'], string>> = {
+  'bot-move-package-missing': 'The file could not be found.',
+  'bot-move-package-schema-mismatch':
+    'The file was made by an Orca that keeps items in another format. Update both Orcas to the same version, then export again.',
+  'bot-move-package-size-limit': 'The file is over the 2 GiB limit.'
 }
+
+const importFailure = (error: BotMovePackageError): Error =>
+  new Error(
+    FAILURES[error.code] ??
+      'The file did not open: the key is wrong, or the file is damaged or was changed. Nothing was imported.'
+  )
 
 const openStagings = new Set<string>()
 

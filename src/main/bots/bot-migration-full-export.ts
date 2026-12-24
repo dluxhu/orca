@@ -1,10 +1,12 @@
 // `orca bot export --full`: everything the bot has, in one file sealed under a fresh key. The bot
 // itself is only read. Packed as a bot move packs it (`moving/`), with the bot's settings beside.
-import { lstat, readdir } from 'node:fs/promises'
+import { lstat, readdir, readFile } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
+import * as z from 'zod'
 import type { Bot } from '../../shared/bot-types'
 import type { BotFullExportResult } from '../../shared/bots/bot-migration-full'
+import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { botTurns } from './bot-automation-sessions'
 import { botHomeFolder } from './bot-home'
@@ -16,7 +18,7 @@ import {
   countBotItemRows
 } from './bot-migration-full-record'
 import { requireStructuredHost } from './bot-structured-host'
-import { readBotToolServers } from './bot-tools-file'
+import { botToolsPath } from './bot-tools-path'
 import { botMoveAutomations, type BotMoveAutomation } from './moving/bot-move-automations'
 import { botMoveChatJournalEntries } from './moving/bot-move-chat-journal-runtime'
 import type { BotMoveChats } from './moving/bot-move-chats'
@@ -50,11 +52,21 @@ async function homeLinks(home: string, workspaces: readonly string[]): Promise<s
   return links.sort()
 }
 
+const ToolSignInsSchema = lazyZodSchema(() =>
+  z.object({ servers: z.array(z.object({ name: z.string(), credential: z.string().optional() })) })
+)
+
 /** Tools whose sign-in or saved headers stay sealed on this computer. */
 async function toolsToSignIn(home: string): Promise<string[]> {
-  // The file goes along as it is; one that doesn't parse only has no list here.
-  const servers = await readBotToolServers(home).catch(() => [])
-  return servers.flatMap((server) => (server.credential ? [`Tool ${server.name}`] : []))
+  try {
+    const { servers } = ToolSignInsSchema.parse(
+      JSON.parse(await readFile(botToolsPath(home), 'utf8'))
+    )
+    return servers.flatMap(({ name, credential }) => (credential ? [`Tool ${name}`] : []))
+  } catch {
+    // No tools, or a file that doesn't parse: it goes along as it is, without a list here.
+    return []
+  }
 }
 
 function appsToSignIn(bot: Bot): string[] {
@@ -242,12 +254,10 @@ export async function packFullBot(input: FullBotExportInput): Promise<BotFullExp
 }
 
 function exportFailure(error: BotMovePackageError, name: string): Error {
-  switch (error.code) {
-    case 'bot-move-package-changed':
-      return new Error(`A file of ${name} changed while it was read; try again.`)
-    case 'bot-move-package-size-limit':
-      return new Error(`${name} is too big to export: at most 2 GiB and 100,000 files.`)
-    default:
-      return error
+  if (error.code === 'bot-move-package-changed') {
+    return new Error(`A file of ${name} changed while it was read; try again.`)
   }
+  return error.code === 'bot-move-package-size-limit'
+    ? new Error(`${name} is too big to export: at most 2 GiB and 100,000 files.`)
+    : error
 }

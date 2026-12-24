@@ -162,8 +162,8 @@ function computer(over: Partial<BotFullImportDeps['chats']> = {}) {
   const bot = () => ({ ...makeBot(), id: 'bot_new', name: 'Atlas', folder: 'atlas' })
   const deps: BotFullImportDeps = {
     bots: {
-      create: async (input) => {
-        const created = { ...bot(), agent: input.agent }
+      create: async ({ agent = 'claude' }) => {
+        const created: Bot = { ...bot(), agent }
         await writeBotHome(localBotHomeFilesystem, newHome, created)
         made.bots.push(created.id)
         return created
@@ -247,7 +247,7 @@ function addItems(): void {
     ).uid
   add('Still open')
   const closed = add('Shipped')
-  oldItems.comment(closed, 'Merged and checked', ACTOR, [{ kind: 'owner' }])
+  oldItems.comment(closed, 'Merged and checked', ACTOR)
   oldItems.close(closed, 'done', 'All green', ACTOR, [{ kind: 'owner' }])
   oldWork.bind({
     botId: 'bot_old',

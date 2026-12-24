@@ -9,7 +9,7 @@ import type { AutomationBotTarget } from '../../../shared/automation-bot-target'
 import type { Bot } from '../../../shared/bot-types'
 import { BotAgentSetupSchema } from '../../../shared/bots/bot-agent-setup'
 
-const ResultPlaceSchema = { ref: z.string().optional(), label: z.string().optional() }
+const resultPlaceFields = () => ({ ref: z.string().optional(), label: z.string().optional() })
 
 export const BotMoveAutomationSchema = lazyZodSchema(() =>
   z.object({
@@ -22,9 +22,9 @@ export const BotMoveAutomationSchema = lazyZodSchema(() =>
     /** With runsIn 'chat': the old chat's id, which the unpack maps to its moved chat. */
     chatSessionId: z.string().max(200).optional(),
     resultsTo: z.union([
-      z.enum(['chat', 'none', 'thread']),
-      z.object({ channel: z.string(), ...ResultPlaceSchema }),
-      z.object({ linearIssue: z.string(), ...ResultPlaceSchema })
+      z.enum(['chat', 'none', 'thread', 'owner']),
+      z.object({ channel: z.string(), ...resultPlaceFields() }),
+      z.object({ linearIssue: z.string(), ...resultPlaceFields() })
     ]),
     letBotReact: z.boolean().optional(),
     agentSetup: BotAgentSetupSchema.optional()
