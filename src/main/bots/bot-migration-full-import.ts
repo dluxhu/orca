@@ -119,18 +119,18 @@ export async function importFullBot(
     }
 
     const importId = randomUUID()
-    const undo: BotImportUndo[] = []
+    // Outside the undo: a refused name keeps its own words, and nothing was made yet.
+    const bot = await deps.bots.create({
+      name: report.bot.name,
+      agent: from.agent,
+      ...(from.launch ? { launch: from.launch } : {}),
+      ...(from.permissionMode ? { permissionMode: from.permissionMode } : {}),
+      ...(isUploadAvatar(from.avatar) ? {} : { avatar: from.avatar }),
+      ...(from.avatarColor ? { avatarColor: from.avatarColor } : {}),
+      ...(from.avatarOutfit ? { avatarOutfit: from.avatarOutfit } : {})
+    })
+    const undo: BotImportUndo[] = [() => deps.bots.delete({ botId: bot.id, deleteFolder: true })]
     try {
-      const bot = await deps.bots.create({
-        name: report.bot.name,
-        agent: from.agent,
-        ...(from.launch ? { launch: from.launch } : {}),
-        ...(from.permissionMode ? { permissionMode: from.permissionMode } : {}),
-        ...(isUploadAvatar(from.avatar) ? {} : { avatar: from.avatar }),
-        ...(from.avatarColor ? { avatarColor: from.avatarColor } : {}),
-        ...(from.avatarOutfit ? { avatarOutfit: from.avatarOutfit } : {})
-      })
-      undo.push(() => deps.bots.delete({ botId: bot.id, deleteFolder: true }))
       // Its soul and memory come in the file, so first-run setup never runs.
       await deps.bots.endFirstRun(bot.id)
       const home = botHomeFolder(bot, deps.botsRoot())

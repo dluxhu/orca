@@ -107,21 +107,22 @@ async function exportFullBot({ flags, cwd, client, json }: HandlerContext): Prom
         : `Can't write ${keyFile}.`
     )
   })
-  try {
-    const response = await client.call<BotFullExportResult>(
+  const response = await client
+    .call<BotFullExportResult>(
       'bots.export.full',
       { bot, path: out },
       { timeoutMs: FULL_TIMEOUT_MS }
     )
-    const { key, ...result } = response.result
-    await writeFile(keyFile, `${key}\n`, { mode: 0o600 })
-    printResult({ ...response, result: { ...result, keyFile } }, json, () =>
-      formatFullBotExport(result, keyFile)
-    )
-  } catch (error) {
-    await rm(keyFile, { force: true })
-    throw error
-  }
+    .catch(async (error: unknown) => {
+      await rm(keyFile, { force: true })
+      throw error
+    })
+  // From here on the key exists only here: nothing below may remove it.
+  const { key, ...result } = response.result
+  await writeFile(keyFile, `${key}\n`, { mode: 0o600 })
+  printResult({ ...response, result: { ...result, keyFile } }, json, () =>
+    formatFullBotExport(result, keyFile)
+  )
 }
 
 async function importFullBot(
