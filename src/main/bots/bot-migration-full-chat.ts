@@ -74,11 +74,14 @@ async function holdsSameConversation({
   destination
 }: BotMoveWrittenChat): Promise<boolean> {
   try {
-    const files = isBotMoveFolderChat(agent)
+    const all = isBotMoveFolderChat(agent)
       ? (await readdir(temp, { recursive: true, withFileTypes: true }))
           .filter((entry) => entry.isFile())
           .map((entry) => relative(temp, join(entry.parentPath, entry.name)))
       : ['']
+    // The agent rewrites the small files beside a history as the chat goes on.
+    const histories = all.filter((file) => file.endsWith('.jsonl'))
+    const files = histories.length > 0 ? histories : all
     for (const file of files) {
       if (!(await holdsFile(join(temp, file), join(destination, file)))) {
         return false

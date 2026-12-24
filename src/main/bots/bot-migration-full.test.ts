@@ -457,7 +457,9 @@ describe('a full bot export and import', () => {
   it('leaves out a chat another chat here continues, and fails when no chat can be opened', async () => {
     const { key } = await exportBot()
     const held = computer({ heldElsewhere: async () => true })
+    const preview = await importFullBot(held.deps, { path: file, key, dryRun: true })
     const report = await importFullBot(held.deps, { path: file, key })
+    expect(preview.leftOut).toEqual(report.leftOut)
     expect(report.chats).toBe(0)
     expect(report.leftOut).toContain(
       'Home Chat: another chat on this computer already continues it'
@@ -506,6 +508,10 @@ describe('a full bot export and import', () => {
       )!
       await rm(newHome, { recursive: true, force: true })
       await appendFile(history, 'later\n')
+      const beside = left.find((path) => /(?:summary|state)\.json$/.test(path))
+      if (beside) {
+        await writeFile(beside, '{"updated":true}')
+      }
       expect(await importFullBot(computer().deps, { path: file, key })).toMatchObject({ chats: 1 })
       expect(await readFile(history, 'utf8')).toBe(`${before[left.indexOf(history)]}later\n`)
 

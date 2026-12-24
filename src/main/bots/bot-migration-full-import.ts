@@ -87,6 +87,9 @@ async function makeAutomation(
   }
 }
 
+const chatlessAutomation = (name: string) =>
+  `The chat automation "${name}" runs in: it uses the Home Chat now`
+
 /** An item's link to an automation follows it to its new id; to one that stayed behind, it goes. */
 function relinked(
   links: BotMoveRow[],
@@ -155,6 +158,12 @@ export async function importFullBot(
         toBring.push(chat)
       }
     }
+    const bringing = new Set(toBring.map((chat) => chat.sessionId))
+    leftOut.push(
+      ...automations.flatMap(({ name, chatSessionId }) =>
+        chatSessionId && !bringing.has(chatSessionId) ? [chatlessAutomation(name)] : []
+      )
+    )
     const report: BotFullImportReport = {
       dryRun: input.dryRun === true,
       source,
@@ -253,10 +262,9 @@ export async function importFullBot(
           { bot: made, moveId: importId, index, chatIds: ids },
           leftOut
         )
-        if (automation.chatSessionId && !ids[automation.chatSessionId]) {
-          leftOut.push(
-            `The chat automation "${automation.name}" runs in: it uses the Home Chat now`
-          )
+        const oldChat = automation.chatSessionId
+        if (oldChat && bringing.has(oldChat) && !ids[oldChat]) {
+          leftOut.push(chatlessAutomation(automation.name))
         }
         if (id) {
           automationIds.set(record.automationIds[index] ?? '', id)
