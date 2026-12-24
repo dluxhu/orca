@@ -106,7 +106,7 @@ const exporting = (answers: Answers, interact?: () => Promise<void>) =>
   defineFixture({
     width: 640,
     setup: () => stub(answers),
-    render: () => <BotExportDialog bot={atlas} onClose={() => {}} />,
+    render: () => <BotExportDialog bot={atlas} />,
     ...(interact ? { interact } : {})
   })
 const importing = (answers: Answers, interact?: () => Promise<void>, picked?: string) =>

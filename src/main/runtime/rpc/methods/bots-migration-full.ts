@@ -81,6 +81,9 @@ export const BOT_MIGRATION_FULL_METHODS = [
     params: BotExportFileParams,
     handler: async ({ bot, path }, context): Promise<BotPlainExportResult> => {
       requireOwnComputer(context, 'export')
+      if (await stat(path).catch(() => null)) {
+        throw new InvalidArgumentError(`${path} already exists. Name a new file for the export.`)
+      }
       const { bundle } = await PLAIN_EXPORT.handler({ bot }, context)
       await writeFile(path, `${JSON.stringify(bundle, null, 2)}\n`, {
         mode: 0o600,

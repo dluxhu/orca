@@ -34,6 +34,9 @@ const automations = (t: Translate, count: number): string =>
     defaultValue_one: '{{count}} automation'
   })
 
+const tools = (t: Translate, count: number): string =>
+  t('bots.file.tools', '{{count}} tools', { count, defaultValue_one: '{{count}} tool' })
+
 export function fullContents(
   t: Translate,
   report: Omit<BotFullMigrationReport, 'bot'> | BotFullImportReport
@@ -71,7 +74,9 @@ export function plainImportContents(
     carried: [
       files(t, report.migrated.files),
       openItems(t, report.migrated.items.length),
-      automations(t, report.migrated.automations.length)
+      automations(t, report.migrated.automations.length),
+      // A tool can start a command on this computer.
+      ...(report.migrated.tools.length > 0 ? [tools(t, report.migrated.tools.length)] : [])
     ],
     signInAgain: report.secretsRequired.map(
       ({ target, names }) => `${target}: ${names.join(', ')}`

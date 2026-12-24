@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { FileDown } from 'lucide-react'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
 import { Button } from '@/components/ui/button'
@@ -6,13 +5,12 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
 import { SettingsInsetGroup, SettingsInsetRow } from '../settings-view/BotSettingsRows'
 import { useBotHostLabel } from '../use-bot-host-label'
-import { BotExportDialog } from './BotExportDialog'
+import { openBotFileExport } from './bot-file-open'
 
 /** Computer page › Export. The file is written on the bot's own computer, so only that one offers it. */
 export function BotExportSection({ bot }: { bot: Bot }): React.JSX.Element | null {
   const t = useTranslate()
   const host = useBotHostLabel(bot.hostId)
-  const [open, setOpen] = useState(false)
   if (isWebClientLocation()) {
     return null
   }
@@ -29,13 +27,17 @@ export function BotExportSection({ bot }: { bot: Bot }): React.JSX.Element | nul
         }
         end={
           host ? undefined : (
-            <Button type="button" variant="outline" size="xs" onClick={() => setOpen(true)}>
+            <Button
+              type="button"
+              variant="outline"
+              size="xs"
+              onClick={() => openBotFileExport(bot)}
+            >
               {t('bots.export.open', 'Export…')}
             </Button>
           )
         }
       />
-      {open && <BotExportDialog bot={bot} onClose={() => setOpen(false)} />}
     </SettingsInsetGroup>
   )
 }

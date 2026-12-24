@@ -302,6 +302,10 @@ test('a bot goes to another computer and back in files', async ({
     expect(readFileSync(sealed).includes(key)).toBe(false)
     await page.keyboard.press('Escape')
     await expect(page.getByLabel('Key', { exact: true })).toBeVisible()
+    // Leaving the page it was opened from must not take the key away.
+    await page.evaluate(() => window.__store!.getState().closeSettingsPage())
+    await expect(page.locator('[data-settings-page="computer"]')).toHaveCount(0)
+    await expect(page.getByLabel('Key', { exact: true })).toHaveValue(key)
     await page.getByRole('button', { name: 'Done' }).click()
 
     // Computer B, never paired: the wrong key opens nothing, the right one brings the bot.
@@ -381,7 +385,6 @@ test('a bot goes to another computer and back in files', async ({
       )
       .toContain('Exported everything')
     await pickNext(electronApp, back)
-    await page.evaluate(() => window.__store!.getState().closeSettingsPage())
     await page.locator('[data-bot-new-menu]').first().click()
     await page.getByRole('menuitem', { name: 'From an exported file…' }).click()
     await page.getByRole('button', { name: 'Choose file…' }).click()

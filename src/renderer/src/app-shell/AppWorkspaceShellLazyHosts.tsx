@@ -18,6 +18,7 @@ import { useSidebarResize } from '@/hooks/useSidebarResize'
 import { SidebarToggleIcon } from '@/components/icons/SidebarToggleIcon'
 import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
 import { useBotShareReceiveRequest } from '@/components/bots/sharing/bot-share-receive-open'
+import { useBotFileWindow } from '../components/bots/bot-files/bot-file-open'
 import { useHandToBotRequest } from '@/components/bots/hand-to-bot/hand-to-bot-open'
 import { SlackSetupMount } from '@/components/bots/slack/SlackSetupMount'
 import { DiscordSetupMount } from '@/components/bots/discord/DiscordSetupMount'
@@ -48,6 +49,11 @@ const HandToBotFlow = lazy(() =>
   }))
 )
 const BotTemplatesDialog = lazy(() => import('../components/bots/templates/BotTemplatesDialog'))
+const BotExportDialog = lazy(() =>
+  import('../components/bots/bot-files/BotExportDialog').then((module) => ({
+    default: module.BotExportDialog
+  }))
+)
 const BotImportFileDialog = lazy(() =>
   import('../components/bots/bot-files/BotImportFileDialog').then((module) => ({
     default: module.BotImportFileDialog
@@ -82,11 +88,11 @@ function BotTemplatesMount(): React.JSX.Element | null {
   ) : null
 }
 
-function BotImportFileMount(): React.JSX.Element | null {
-  const open = useAppStoreKey('activeModal', (activeModal) => activeModal === 'bot-import-file')
-  return open ? (
+function BotFileMount(): React.JSX.Element | null {
+  const shown = useBotFileWindow()
+  return shown ? (
     <Suspense fallback={null}>
-      <BotImportFileDialog />
+      {shown.kind === 'export' ? <BotExportDialog bot={shown.bot} /> : <BotImportFileDialog />}
     </Suspense>
   ) : null
 }
@@ -310,7 +316,7 @@ export const BotDialogMounts = memo(function BotDialogMounts(): React.JSX.Elemen
     <>
       <BotShareReceiveMount />
       <BotTemplatesMount />
-      <BotImportFileMount />
+      <BotFileMount />
       <HandToBotMount />
       <SlackSetupMount />
       <DiscordSetupMount />

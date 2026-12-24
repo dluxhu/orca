@@ -1959,7 +1959,9 @@
       "files_one": "{{count}} file",
       "files_other": "{{count}} files",
       "openItems_one": "{{count}} open item",
-      "openItems_other": "{{count}} open items"
+      "openItems_other": "{{count}} open items",
+      "tools_one": "{{count}} tool",
+      "tools_other": "{{count}} tools"
     },
     "folders": {
       "items_one": "{{count}} item",

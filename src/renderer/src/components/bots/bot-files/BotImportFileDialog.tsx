@@ -17,7 +17,6 @@ import { useTranslate } from '@/i18n/use-translate'
 import { readHostBots, refreshBotHost } from '@/lib/bot-catalog'
 import { callBotRpc, type BotOnHost } from '@/lib/bot-hosts'
 import { basename } from '@/lib/path'
-import { appStoreActions } from '@/store/actions'
 import type { BotFullImportReport } from '../../../../../shared/bots/bot-migration-full'
 import type { BotMigrationImportReport } from '../../../../../shared/bots/bot-migration-report'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
@@ -28,6 +27,7 @@ import {
   plainImportContents,
   type BotFileContents
 } from './bot-file-report'
+import { closeBotFileWindow } from './bot-file-open'
 import { BotFileContentsList } from './BotFileContentsList'
 import { BotFileProgress } from './BotFileProgress'
 import { useStepFocus } from './use-step-focus'
@@ -35,7 +35,12 @@ import { useStepFocus } from './use-step-focus'
 const HERE: BotOnHost = { hostId: LOCAL_EXECUTION_HOST_ID }
 
 type Chosen = { path: string; full: boolean }
-type Answer = { bot: { id: string | null; name: string }; contents: BotFileContents }
+type Answer = {
+  bot: { id: string | null; name: string }
+  contents: BotFileContents
+  /** The bot this file made before is still here. */
+  reimported?: boolean
+}
 
 export function BotImportFileDialog(): React.JSX.Element {
   const t = useTranslate()
@@ -54,6 +59,8 @@ export function BotImportFileDialog(): React.JSX.Element {
   const keyId = useId()
   const nameId = useId()
   const working = stage !== 'idle'
+  const addsToHere =
+    preview?.reimported === true && name.trim().toLowerCase() === preview.bot.name.toLowerCase()
 
   const ask = async (file: Chosen, options: { dryRun?: true; name?: string }): Promise<Answer> => {
     const params = { path: file.path, ...options }
@@ -70,7 +77,11 @@ export function BotImportFileDialog(): React.JSX.Element {
       'bots.import.file',
       params
     )
-    return { bot: report.bot, contents: plainImportContents(t, report) }
+    return {
+      bot: report.bot,
+      contents: plainImportContents(t, report),
+      reimported: report.reimported
+    }
   }
 
   const during = async (work: () => Promise<void>): Promise<void> => {
@@ -127,7 +138,7 @@ export function BotImportFileDialog(): React.JSX.Element {
       }
       await refreshBotHost(LOCAL_EXECUTION_HOST_ID).catch(() => {})
       const made = readHostBots(LOCAL_EXECUTION_HOST_ID).find((entry) => entry.id === bot.id)
-      appStoreActions.closeModal()
+      closeBotFileWindow()
       if (made) {
         await openCreatedBot(made)
       }
@@ -147,7 +158,7 @@ export function BotImportFileDialog(): React.JSX.Element {
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && appStoreActions.closeModal()}>
+    <Dialog open onOpenChange={(open) => !open && closeBotFileWindow()}>
       <DialogContent size="form" scrollable busy={working}>
         <DialogHeader>
           <DialogTitle>
@@ -158,12 +169,17 @@ export function BotImportFileDialog(): React.JSX.Element {
             </span>
           </DialogTitle>
           <DialogDescription>
-            {preview
+            {addsToHere
               ? t(
-                  'bots.importFile.previewDescription',
-                  'Its automations and Look Around arrive paused.'
+                  'bots.importFile.againDescription',
+                  'This file already made this bot here. Only its missing files are put back. Change the name to make another bot.'
                 )
-              : t('bots.importFile.description', 'A file made with Export in a bot’s settings.')}
+              : preview
+                ? t(
+                    'bots.importFile.previewDescription',
+                    'Its automations and Look Around arrive paused.'
+                  )
+                : t('bots.importFile.description', 'A file made with Export in a bot’s settings.')}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -174,25 +190,19 @@ export function BotImportFileDialog(): React.JSX.Element {
           }}
         >
           {preview ? (
-            <>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor={nameId}>{t('bots.importFile.name', 'Name')}</Label>
-                <Input
-                  ref={fieldRef}
-                  id={nameId}
-                  value={name}
-                  maxLength={200}
-                  disabled={working}
-                  autoComplete="off"
-                  spellCheck={false}
-                  onChange={(event) => setName(event.target.value)}
-                />
-              </div>
-              <BotFileContentsList
-                label={t('bots.importFile.comesIn', 'Comes in:')}
-                contents={preview.contents}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor={nameId}>{t('bots.importFile.name', 'Name')}</Label>
+              <Input
+                ref={fieldRef}
+                id={nameId}
+                value={name}
+                maxLength={200}
+                disabled={working}
+                autoComplete="off"
+                spellCheck={false}
+                onChange={(event) => setName(event.target.value)}
               />
-            </>
+            </div>
           ) : chosen ? (
             <>
               <div className="flex min-w-0 items-center gap-2">
@@ -237,6 +247,16 @@ export function BotImportFileDialog(): React.JSX.Element {
                 t('bots.importFile.importing', 'Importing. A large bot takes a few minutes.')}
           </BotFileProgress>
           {error && <DialogError>{error}</DialogError>}
+          {preview && (
+            <BotFileContentsList
+              label={
+                addsToHere
+                  ? t('bots.importFile.inFile', 'In the file:')
+                  : t('bots.importFile.comesIn', 'Comes in:')
+              }
+              contents={preview.contents}
+            />
+          )}
           <DialogFooter>
             <DialogCancel />
             <Button

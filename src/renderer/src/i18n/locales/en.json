@@ -35372,7 +35372,9 @@
       "importing": "Importing. A large bot takes a few minutes.",
       "run": "Import",
       "preview": "Preview",
-      "choose": "Choose file…"
+      "choose": "Choose file…",
+      "againDescription": "This file already made this bot here. Only its missing files are put back. Change the name to make another bot.",
+      "inFile": "In the file:"
     },
     "export": {
       "doneTitle": "{{name}} is exported",
@@ -35411,7 +35413,9 @@
       "closedItems_one": "{{count}} closed item",
       "closedItems_other": "{{count}} closed items",
       "automations_one": "{{count}} automation",
-      "automations_other": "{{count}} automations"
+      "automations_other": "{{count}} automations",
+      "tools_one": "{{count}} tool",
+      "tools_other": "{{count}} tools"
     }
   },
   "plugins": {

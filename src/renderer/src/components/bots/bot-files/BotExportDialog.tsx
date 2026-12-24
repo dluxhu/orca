@@ -30,6 +30,7 @@ import {
   plainExportContents,
   type BotFileContents
 } from './bot-file-report'
+import { closeBotFileWindow } from './bot-file-open'
 import { BotFileContentsList } from './BotFileContentsList'
 import { BotFileProgress } from './BotFileProgress'
 import { useStepFocus } from './use-step-focus'
@@ -71,13 +72,7 @@ function CopyChoice(props: { value: Copy; title: string; note: string }): React.
   )
 }
 
-export function BotExportDialog({
-  bot,
-  onClose
-}: {
-  bot: Bot
-  onClose: () => void
-}): React.JSX.Element {
+export function BotExportDialog({ bot }: { bot: Bot }): React.JSX.Element {
   const t = useTranslate()
   const [copy, setCopy] = useState<Copy>('full')
   const [stage, setStage] = useState<'idle' | 'picking' | 'packing'>('idle')
@@ -129,7 +124,7 @@ export function BotExportDialog({
     }
   }
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && closeBotFileWindow()}>
       <DialogContent
         size="form"
         scrollable
@@ -204,7 +199,7 @@ export function BotExportDialog({
           }
         >
           {exported ? (
-            <Button type="button" size="sm" onClick={onClose}>
+            <Button type="button" size="sm" onClick={closeBotFileWindow}>
               {t('bots.export.close', 'Done')}
             </Button>
           ) : (
