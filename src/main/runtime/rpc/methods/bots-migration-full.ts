@@ -2,7 +2,8 @@
 // plain bundle over one request's size. The file stays on this computer, so only its own command and
 // windows may ask.
 import { open, stat, writeFile, type FileHandle } from 'node:fs/promises'
-import { gunzipSync } from 'node:zlib'
+import { promisify } from 'node:util'
+import { gunzip } from 'node:zlib'
 import type { BotPlainExportResult } from '../../../../shared/bots/bot-migration-full'
 import { BOT_MOVE_PACKAGE_MAGIC } from '../../../bots/moving/bot-move-package'
 import {
@@ -50,7 +51,9 @@ async function readBundleFile(path: string): Promise<unknown> {
     }
     const bytes = await handle.readFile()
     const packed = bytes[0] === 0x1f && bytes[1] === 0x8b
-    const text = packed ? gunzipSync(bytes, { maxOutputLength: MAX_BUNDLE_BYTES }) : bytes
+    const text = packed
+      ? await promisify(gunzip)(bytes, { maxOutputLength: MAX_BUNDLE_BYTES })
+      : bytes
     return JSON.parse(text.toString('utf8'))
   } catch (error) {
     throw error instanceof InvalidArgumentError ? error : new InvalidArgumentError(NOT_AN_EXPORT)
