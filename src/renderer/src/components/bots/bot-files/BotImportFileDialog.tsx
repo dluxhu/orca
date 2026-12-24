@@ -1,0 +1,254 @@
+// New bot › From an exported file: the file (and its key), what would come in, then the import.
+import { useId, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { Button } from '@/components/ui/button'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle
+} from '@/components/ui/dialog'
+import { DialogCancel, DialogError } from '@/components/ui/dialog-parts'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { useTranslate } from '@/i18n/use-translate'
+import { readHostBots, refreshBotHost } from '@/lib/bot-catalog'
+import { callBotRpc } from '@/lib/bot-hosts'
+import { basename } from '@/lib/path'
+import { appStoreActions } from '@/store/actions'
+import type { BotFullImportReport } from '../../../../../shared/bots/bot-migration-full'
+import type { BotMigrationImportReport } from '../../../../../shared/bots/bot-migration-report'
+import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
+import { openCreatedBot } from '../bot-create-open'
+import {
+  botFileErrorText,
+  fullContents,
+  plainImportContents,
+  type BotFileContents
+} from './bot-file-report'
+import { BotFileContentsList } from './BotFileContentsList'
+import { BotFileProgress } from './BotFileProgress'
+import { useStepFocus } from './use-step-focus'
+
+const HERE = { hostId: LOCAL_EXECUTION_HOST_ID }
+
+type Chosen = { path: string; full: boolean }
+type Answer = { bot: { id: string | null; name: string }; contents: BotFileContents }
+
+export function BotImportFileDialog(): React.JSX.Element {
+  const t = useTranslate()
+  const [chosen, setChosen] = useState<Chosen | null>(null)
+  const [key, setKey] = useState('')
+  const [name, setName] = useState('')
+  const [preview, setPreview] = useState<Answer | null>(null)
+  const [stage, setStage] = useState<'idle' | 'picking' | 'reading' | 'importing'>('idle')
+  const [error, setError] = useState<string | null>(null)
+  const fieldRef = useRef<HTMLInputElement>(null)
+  // The preview is read first; a refusal goes back to the field it is about.
+  const titleRef = useStepFocus(
+    preview ? `preview ${stage}` : stage,
+    stage === 'idle' && (error || !preview) ? fieldRef : null
+  )
+  const keyId = useId()
+  const nameId = useId()
+  const working = stage !== 'idle'
+
+  const ask = async (file: Chosen, options: { dryRun?: true; name?: string }): Promise<Answer> => {
+    const params = { path: file.path, ...options }
+    if (file.full) {
+      const { report } = await callBotRpc<{ report: BotFullImportReport }>(
+        HERE,
+        'bots.import.full',
+        { ...params, key: key.trim() }
+      )
+      return { bot: report.bot, contents: fullContents(t, report) }
+    }
+    const { report } = await callBotRpc<{ report: BotMigrationImportReport }>(
+      HERE,
+      'bots.import.file',
+      params
+    )
+    return { bot: report.bot, contents: plainImportContents(t, report) }
+  }
+
+  const during = async (work: () => Promise<void>): Promise<void> => {
+    setError(null)
+    try {
+      await work()
+    } catch (failure) {
+      setError(botFileErrorText(failure))
+    } finally {
+      setStage('idle')
+    }
+  }
+
+  const look = async (file: Chosen): Promise<void> => {
+    setStage('reading')
+    const answer = await ask(file, { dryRun: true })
+    setName(answer.bot.name)
+    setPreview(answer)
+  }
+
+  const choose = () =>
+    during(async () => {
+      setStage('picking')
+      const path = await window.api.shell.pickAttachment()
+      if (!path) {
+        return
+      }
+      setChosen(null)
+      setKey('')
+      setStage('reading')
+      const file = {
+        path,
+        ...(await callBotRpc<{ full: boolean }>(HERE, 'bots.import.look', { path }))
+      }
+      setChosen(file)
+      if (!file.full) {
+        await look(file)
+      }
+    })
+
+  const bringIn = () =>
+    during(async () => {
+      if (!chosen || !preview) {
+        return
+      }
+      setStage('importing')
+      const { bot, contents } = await ask(chosen, { name: name.trim() })
+      const foreseen = new Set(preview.contents.leftOut)
+      const news = contents.leftOut.filter((line) => !foreseen.has(line))
+      if (news.length > 0) {
+        toast.warning(t('bots.importFile.also', 'Some of {{name}} was left out', bot), {
+          description: news.join('\n'),
+          duration: Infinity
+        })
+      }
+      await refreshBotHost(LOCAL_EXECUTION_HOST_ID).catch(() => {})
+      const made = readHostBots(LOCAL_EXECUTION_HOST_ID).find((entry) => entry.id === bot.id)
+      appStoreActions.closeModal()
+      if (made) {
+        await openCreatedBot(made)
+      }
+    })
+
+  const submit = (): void => {
+    if (working) {
+      return
+    }
+    if (preview) {
+      void bringIn()
+    } else if (chosen?.full) {
+      void during(() => look(chosen))
+    } else {
+      void choose()
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && appStoreActions.closeModal()}>
+      <DialogContent size="form" scrollable busy={working}>
+        <DialogHeader>
+          <DialogTitle ref={titleRef} tabIndex={-1} className="outline-none">
+            {preview
+              ? t('bots.importFile.previewTitle', 'Import {{name}}?', preview.bot)
+              : t('bots.importFile.title', 'Import a bot from a file')}
+          </DialogTitle>
+          <DialogDescription>
+            {preview
+              ? t(
+                  'bots.importFile.previewDescription',
+                  'Its automations and Look Around arrive paused.'
+                )
+              : t('bots.importFile.description', 'A file made with Export in a bot’s settings.')}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className="flex min-w-0 flex-col gap-3"
+          onSubmit={(event) => {
+            event.preventDefault()
+            submit()
+          }}
+        >
+          {preview ? (
+            <>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor={nameId}>{t('bots.importFile.name', 'Name')}</Label>
+                <Input
+                  ref={fieldRef}
+                  id={nameId}
+                  value={name}
+                  maxLength={200}
+                  disabled={working}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(event) => setName(event.target.value)}
+                />
+              </div>
+              <BotFileContentsList contents={preview.contents} />
+            </>
+          ) : chosen ? (
+            <>
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="min-w-0 flex-1 truncate font-mono text-xs" title={chosen.path}>
+                  {basename(chosen.path)}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="xs"
+                  disabled={working}
+                  onClick={() => void choose()}
+                >
+                  {t('bots.importFile.another', 'Choose another…')}
+                </Button>
+              </div>
+              {chosen.full && (
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor={keyId}>{t('bots.importFile.key', 'Key')}</Label>
+                  <Input
+                    ref={fieldRef}
+                    id={keyId}
+                    type="password"
+                    variant="code"
+                    value={key}
+                    disabled={working}
+                    autoComplete="off"
+                    aria-describedby={`${keyId}-note`}
+                    onChange={(event) => setKey(event.target.value)}
+                  />
+                  <p id={`${keyId}-note`} className="text-xs text-muted-foreground">
+                    {t('bots.importFile.keyNote', 'Shown when the file was exported.')}
+                  </p>
+                </div>
+              )}
+            </>
+          ) : null}
+          <BotFileProgress>
+            {stage === 'reading'
+              ? t('bots.importFile.reading', 'Reading the file.')
+              : stage === 'importing' &&
+                t('bots.importFile.importing', 'Importing. A large bot takes a few minutes.')}
+          </BotFileProgress>
+          {error && <DialogError>{error}</DialogError>}
+          <DialogFooter>
+            <DialogCancel />
+            <Button
+              type="submit"
+              size="sm"
+              disabled={working || (preview ? !name.trim() : chosen?.full === true && !key.trim())}
+            >
+              {preview
+                ? t('bots.importFile.run', 'Import')
+                : chosen?.full
+                  ? t('bots.importFile.preview', 'Preview')
+                  : t('bots.importFile.choose', 'Choose file…')}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

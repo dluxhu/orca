@@ -30,3 +30,10 @@ export const BotFullImportParams = lazyZodSchema(() =>
 export const BotImportFileParams = lazyZodSchema(() =>
   BotMigrationImportParams.omit({ bundle: true }).extend({ path: HostFilePath() })
 )
+
+/** The plain bundle, written where the owner's window says. */
+export const BotExportFileParams = lazyZodSchema(() =>
+  z.strictObject({ bot: z.string().trim().min(1).max(200), path: HostFilePath() })
+)
+
+export const BotImportLookParams = lazyZodSchema(() => z.strictObject({ path: HostFilePath() }))

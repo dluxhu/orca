@@ -1949,6 +1949,18 @@
       "toolValueMissing": "Enter a value for each row, or remove the row.",
       "toolValuesUnmoved": "A tool still holds its saved values. Reopen the bot’s tools to move them."
     },
+    "file": {
+      "automations_one": "{{count}} automation",
+      "automations_other": "{{count}} automations",
+      "chats_one": "{{count}} chat",
+      "chats_other": "{{count}} chats",
+      "closedItems_one": "{{count}} closed item",
+      "closedItems_other": "{{count}} closed items",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "openItems_one": "{{count}} open item",
+      "openItems_other": "{{count}} open items"
+    },
     "folders": {
       "items_one": "{{count}} item",
       "items_other": "{{count}} items",

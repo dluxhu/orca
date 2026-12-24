@@ -103,6 +103,7 @@ export type UISliceContextual = {
     | 'setup-guide'
     | 'feature-wall'
     | 'bot-templates'
+    | 'bot-import-file'
     | 'feature-tips'
     | 'new-workspace-composer'
     | 'confirm-orca-yaml-hooks'

@@ -48,6 +48,11 @@ const HandToBotFlow = lazy(() =>
   }))
 )
 const BotTemplatesDialog = lazy(() => import('../components/bots/templates/BotTemplatesDialog'))
+const BotImportFileDialog = lazy(() =>
+  import('../components/bots/bot-files/BotImportFileDialog').then((module) => ({
+    default: module.BotImportFileDialog
+  }))
+)
 const BotShareReceiveFlow = lazy(() =>
   import('../components/bots/sharing/BotShareReceiveFlow').then((module) => ({
     default: module.BotShareReceiveFlow
@@ -73,6 +78,15 @@ function BotTemplatesMount(): React.JSX.Element | null {
   return open ? (
     <Suspense fallback={null}>
       <BotTemplatesDialog />
+    </Suspense>
+  ) : null
+}
+
+function BotImportFileMount(): React.JSX.Element | null {
+  const open = useAppStoreKey('activeModal', (activeModal) => activeModal === 'bot-import-file')
+  return open ? (
+    <Suspense fallback={null}>
+      <BotImportFileDialog />
     </Suspense>
   ) : null
 }
@@ -296,6 +310,7 @@ export const BotDialogMounts = memo(function BotDialogMounts(): React.JSX.Elemen
     <>
       <BotShareReceiveMount />
       <BotTemplatesMount />
+      <BotImportFileMount />
       <HandToBotMount />
       <SlackSetupMount />
       <DiscordSetupMount />
