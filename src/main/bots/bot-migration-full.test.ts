@@ -1,0 +1,444 @@
+import {
+  access,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile
+} from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import type { Bot } from '../../shared/bot-types'
+import { asRuntime, makeBot } from './bot-finished-chat-close.test-fixture'
+import { localBotHomeFilesystem, writeBotHome } from './bot-home'
+import type { BotItemBotActor } from './bot-items-input'
+import { BotItemsStore } from './bot-items-store'
+import { packFullBot } from './bot-migration-full-export'
+import { importFullBot, type BotFullImportDeps } from './bot-migration-full-import'
+import { BotWorkStore } from './bot-work-store'
+import { botMoveChatPlacements, layKimiIndexLine } from './moving/bot-move-chat-placements'
+import {
+  BOT_MOVE_CHAT_AGENTS,
+  type BotMoveChatAgent,
+  type BotMoveChatRoots
+} from './moving/bot-move-chats'
+
+const HOME_CHAT = 'chat-home'
+const OTHER_CHAT = 'chat-other'
+const ACTOR: BotItemBotActor = { kind: 'bot', botId: 'bot_old', chatId: OTHER_CHAT }
+const ROLLOUT = 'sessions/2026/12/01/rollout-2026-12-01T10-00-00-conv-1.jsonl'
+
+let root: string
+let oldHome: string
+let newHome: string
+let file: string
+let roots: BotMoveChatRoots
+let oldItems: BotItemsStore
+let newItems: BotItemsStore
+let oldWork: BotWorkStore
+let newWork: BotWorkStore
+
+beforeEach(async () => {
+  root = await realpath(await mkdtemp(join(tmpdir(), 'orca-bot-full-')))
+  oldHome = join(root, 'old', 'atlas')
+  newHome = join(root, 'bots', 'atlas')
+  file = join(root, 'atlas.orcabot')
+  await mkdir(oldHome, { recursive: true })
+  roots = {
+    claudeProjects: join(root, 'claude'),
+    grokSessions: join(root, 'grok'),
+    droidSessions: join(root, 'droid'),
+    piSessions: join(root, 'pi', 'sessions'),
+    ompSessions: join(root, 'omp', 'sessions'),
+    kimiSessions: join(root, 'kimi', 'sessions')
+  }
+  oldItems = BotItemsStore.open(':memory:')
+  newItems = BotItemsStore.open(':memory:')
+  oldWork = BotWorkStore.open(':memory:')
+  newWork = BotWorkStore.open(':memory:')
+})
+afterEach(async () => {
+  for (const store of [oldItems, newItems, oldWork, newWork]) {
+    store.dispose()
+  }
+  await rm(root, { recursive: true, force: true })
+})
+
+const oldBot = (agent: BotMoveChatAgent): Bot => ({
+  ...makeBot(HOME_CHAT),
+  id: 'bot_old',
+  name: 'Atlas',
+  folder: 'atlas',
+  agent
+})
+
+/** One conversation as each agent keeps it, naming its folder where the agent records it. */
+async function conversation(agent: BotMoveChatAgent) {
+  const at = join(root, 'source')
+  const write = async (path: string, text: string) => {
+    await mkdir(dirname(join(at, path)), { recursive: true })
+    await writeFile(join(at, path), text)
+    return join(at, path)
+  }
+  const chat = { sessionId: HOME_CHAT, providerSessionId: 'conv-1', agent }
+  if (agent === 'codex') {
+    const sourcePath = await write('rollout.jsonl', '{"type":"session_meta"}\nhello\n')
+    return {
+      ...chat,
+      codexRollouts: [ROLLOUT],
+      files: [{ path: `chat/${HOME_CHAT}/codex/${ROLLOUT}`, sourcePath }]
+    }
+  }
+  if (agent === 'grok' || agent === 'kimi') {
+    const state =
+      agent === 'grok'
+        ? await write('summary.json', JSON.stringify({ info: { cwd: oldHome } }))
+        : await write('state.json', JSON.stringify({ workDir: oldHome }))
+    const history = await write('history.jsonl', 'hello\n')
+    return {
+      ...chat,
+      ...(agent === 'kimi' ? { kimiIndex: { sessionId: 'conv-1', workDir: oldHome } } : {}),
+      files: [
+        { path: `chat/${HOME_CHAT}/session/${state.split(/[\\/]/).at(-1)}`, sourcePath: state },
+        { path: `chat/${HOME_CHAT}/session/history.jsonl`, sourcePath: history }
+      ]
+    }
+  }
+  const header = { type: agent === 'droid' ? 'session_start' : 'session', cwd: oldHome }
+  const sourcePath = await write('t.jsonl', `${JSON.stringify(header)}\nhello\n`)
+  return {
+    ...chat,
+    ...(agent === 'pi' || agent === 'omp' ? { fileName: '2026-12-01_conv-1.jsonl' } : {}),
+    files: [{ path: `chat/${HOME_CHAT}/transcript.jsonl`, sourcePath }]
+  }
+}
+
+async function exportBot(agent: BotMoveChatAgent = 'claude') {
+  const bot = oldBot(agent)
+  await writeBotHome(localBotHomeFilesystem, oldHome, bot)
+  await writeFile(join(oldHome, 'SOUL.md'), 'Watches releases.\n')
+  await writeFile(join(oldHome, 'MEMORY.md'), '- Fridays are quiet.\n')
+  return packFullBot({
+    bot,
+    home: oldHome,
+    outputPath: file,
+    transcripts: [await conversation(agent)],
+    journals: [],
+    automations: [
+      {
+        name: 'Daily check',
+        prompt: 'Check',
+        rrule: 'FREQ=DAILY',
+        runsIn: 'chat',
+        chatSessionId: HOME_CHAT,
+        resultsTo: 'chat'
+      }
+    ],
+    lookAround: { suggestions: [], dismissals: [] },
+    items: oldItems.exportMoveRows('bot_old'),
+    work: oldWork.exportMoveRows('bot_old'),
+    leftOut: ['Wait "Later"']
+  })
+}
+
+/** The new computer: real files and stores, with the bot list and the chat host stood in for. */
+function computer(over: Partial<BotFullImportDeps['chats']> = {}) {
+  const made: {
+    bots: string[]
+    chats: { sessionId: string; conversationId: string }[]
+    automations: unknown[]
+    homes: unknown[]
+  } = { bots: [], chats: [], automations: [], homes: [] }
+  const runtime = asRuntime({
+    resolveStructuredAgentAccountHome: async () => ({
+      variable: 'CODEX_HOME',
+      path: join(root, 'codex')
+    })
+  })
+  const bot = () => ({ ...makeBot(), id: 'bot_new', name: 'Atlas', folder: 'atlas' })
+  const deps: BotFullImportDeps = {
+    bots: {
+      create: async (input) => {
+        const created = { ...bot(), agent: input.agent }
+        await writeBotHome(localBotHomeFilesystem, newHome, created)
+        made.bots.push(created.id)
+        return created
+      },
+      update: async () => bot(),
+      endFirstRun: async () => undefined,
+      setAvatarImage: async () => bot(),
+      setHome: async (_id, _by, chat) => {
+        made.homes.push(chat)
+        return bot()
+      },
+      delete: async () => {
+        await rm(newHome, { recursive: true, force: true })
+        made.bots = []
+        made.automations = []
+        return { deleted: true }
+      }
+    },
+    botsRoot: () => join(root, 'bots'),
+    stagingRoot: join(root, 'staging'),
+    items: () => newItems,
+    work: () => newWork,
+    createAutomation: async (input) => {
+      made.automations.push(input)
+      return { id: 'automation' }
+    },
+    layLookAround: () => undefined,
+    chats: {
+      heldElsewhere: async () => false,
+      placements: (chat, home) => botMoveChatPlacements(runtime, chat, home, roots),
+      placed: (chat, home) => layKimiIndexLine(chat, home, roots),
+      adopt: async (_bot, sessionId, conversationId) => {
+        made.chats.push({ sessionId, conversationId })
+      },
+      forget: async (sessionId) => {
+        made.chats = made.chats.filter((chat) => chat.sessionId !== sessionId)
+      },
+      note: async () => undefined,
+      ensureHome: async () => 'chat-fresh',
+      ...over
+    }
+  }
+  return { deps, made }
+}
+
+const exists = (path: string) =>
+  access(path).then(
+    () => true,
+    () => false
+  )
+
+/** Every file under the folders agents keep conversations in. */
+async function conversationFiles(): Promise<string[]> {
+  const found: string[] = []
+  for (const name of ['claude', 'grok', 'droid', 'pi', 'omp', 'kimi', 'codex']) {
+    const entries = await readdir(join(root, name), { recursive: true, withFileTypes: true }).catch(
+      () => []
+    )
+    found.push(
+      ...entries
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name))
+    )
+  }
+  return found.sort()
+}
+
+function addItems(): void {
+  const add = (title: string) =>
+    oldItems.add(
+      {
+        ownerBotId: 'bot_old',
+        chatId: OTHER_CHAT,
+        source: { kind: 'home', title: null },
+        title,
+        status: 'working',
+        links: [{ kind: 'pr', ref: 'acme/app#7' }],
+        actsFor: [{ kind: 'owner' }]
+      },
+      ACTOR
+    ).uid
+  add('Still open')
+  const closed = add('Shipped')
+  oldItems.comment(closed, 'Merged and checked', ACTOR, [{ kind: 'owner' }])
+  oldItems.close(closed, 'done', 'All green', ACTOR, [{ kind: 'owner' }])
+  oldWork.bind({
+    botId: 'bot_old',
+    address: { source: 'chat', externalId: HOME_CHAT },
+    taskId: 'task_1',
+    dispatchId: 'ctx_1',
+    host: 'local'
+  })
+}
+
+const history = (store: BotItemsStore, title: string, botId: string) => {
+  const rows = store.exportMoveRows(botId)
+  const item = rows.items.find((row) => row.title === title)!
+  return {
+    status: item.status,
+    links: rows.links.filter((link) => link.item_uid === item.uid).map((link) => link.ref),
+    events: rows.events
+      .filter((event) => event.item_uid === item.uid)
+      .map((event) => [event.kind, event.created_at])
+  }
+}
+
+describe('a full bot export and import', () => {
+  it('brings closed items with links and history, work records, files and a paused automation', async () => {
+    addItems()
+    // This computer already has an item 1, so the bot's own numbers move on.
+    newItems.add(
+      {
+        ownerBotId: 'someone',
+        chatId: 'x',
+        source: { kind: 'home', title: null },
+        title: 'Theirs',
+        status: 'working',
+        links: [],
+        actsFor: [{ kind: 'owner' }]
+      },
+      { kind: 'bot', botId: 'someone', chatId: 'x' }
+    )
+    const before = oldItems.exportMoveRows('bot_old')
+    const { key, report } = await exportBot()
+    expect(report).toMatchObject({ chats: 1, openItems: 1, closedItems: 1, workRecords: 1 })
+    expect((await readFile(file)).includes(Buffer.from(key))).toBe(false)
+
+    const { deps, made } = computer()
+    const imported = await importFullBot(deps, { path: file, key })
+    expect(imported).toMatchObject({
+      dryRun: false,
+      bot: { id: 'bot_new', name: 'Atlas' },
+      chats: 1,
+      openItems: 1,
+      closedItems: 1,
+      leftOut: ['Wait "Later"']
+    })
+    for (const title of ['Still open', 'Shipped']) {
+      expect(history(newItems, title, 'bot_new')).toEqual(history(oldItems, title, 'bot_old'))
+    }
+    expect(history(newItems, 'Shipped', 'bot_new')).toMatchObject({
+      status: 'done',
+      links: ['acme/app#7']
+    })
+    const [chat] = made.chats
+    expect(chat!.conversationId).toBe('conv-1')
+    // History only: the task it names stays on the old computer.
+    expect(newWork.exportMoveRows('bot_new')).toMatchObject([
+      { external_id: HOME_CHAT, task_id: 'task_1', closed_at: expect.any(Number) }
+    ])
+    expect(made.automations).toMatchObject([
+      {
+        name: 'Daily check',
+        enabled: false,
+        bot: { botId: 'bot_new', chat: { sessionId: chat!.sessionId } }
+      }
+    ])
+    expect(made.homes).toEqual([{ sessionId: chat!.sessionId, agent: 'claude' }])
+    expect(await readFile(join(newHome, 'SOUL.md'), 'utf8')).toBe('Watches releases.\n')
+    expect(await readFile(join(newHome, 'MEMORY.md'), 'utf8')).toContain('- Fridays are quiet.\n')
+    // The old bot is only read, and the opened copy is gone.
+    expect(oldItems.exportMoveRows('bot_old')).toEqual(before)
+    expect(await readdir(join(root, 'staging'))).toEqual([])
+  })
+
+  it.each(BOT_MOVE_CHAT_AGENTS)(
+    'places a %s chat for the new home and adopts it',
+    async (agent) => {
+      const { key } = await exportBot(agent)
+      const { deps, made } = computer()
+      await importFullBot(deps, { path: file, key })
+      expect(made.chats).toMatchObject([{ conversationId: 'conv-1' }])
+      const texts = await Promise.all(
+        (await conversationFiles()).map((path) => readFile(path, 'utf8'))
+      )
+      const text = texts.join('\n')
+      expect(text).toContain('hello\n')
+      expect(text).not.toContain(JSON.stringify(oldHome))
+      if (agent !== 'codex') {
+        expect(text).toContain(JSON.stringify(newHome))
+      }
+    }
+  )
+
+  it('says what a dry run would bring in and makes nothing', async () => {
+    addItems()
+    const { key } = await exportBot()
+    const { deps, made } = computer()
+    expect(
+      await importFullBot(deps, { path: file, key, dryRun: true, name: 'Atlas 2' })
+    ).toMatchObject({
+      dryRun: true,
+      bot: { id: null, name: 'Atlas 2', folder: null },
+      chats: 1,
+      closedItems: 1,
+      automations: ['Daily check']
+    })
+    expect(made).toEqual({ bots: [], chats: [], automations: [], homes: [] })
+    expect(await conversationFiles()).toEqual([])
+    expect(await exists(newHome)).toBe(false)
+  })
+
+  it('refuses a wrong key and a changed or cut file, making nothing', async () => {
+    const { key } = await exportBot()
+    const { deps, made } = computer()
+    const wrongKey = `${key[0] === 'A' ? 'B' : 'A'}${key.slice(1)}`
+    await expect(importFullBot(deps, { path: file, key: wrongKey })).rejects.toThrow('did not open')
+    const bytes = await readFile(file)
+    const changed = Buffer.from(bytes)
+    changed[Math.floor(changed.length / 2)]! ^= 1
+    await writeFile(file, changed)
+    await expect(importFullBot(deps, { path: file, key })).rejects.toThrow('did not open')
+    await writeFile(file, bytes.subarray(0, -20))
+    await expect(importFullBot(deps, { path: file, key })).rejects.toThrow('did not open')
+    expect(made.bots).toEqual([])
+    expect(await readdir(join(root, 'staging'))).toEqual([])
+  })
+
+  it.skipIf(process.platform === 'win32')(
+    'names links and workspaces and carries neither',
+    async () => {
+      const outside = join(root, 'outside.txt')
+      await writeFile(outside, 'not the bot’s')
+      await mkdir(join(oldHome, 'notes'), { recursive: true })
+      await symlink(outside, join(oldHome, 'notes', 'link.txt'))
+      await mkdir(join(oldHome, 'app', '.git'), { recursive: true })
+      await writeFile(join(oldHome, 'app', 'code.ts'), 'code')
+      const { key, report } = await exportBot()
+      expect(report.leftOut).toEqual(
+        expect.arrayContaining(['Workspace app', 'Link notes/link.txt'])
+      )
+      await importFullBot(computer().deps, { path: file, key })
+      expect(await exists(join(newHome, 'notes', 'link.txt'))).toBe(false)
+      expect(await exists(join(newHome, 'app'))).toBe(false)
+    }
+  )
+
+  it('takes back everything when a late step fails', async () => {
+    addItems()
+    const { key } = await exportBot()
+    const { deps, made } = computer()
+    deps.layLookAround = () => {
+      throw new Error('The disk is full.')
+    }
+    await expect(importFullBot(deps, { path: file, key })).rejects.toThrow(
+      'The disk is full. Nothing was imported.'
+    )
+    expect(made).toMatchObject({ bots: [], chats: [], automations: [] })
+    expect(await conversationFiles()).toEqual([])
+    expect(await exists(newHome)).toBe(false)
+    expect(newItems.exportMoveRows('bot_new')).toEqual({ items: [], links: [], events: [] })
+    // History only: the task it names stays on the old computer.
+    expect(newWork.exportMoveRows('bot_new')).toEqual([])
+    expect(await readdir(join(root, 'staging'))).toEqual([])
+  })
+
+  it('leaves out a chat another chat here continues, and fails when no chat can be opened', async () => {
+    const { key } = await exportBot()
+    const held = computer({ heldElsewhere: async () => true })
+    const report = await importFullBot(held.deps, { path: file, key })
+    expect(report.chats).toBe(0)
+    expect(report.leftOut).toContain(
+      'Home Chat: another chat on this computer already continues it'
+    )
+    await held.deps.bots.delete({ botId: 'bot_new', deleteFolder: true })
+
+    const refused = computer({
+      adopt: async () => {
+        throw new Error('Claude is not signed in.')
+      }
+    })
+    await expect(importFullBot(refused.deps, { path: file, key })).rejects.toThrow(
+      'Claude is not signed in.'
+    )
+    expect(refused.made.bots).toEqual([])
+    expect(await conversationFiles()).toEqual([])
+  })
+})

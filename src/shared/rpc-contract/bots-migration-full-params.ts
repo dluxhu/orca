@@ -1,0 +1,26 @@
+import * as z from 'zod'
+import { lazyZodSchema } from '../schema/lazy-zod-schema'
+
+/** An absolute path on the computer Orca runs on, as its own command or window resolved it. */
+const HostFilePath = () =>
+  z
+    .string()
+    .min(1)
+    .max(4096)
+    .refine((path) => /^(?:[\\/]|[A-Za-z]:[\\/])/.test(path), 'Expected an absolute path')
+
+export const BotFullExportParams = lazyZodSchema(() =>
+  z.strictObject({
+    bot: z.string().trim().min(1).max(200),
+    path: HostFilePath()
+  })
+)
+
+export const BotFullImportParams = lazyZodSchema(() =>
+  z.strictObject({
+    path: HostFilePath(),
+    key: z.string().trim().min(1).max(200),
+    name: z.string().trim().min(1).max(200).optional(),
+    dryRun: z.boolean().optional()
+  })
+)
