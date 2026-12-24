@@ -127,7 +127,16 @@ export function BotImportFileDialog(): React.JSX.Element {
         return
       }
       setStage('importing')
-      const { bot, contents } = await ask(chosen, { name: name.trim() })
+      const typed = name.trim()
+      if (!chosen.full && typed.toLowerCase() !== preview.bot.name.toLowerCase()) {
+        // The file may have made a bot under this name before: then the preview was not about it.
+        const again = await ask(chosen, { dryRun: true, name: typed })
+        if (again.reimported) {
+          setPreview(again)
+          return
+        }
+      }
+      const { bot, contents } = await ask(chosen, { name: typed })
       const foreseen = new Set(preview.contents.leftOut)
       const news = contents.leftOut.filter((line) => !foreseen.has(line))
       if (news.length > 0) {
