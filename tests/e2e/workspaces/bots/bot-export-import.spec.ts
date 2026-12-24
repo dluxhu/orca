@@ -406,6 +406,26 @@ test('a bot goes to another computer and back in files', async ({
     expect(botsOnA.map((bot) => bot.name).sort()).toEqual(['Atlas', 'Atlas back'])
     expect(botsOnA.find((bot) => bot.id === atlas.id)).toMatchObject({ chatSessionId: chat })
 
+    // B's copy is deleted and restored from the file: its chat comes back on the same conversation.
+    await onB('bots.delete', { botId: copy.id, deleteFolder: true })
+    const restored = orca(b, ['bot', 'import', sealed, '--key-file', keyFile])
+    expect(restored.status, restored.text).toBe(0)
+    expect(restored.text).toContain('Chats: 1')
+    const again = (await onB<{ bots: Bot[] }>('bots.list', {})).bots.find(
+      (bot) => bot.name === 'Atlas'
+    )!
+    const resumedBefore = launchArgs(b).length
+    await say(onB, again.chatSessionId!, 'Are you back?')
+    await expect
+      .poll(
+        () =>
+          launchArgs(b)
+            .slice(resumedBefore)
+            .some((args) => args.some((arg) => arg.includes(conversation))),
+        { timeout: 30_000 }
+      )
+      .toBe(true)
+
     // The plain export over one request's size, and a second import that keeps what changed here.
     for (let part = 0; part < 6; part += 1) {
       writeFileSync(path.join(homeA, 'memory', `part-${part}.md`), `${part} `.repeat(150_000))
