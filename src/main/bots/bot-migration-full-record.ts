@@ -41,6 +41,10 @@ export const BotFullExportRecordSchema = lazyZodSchema(() =>
     }),
     /** Home files that can be run, by their path in the home. */
     executables: z.array(z.string()).max(100_000),
+    /** Home folders with nothing in them. */
+    emptyFolders: z.array(z.string()).max(100_000),
+    /** The old id of each entry of record/automations.json: items link to it. */
+    automationIds: z.array(z.string()).max(1000),
     notes: BotFullMigrationNotesSchema
   })
 )

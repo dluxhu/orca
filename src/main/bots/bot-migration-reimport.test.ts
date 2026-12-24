@@ -21,7 +21,9 @@ const bundle = {
     file('SOUL.md', 'first soul'),
     file('MEMORY.md', '- first memory\n'),
     file('memory/notes.md', 'first notes'),
-    file('skills/audit/SKILL.md', 'first skill')
+    file('skills/audit/SKILL.md', 'first skill'),
+    file('skills/flat/SKILL.md', 'first flat skill'),
+    file('skills/last/SKILL.md', 'first last skill')
   ],
   tools: [
     { kind: 'http', name: 'docs', url: 'https://example.com/mcp', requiredHeaders: [] },
@@ -70,6 +72,9 @@ it('keeps what the owner changed since the first import, and puts back a missing
   await writeFile(join(home, 'skills', 'audit', 'SKILL.md'), 'my skill')
   await writeFile(join(home, 'memory', 'migration-handoff.md'), 'my summary')
   await rm(join(home, 'memory', 'notes.md'))
+  await rm(join(home, 'skills', 'last'), { recursive: true })
+  await rm(join(home, 'skills', 'flat'), { recursive: true })
+  await writeFile(join(home, 'skills', 'flat'), 'my file')
   await changeBotToolServers(home, () => [{ name: 'docs', url: 'https://example.com/mine' }])
 
   const report = await run()
@@ -79,10 +84,16 @@ it('keeps what the owner changed since the first import, and puts back a missing
   expect(await read('skills/audit/SKILL.md')).toBe('my skill')
   expect(await read('memory/migration-handoff.md')).toBe('my summary')
   expect(await read('memory/notes.md')).toBe('first notes')
+  expect(await read('skills/flat')).toBe('my file')
+  expect(await read('skills/last/SKILL.md')).toBe('first last skill')
   expect(await readBotToolServers(home)).toEqual([
     { name: 'docs', url: 'https://example.com/mine' }
   ])
   // Look Around too: the owner may have turned it on.
   expect(update).toHaveBeenCalledTimes(1)
-  expect(report.skipped.map((entry) => entry.name)).toEqual(['SOUL.md', 'skills/audit/SKILL.md'])
+  expect(report.skipped.map((entry) => entry.name)).toEqual([
+    'SOUL.md',
+    'skills/audit/SKILL.md',
+    'skills/flat/SKILL.md'
+  ])
 })

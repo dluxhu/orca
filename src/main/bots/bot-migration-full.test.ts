@@ -1,5 +1,6 @@
 import {
   access,
+  appendFile,
   mkdir,
   mkdtemp,
   readdir,
@@ -20,6 +21,7 @@ import { BotItemsStore } from './bot-items-store'
 import { packFullBot } from './bot-migration-full-export'
 import { importFullBot, type BotFullImportDeps } from './bot-migration-full-import'
 import { BotWorkStore } from './bot-work-store'
+import type { BotMoveAutomation } from './moving/bot-move-automations'
 import { botMoveChatPlacements, layKimiIndexLine } from './moving/bot-move-chat-placements'
 import {
   BOT_MOVE_CHAT_AGENTS,
@@ -117,7 +119,10 @@ async function conversation(agent: BotMoveChatAgent) {
   }
 }
 
-async function exportBot(agent: BotMoveChatAgent = 'claude') {
+async function exportBot(
+  agent: BotMoveChatAgent = 'claude',
+  resultsTo: BotMoveAutomation['resultsTo'] = 'chat'
+) {
   const bot = oldBot(agent)
   await writeBotHome(localBotHomeFilesystem, oldHome, bot)
   await writeFile(join(oldHome, 'SOUL.md'), 'Watches releases.\n')
@@ -130,12 +135,15 @@ async function exportBot(agent: BotMoveChatAgent = 'claude') {
     journals: [],
     automations: [
       {
-        name: 'Daily check',
-        prompt: 'Check',
-        rrule: 'FREQ=DAILY',
-        runsIn: 'chat',
-        chatSessionId: HOME_CHAT,
-        resultsTo: 'chat'
+        id: 'auto-old',
+        carried: {
+          name: 'Daily check',
+          prompt: 'Check',
+          rrule: 'FREQ=DAILY',
+          runsIn: 'chat',
+          chatSessionId: HOME_CHAT,
+          resultsTo
+        }
       }
     ],
     lookAround: { suggestions: [], dismissals: [] },
@@ -152,7 +160,8 @@ function computer(over: Partial<BotFullImportDeps['chats']> = {}) {
     chats: { sessionId: string; conversationId: string }[]
     automations: unknown[]
     homes: unknown[]
-  } = { bots: [], chats: [], automations: [], homes: [] }
+    updates: unknown[]
+  } = { bots: [], chats: [], automations: [], homes: [], updates: [] }
   const runtime = asRuntime({
     resolveStructuredAgentAccountHome: async () => ({
       variable: 'CODEX_HOME',
@@ -168,7 +177,10 @@ function computer(over: Partial<BotFullImportDeps['chats']> = {}) {
         made.bots.push(created.id)
         return created
       },
-      update: async () => bot(),
+      update: async (_id, changes) => {
+        made.updates.push(changes)
+        return bot()
+      },
       endFirstRun: async () => undefined,
       setAvatarImage: async () => bot(),
       setHome: async (_id, _by, chat) => {
@@ -188,7 +200,7 @@ function computer(over: Partial<BotFullImportDeps['chats']> = {}) {
     work: () => newWork,
     createAutomation: async (input) => {
       made.automations.push(input)
-      return { id: 'automation' }
+      return { id: 'auto-new' }
     },
     layLookAround: () => undefined,
     chats: {
@@ -322,6 +334,8 @@ describe('a full bot export and import', () => {
       }
     ])
     expect(made.homes).toEqual([{ sessionId: chat!.sessionId, agent: 'claude' }])
+    // The old bot has no Look Around record, which means on.
+    expect(made.updates).toMatchObject([{ lookAround: { on: false } }])
     expect(await readFile(join(newHome, 'SOUL.md'), 'utf8')).toBe('Watches releases.\n')
     expect(await readFile(join(newHome, 'MEMORY.md'), 'utf8')).toContain('- Fridays are quiet.\n')
     // The old bot is only read, and the opened copy is gone.
@@ -361,7 +375,7 @@ describe('a full bot export and import', () => {
       closedItems: 1,
       automations: ['Daily check']
     })
-    expect(made).toEqual({ bots: [], chats: [], automations: [], homes: [] })
+    expect(made).toEqual({ bots: [], chats: [], automations: [], homes: [], updates: [] })
     expect(await conversationFiles()).toEqual([])
     expect(await exists(newHome)).toBe(false)
   })
@@ -376,8 +390,10 @@ describe('a full bot export and import', () => {
     changed[Math.floor(changed.length / 2)]! ^= 1
     await writeFile(file, changed)
     await expect(importFullBot(deps, { path: file, key })).rejects.toThrow('did not open')
-    await writeFile(file, bytes.subarray(0, -20))
-    await expect(importFullBot(deps, { path: file, key })).rejects.toThrow('did not open')
+    for (const damaged of [bytes.subarray(0, -20), Buffer.concat([bytes, Buffer.from('more')])]) {
+      await writeFile(file, damaged)
+      await expect(importFullBot(deps, { path: file, key })).rejects.toThrow('did not open')
+    }
     expect(made.bots).toEqual([])
     expect(await readdir(join(root, 'staging'))).toEqual([])
   })
@@ -440,5 +456,76 @@ describe('a full bot export and import', () => {
     )
     expect(refused.made.bots).toEqual([])
     expect(await conversationFiles()).toEqual([])
+  })
+
+  it.each(BOT_MOVE_CHAT_AGENTS)(
+    'imports again where a deleted bot left its %s conversation, and never takes that file back',
+    async (agent) => {
+      const { key } = await exportBot(agent)
+      await importFullBot(computer().deps, { path: file, key })
+      const left = await conversationFiles()
+      const texts = () => Promise.all(left.map((path) => readFile(path, 'utf8')))
+      const before = await texts()
+      await rm(newHome, { recursive: true, force: true })
+
+      const failing = computer()
+      failing.deps.layLookAround = () => {
+        throw new Error('The disk is full.')
+      }
+      await expect(importFullBot(failing.deps, { path: file, key })).rejects.toThrow('disk')
+      expect(await conversationFiles()).toEqual(left)
+
+      const again = computer()
+      expect(await importFullBot(again.deps, { path: file, key })).toMatchObject({ chats: 1 })
+      expect(again.made.chats).toMatchObject([{ conversationId: 'conv-1' }])
+
+      // The conversation went on after the export: it stays as it is, and the bot starts a new chat.
+      await rm(newHome, { recursive: true, force: true })
+      const history = left.find(
+        (path) => path.endsWith('.jsonl') && !path.includes('session_index')
+      )!
+      await appendFile(history, 'later\n')
+      const third = computer()
+      const report = await importFullBot(third.deps, { path: file, key })
+      expect(report).toMatchObject({ chats: 0, bot: { id: 'bot_new' } })
+      expect(report.leftOut.join()).toContain('already on this computer')
+      expect(await readFile(history, 'utf8')).toBe(`${before[left.indexOf(history)]}later\n`)
+    }
+  )
+
+  it('links items to the new automations, and brings the rest when one can’t be made', async () => {
+    const link = (ref: string) => ({ kind: 'automation' as const, ref })
+    oldItems.add(
+      {
+        ownerBotId: 'bot_old',
+        chatId: OTHER_CHAT,
+        source: { kind: 'home', title: null },
+        title: 'Watched',
+        status: 'working',
+        links: [link('auto-old'), link('auto-gone')],
+        actsFor: [{ kind: 'owner' }]
+      },
+      ACTOR
+    )
+    const { key } = await exportBot('claude', { channel: 'C1' })
+    const { deps, made } = computer()
+    const create = deps.createAutomation
+    deps.createAutomation = async (input) => {
+      if (input.bot.resultsTo !== 'chat') {
+        throw new Error('No such channel.')
+      }
+      return create(input)
+    }
+    const report = await importFullBot(deps, { path: file, key })
+    expect(made.automations).toMatchObject([{ enabled: false, bot: { resultsTo: 'chat' } }])
+    expect(history(newItems, 'Watched', 'bot_new').links).toEqual(['auto-new'])
+    expect(report.leftOut.join()).toContain('No such channel.')
+
+    await rm(newHome, { recursive: true, force: true })
+    await rm(join(root, 'claude'), { recursive: true, force: true })
+    deps.createAutomation = async () => {
+      throw new Error('Automations are off.')
+    }
+    expect(await importFullBot(deps, { path: file, key })).toMatchObject({ automations: [] })
   })
 })

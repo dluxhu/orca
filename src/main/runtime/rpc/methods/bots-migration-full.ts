@@ -1,7 +1,7 @@
 // A full bot export and import, `bots.export.full` and `bots.import.full`, and `bots.import.file` for a
 // plain bundle over one request's size. The file stays on this computer, so only its own command and
 // windows may ask.
-import { open } from 'node:fs/promises'
+import { open, stat } from 'node:fs/promises'
 import {
   BotFullExportParams,
   BotFullImportParams,
@@ -26,13 +26,22 @@ const [, PLAIN_IMPORT] = BOT_MIGRATION_METHODS
 /** The most the command reads from a bundle file. */
 const MAX_BUNDLE_BYTES = 32 * 1024 * 1024
 
+// One answer for every file that isn't a bundle: never a piece of what it holds.
+const NOT_AN_EXPORT = 'This file is not a bot export, or it is damaged.'
+
 async function readBundleFile(path: string): Promise<unknown> {
+  // Before the open, which would wait on a pipe.
+  if (!(await stat(path).catch(() => null))?.isFile()) {
+    throw new InvalidArgumentError(NOT_AN_EXPORT)
+  }
   const handle = await open(path, 'r')
   try {
     if ((await handle.stat()).size > MAX_BUNDLE_BYTES) {
       throw new InvalidArgumentError('The bundle is over 32 MiB.')
     }
     return JSON.parse(await handle.readFile('utf8'))
+  } catch (error) {
+    throw error instanceof InvalidArgumentError ? error : new InvalidArgumentError(NOT_AN_EXPORT)
   } finally {
     await handle.close()
   }
@@ -51,7 +60,7 @@ export const BOT_MIGRATION_FULL_METHODS = [
         bundle: await readBundleFile(path)
       })
       if (!params.success) {
-        throw new InvalidArgumentError('The bundle file is not one `orca bot export` made.')
+        throw new InvalidArgumentError(NOT_AN_EXPORT)
       }
       return PLAIN_IMPORT.handler(params.data, context)
     }

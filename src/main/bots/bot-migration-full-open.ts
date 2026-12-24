@@ -1,6 +1,6 @@
 // Opens a full export's sealed file for an import, and removes the opened copy again.
 import { randomUUID } from 'node:crypto'
-import { readdir, rm } from 'node:fs/promises'
+import { readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
   botFullExportRowSchemas,
@@ -40,6 +40,10 @@ export async function withOpenedFullExport<T>(
     records: BotFullExportRecords
   ) => Promise<T>
 ): Promise<T> {
+  const info = await stat(input.path).catch(() => null)
+  if (!info?.isFile()) {
+    throw new Error(info ? 'That is not a file.' : FAILURES['bot-move-package-missing'])
+  }
   for (const name of await readdir(stagingRoot).catch(() => [])) {
     const left = join(stagingRoot, name)
     if (!openStagings.has(left)) {

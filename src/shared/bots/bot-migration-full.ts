@@ -2,7 +2,20 @@
 import * as z from 'zod'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
-const Lines = () => z.array(z.string().max(2000)).max(10_000)
+/** Calls a bot's own chat is refused: the host must learn which chat asks, so each names its caller. */
+export const BOT_MIGRATION_METHOD_NAMES = [
+  'bots.export',
+  'bots.import',
+  'bots.import.file',
+  'bots.export.full',
+  'bots.import.full'
+] as const
+
+export const BOT_MIGRATION_MAX_LINES = 10_000
+export const BOT_MIGRATION_MAX_LINE_CHARS = 2000
+
+const Lines = () =>
+  z.array(z.string().max(BOT_MIGRATION_MAX_LINE_CHARS)).max(BOT_MIGRATION_MAX_LINES)
 
 /** What only the exporting computer can say; the counts are read from the file itself. */
 export const BotFullMigrationNotesSchema = lazyZodSchema(() =>

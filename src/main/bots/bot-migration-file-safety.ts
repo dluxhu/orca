@@ -1,4 +1,4 @@
-import { lstat, mkdir, realpath, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import { BOT_AVATAR_FILE } from '../../shared/bot-avatar'
 import {
@@ -93,6 +93,25 @@ export async function addContainedHomeFile(
   if (!(await lstat(join(home, ...relPath.split('/'))).catch(() => null))) {
     await writeContainedHomeFile(home, relPath, content)
   }
+}
+
+/** What a second import finds where a file goes: the same file, one the owner changed, or a file where
+ *  its folder was; null when the place is free. */
+export async function heldHomeFile(
+  targetPath: string,
+  bytes: Buffer
+): Promise<'same' | 'changed' | 'blocked' | null> {
+  if (await lstat(targetPath).catch(() => null)) {
+    const here = await readFile(targetPath).catch(() => null)
+    return here?.equals(bytes) ? 'same' : 'changed'
+  }
+  let folder = dirname(targetPath)
+  let info = await lstat(folder).catch(() => null)
+  while (!info && folder !== dirname(folder)) {
+    folder = dirname(folder)
+    info = await lstat(folder).catch(() => null)
+  }
+  return info?.isFile() ? 'blocked' : null
 }
 
 export function decodeTextFile(bytes: Buffer): string | null {

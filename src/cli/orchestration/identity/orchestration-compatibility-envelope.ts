@@ -5,6 +5,7 @@ import {
   BOT_ITEM_READ_METHOD_NAMES,
   BOT_ITEM_WRITE_METHOD_NAMES
 } from '../../../shared/bots/bot-items'
+import { BOT_MIGRATION_METHOD_NAMES } from '../../../shared/bots/bot-migration-full'
 import { CONNECTOR_POST_METHOD_NAMES } from '../../../shared/connectors/connector-action-metadata'
 import type { RuntimeOrchestrationEnvelope } from '../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 
@@ -42,7 +43,8 @@ const SESSION_EVIDENCE_METHODS: ReadonlySet<string> = new Set([
   'automation.update',
   'bots.update',
   ...BOT_ITEM_WRITE_METHOD_NAMES,
-  ...CONNECTOR_POST_METHOD_NAMES
+  ...CONNECTOR_POST_METHOD_NAMES,
+  ...BOT_MIGRATION_METHOD_NAMES
 ])
 
 const BOT_ITEM_READS: ReadonlySet<string> = new Set(BOT_ITEM_READ_METHOD_NAMES)

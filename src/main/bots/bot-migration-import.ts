@@ -1,6 +1,6 @@
 // Host-side Orca-to-Orca bot import: recreates a bot on the target Orca from a migration bundle,
 // regenerating Orca-owned files, remapping references, and returning a structured import report.
-import { chmod, lstat, mkdir, readFile, realpath, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, realpath, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { AutomationBotResultsTo } from '../../shared/automation-bot-target'
 import type { BotToolServer } from '../../shared/bot-tools'
@@ -16,7 +16,11 @@ import {
 import type { BotController } from './bot-controller'
 import { botHomeFolder } from './bot-home'
 import type { BotItemsStore } from './bot-items-store'
-import { assertReimportStaysInHome, isTargetContained } from './bot-migration-file-safety'
+import {
+  assertReimportStaysInHome,
+  heldHomeFile,
+  isTargetContained
+} from './bot-migration-file-safety'
 import { buildMigrationDryRunReport } from './bot-migration-dry-run'
 import {
   applyOrRecordBotMigrationHandoff,
@@ -170,17 +174,16 @@ export async function importBotMigrationBundle(
         continue
       }
       const bytes = Buffer.from(file.content, file.encoding === 'base64' ? 'base64' : 'utf8')
-      if (reimported && (await lstat(targetPath).catch(() => null))) {
-        // Imported before, so what differs is the owner's; MEMORY.md always does, by its pointer line.
-        const here = await readFile(targetPath).catch(() => null)
-        if (file.path !== 'MEMORY.md' && !here?.equals(bytes)) {
-          skipped.push({
-            kind: 'file',
-            name: file.path,
-            reason: 'kept as it is here: it changed since the first import'
-          })
-        }
-      } else {
+      const held = reimported ? await heldHomeFile(targetPath, bytes) : null
+      // MEMORY.md always differs, by its pointer line.
+      if (held === 'blocked' || (held === 'changed' && file.path !== 'MEMORY.md')) {
+        skipped.push({
+          kind: 'file',
+          name: file.path,
+          reason: 'kept as it is here: it changed since the first import'
+        })
+      }
+      if (!held) {
         await mkdir(dirname(targetPath), { recursive: true })
         await writeFile(targetPath, bytes)
         if (file.executable && process.platform !== 'win32') {

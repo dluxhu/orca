@@ -1,13 +1,15 @@
 // Brings one chat of a full export into Orca as a real chat, or takes all of it back.
 import { randomUUID } from 'node:crypto'
-import { join } from 'node:path'
+import { readdir, rm } from 'node:fs/promises'
+import { join, relative } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
 import {
   publishBotMoveChat,
   unpublishBotMoveChat,
   type BotMoveWrittenChat
 } from './moving/bot-move-chat-publish'
-import type { BotMoveChat } from './moving/bot-move-chats'
+import { isBotMoveFolderChat, type BotMoveChat } from './moving/bot-move-chats'
+import { sha256OfFile } from './moving/bot-move-package'
 
 export type BotFullImportChatDeps = {
   /** True while another chat on this computer holds the conversation: two writers would split it. */
@@ -48,6 +50,34 @@ export async function takeBackBotImport(undo: BotImportUndo[]): Promise<string[]
   return failed
 }
 
+/** Another version of the conversation is where this one goes: it stays, and this chat is left out. */
+export class ConversationAlreadyHere extends Error {}
+
+/** Whether the conversation is already here byte for byte, as after its bot was deleted here. */
+async function holdsSameConversation({
+  agent,
+  temp,
+  destination
+}: BotMoveWrittenChat): Promise<boolean> {
+  try {
+    const files = isBotMoveFolderChat(agent)
+      ? (await readdir(temp, { recursive: true, withFileTypes: true }))
+          .filter((entry) => entry.isFile())
+          .map((entry) => relative(temp, join(entry.parentPath, entry.name)))
+      : ['']
+    for (const file of files) {
+      if (
+        (await sha256OfFile(join(temp, file))) !== (await sha256OfFile(join(destination, file)))
+      ) {
+        return false
+      }
+    }
+    return true
+  } catch {
+    return false
+  }
+}
+
 /** Places one chat's conversation and adopts it as the bot's; a refusal leaves nothing of it. */
 export async function bringFullImportChat(
   deps: BotFullImportChatDeps,
@@ -73,6 +103,17 @@ export async function bringFullImportChat(
         oldHome: to.oldHome,
         newHome: to.home,
         owned: async () => undefined
+      }).catch(async (error: unknown) => {
+        if (!(error instanceof Error && error.message === 'bot-move-transcript-exists')) {
+          throw error
+        }
+        if (written.folderMade || !(await holdsSameConversation(written))) {
+          throw new ConversationAlreadyHere(
+            'another version of its conversation is already on this computer'
+          )
+        }
+        // Never this import's, so an undo leaves it.
+        await rm(written.temp, { recursive: true, force: true })
       })
     }
     await deps.placed(chat, to.home)
@@ -89,7 +130,13 @@ export async function bringFullImportChat(
     })
     return { sessionId, undo }
   } catch (error) {
-    await takeBackBotImport(undo)
-    throw error
+    const left = await takeBackBotImport(undo)
+    if (left.length === 0) {
+      throw error
+    }
+    throw new Error(
+      `${error instanceof Error ? error.message : String(error)} (not taken back: ${left.join('; ')})`,
+      { cause: error }
+    )
   }
 }
