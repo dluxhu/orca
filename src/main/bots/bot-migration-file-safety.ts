@@ -1,5 +1,5 @@
-import { realpath } from 'node:fs/promises'
-import { dirname, isAbsolute, relative } from 'node:path'
+import { lstat, mkdir, realpath, writeFile } from 'node:fs/promises'
+import { dirname, isAbsolute, join, relative } from 'node:path'
 
 export const REFUSED_SECRET_FILE =
   /^(\.env.*|auth\.json|(openclaw|clawdbot|moltbot)\.json|auth-profiles.*|.*\.(pem|key|p12|keychain|keychain-db|sqlite|db|db-wal|db-shm)|.*(secret|token|credential|password).*)$/i
@@ -29,9 +29,32 @@ export async function isTargetContained(homeReal: string, targetPath: string): P
     if (resolved !== null) {
       return resolved === homeReal || isWithinHome(homeReal, resolved)
     }
+    // A link that leads nowhere yet: a write would create its target, wherever that is.
+    if (await lstat(probe).catch(() => null)) {
+      return false
+    }
     probe = dirname(probe)
   }
   return true
+}
+
+export async function isHomeFileContained(home: string, relPath: string): Promise<boolean> {
+  const homeReal = await realpath(home).catch(() => home)
+  return isTargetContained(homeReal, join(home, ...relPath.split('/')))
+}
+
+/** Writes a file Orca itself adds to the home, refusing one a link leads out of it. */
+export async function writeContainedHomeFile(
+  home: string,
+  relPath: string,
+  content: string
+): Promise<void> {
+  if (!(await isHomeFileContained(home, relPath))) {
+    throw new Error(`${relPath} leads outside the bot's home through a link, so it wasn't written.`)
+  }
+  const path = join(home, ...relPath.split('/'))
+  await mkdir(dirname(path), { recursive: true })
+  await writeFile(path, content, 'utf8')
 }
 
 export function decodeTextFile(bytes: Buffer): string | null {

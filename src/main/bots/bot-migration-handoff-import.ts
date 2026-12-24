@@ -2,8 +2,8 @@
 // migration-handoff.md, appends a dated pointer line to MEMORY.md, and posts the handoff
 // into the target bot's Home Chat idempotently.
 import { createHash } from 'node:crypto'
-import { access, mkdir, readFile, writeFile } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { access, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
 import {
   BOT_MIGRATION_HANDOFF_PATH,
@@ -12,6 +12,7 @@ import {
   type BotMigrationBundleV1,
   type BotMigrationImportReport
 } from '../../shared/bots/bot-migration-bundle'
+import { isHomeFileContained, writeContainedHomeFile } from './bot-migration-file-safety'
 
 const MAX_HOME_CHAT_HANDOFF_CHARS = 16_000
 
@@ -26,6 +27,9 @@ export type BotMigrationStateMarker = {
 }
 
 export async function readBotMigrationState(home: string): Promise<BotMigrationStateMarker | null> {
+  if (!(await isHomeFileContained(home, BOT_MIGRATION_STATE_PATH))) {
+    return null
+  }
   const path = join(home, ...BOT_MIGRATION_STATE_PATH.split('/'))
   const raw = await readFile(path, 'utf8').catch(() => null)
   if (!raw) {
@@ -90,9 +94,11 @@ export async function writeBotMigrationState(
   home: string,
   state: BotMigrationStateMarker
 ): Promise<void> {
-  const path = join(home, ...BOT_MIGRATION_STATE_PATH.split('/'))
-  await mkdir(dirname(path), { recursive: true })
-  await writeFile(path, `${JSON.stringify(state, null, 2)}\n`, 'utf8')
+  await writeContainedHomeFile(
+    home,
+    BOT_MIGRATION_STATE_PATH,
+    `${JSON.stringify(state, null, 2)}\n`
+  )
 }
 
 async function chooseNonCollidingPath(home: string, defaultRelPath: string): Promise<string> {
@@ -238,9 +244,7 @@ export async function applyBotMigrationHandoff(
     chosenTranscriptRel =
       priorArtifacts?.transcriptPath ??
       (await chooseNonCollidingPath(home, BOT_MIGRATION_TRANSCRIPT_PATH))
-    const transcriptPath = join(home, ...chosenTranscriptRel.split('/'))
-    await mkdir(dirname(transcriptPath), { recursive: true })
-    await writeFile(transcriptPath, `${transcript}\n`, 'utf8')
+    await writeContainedHomeFile(home, chosenTranscriptRel, `${transcript}\n`)
     transcriptArchived = true
   }
 
@@ -250,9 +254,7 @@ export async function applyBotMigrationHandoff(
     chosenSummaryRel =
       priorArtifacts?.summaryPath ??
       (await chooseNonCollidingPath(home, BOT_MIGRATION_HANDOFF_PATH))
-    const summaryPath = join(home, ...chosenSummaryRel.split('/'))
-    await mkdir(dirname(summaryPath), { recursive: true })
-    await writeFile(summaryPath, `${summary}\n`, 'utf8')
+    await writeContainedHomeFile(home, chosenSummaryRel, `${summary}\n`)
     summaryWritten = true
   }
 
@@ -264,7 +266,7 @@ export async function applyBotMigrationHandoff(
     const currentMemory = await readFile(memoryPath, 'utf8').catch(() => '')
     const updated = appendMigrationMemoryPointer(currentMemory, pointerLine)
     if (updated.appended) {
-      await writeFile(memoryPath, updated.content, 'utf8')
+      await writeContainedHomeFile(home, 'MEMORY.md', updated.content)
       memoryPointerAppended = true
     }
   }
