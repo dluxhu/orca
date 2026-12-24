@@ -21,7 +21,12 @@ describe('a moved bot’s automations', () => {
   it('carries the scheduled ones, names the event ones, and leaves waits and other bots’', () => {
     const { carried, eventNames } = botMoveAutomations(
       [
-        automation({ timezoneExplicit: true }),
+        automation({
+          timezoneExplicit: true,
+          precheck: { command: 'test -f go', timeoutSeconds: 5 },
+          extraAgentArgs: '--verbose',
+          missedRunGraceMinutes: 30
+        }),
         automation({
           name: 'In chat',
           bot: {
@@ -46,7 +51,10 @@ describe('a moved bot’s automations', () => {
         rrule: 'FREQ=DAILY;BYHOUR=9',
         timezone: 'Europe/Budapest',
         runsIn: 'new',
-        resultsTo: 'chat'
+        resultsTo: 'chat',
+        precheck: { command: 'test -f go', timeoutSeconds: 5 },
+        extraAgentArgs: '--verbose',
+        missedRunGraceMinutes: 30
       },
       {
         name: 'In chat',

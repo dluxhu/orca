@@ -9,6 +9,7 @@ import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { closeBotSession, runtimeBotChats, startBotSession } from './bot-chat-session'
 import { botsRootFolder } from './bot-home'
+import { ConversationAlreadyHere } from './bot-migration-full-chat'
 import type { BotFullImportDeps } from './bot-migration-full-import'
 import { requireStructuredHost } from './bot-structured-host'
 import { noteBotMoveChatJournal } from './moving/bot-move-chat-journal-runtime'
@@ -85,7 +86,9 @@ export function botFullImportDeps(runtime: OrcaRuntimeService): BotFullImportDep
         // The conversation itself is in place by now; only one chat's record may name it.
         const holder = conversationHolder(host, bot.agent, providerSessionId)
         if (holder && leftByDeletedBot(runtime, holder.workspaceId)) {
-          await forgetChatRecord(host, holder.sessionId)
+          await forgetChatRecord(host, holder.sessionId).catch(() => {
+            throw new ConversationAlreadyHere('the chat of a deleted bot still holds it')
+          })
         }
         await startBotSession(runtime, bot, {
           sessionId,
