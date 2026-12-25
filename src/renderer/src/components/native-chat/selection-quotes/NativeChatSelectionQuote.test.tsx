@@ -100,7 +100,8 @@ describe('NativeChatSelectionQuote', () => {
     expect(screen.getByRole('button', { name: 'Add to Chat' })).toBeTruthy()
 
     releaseSelection(screen.getByTestId('first'), screen.getByTestId('next'))
-    expect(screen.queryByRole('button', { name: 'Add to Chat' })).toBeNull()
+    // The part past the reply is left out of the quote.
+    expect(screen.getByRole('button', { name: 'Add to Chat' })).toBeTruthy()
   })
 
   it('adds the quote and remembers the message it came from', () => {
