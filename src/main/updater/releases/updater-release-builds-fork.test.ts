@@ -4,6 +4,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const { netFetchMock } = vi.hoisted(() => ({ netFetchMock: vi.fn() }))
 
 vi.mock('electron', () => ({ net: { fetch: netFetchMock } }))
+vi.mock('../../network/http-client', () => ({
+  getMainHttpClient: () => ({ fetch: netFetchMock, proxySession: () => null })
+}))
 vi.mock('./updater-release-api-token', () => ({
   resolveReleaseApiToken: async () => null,
   rejectReleaseApiToken: () => {}
