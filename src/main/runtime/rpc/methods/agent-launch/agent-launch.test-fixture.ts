@@ -80,6 +80,10 @@ export function runtimeStub(options: AgentLaunchRuntimeStubOptions = {}) {
     })
   )
   return {
+    answerLayoutWrite: vi.fn(async (request: () => Promise<object>) => ({
+      ...(await request()),
+      frameSeq: 1
+    })),
     getClientSettings: vi.fn(() => options.settings ?? STRUCTURED_PREFERENCE),
     requireStore: vi.fn(() => ({
       getSettings: () => options.settings ?? STRUCTURED_PREFERENCE
