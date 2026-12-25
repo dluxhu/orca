@@ -1,0 +1,106 @@
+# Orca @dLux headless server in Docker (Linux x64)
+
+One container runs one Orca instance (`orca serve --supervise`). A Mac's Orca pairs with it over
+a private network (LAN, NetBird, Tailscale) and runs agents in worktrees there.
+
+## What each fork release has
+
+The workflow `.github/workflows/fork-server-release.yml` runs when a fork release is published.
+It builds the server-only tarballs from the release tag (every patch, like the macOS app), smokes
+them, builds the image and proves it (`config/docker/orca-server/smoke.sh`: pairing, a worktree
+terminal that runs `claude` and `codex`, a container recreate), then attaches to the release:
+
+- `orca-server-linux-x64.tar.gz`, `orca-server-linux-arm64.tar.gz`, `orca-server-sha256sums.txt`
+- the image `ghcr.io/dluxhu/orca-server:<version>` (and `:latest`), for example
+  `ghcr.io/dluxhu/orca-server:1.4.306-dlux.3`
+
+For an older tag: `gh workflow run fork-server-release.yml -R dluxhu/orca --ref <tag> -f tag=<tag>`
+(the tag must contain the workflow).
+
+## The image
+
+`config/docker/orca-server/Dockerfile`: ubuntu:24.04, the tarball in `/opt/orca` (`orca` on
+`PATH`), git, Node 24 and npm, the Claude Code and Codex CLIs, build-essential, python3, tini.
+
+- All state is in the `/data` volume: `/data/orca` (Orca's data: pairing, bots, settings) and
+  `/data/home` (the home folder: agent logins, git config, SSH keys, repos). The user is `orca`,
+  uid 1000. A bind mount must be owned by 1000:1000.
+- Environment: `ORCA_PORT` (6768), `ORCA_BIND` (0.0.0.0 inside the container),
+  `ORCA_PAIRING_ADDRESS` (the address clients dial, for example the host's NetBird IP).
+  Serve always runs with `--refuse-public`: clients from public addresses are refused.
+- The in-server updater is off (`/etc/orca/managed-policy.json` has `disableUpdates`), and so is
+  Claude Code's (`DISABLE_AUTOUPDATER=1`). A new fork release means a new image tag.
+
+## Build it yourself
+
+```sh
+tag=v1.4.306-dlux.3
+gh release download "$tag" -R dluxhu/orca -p 'orca-server-linux-x64.tar.gz' -p orca-server-sha256sums.txt
+sha256sum -c --ignore-missing orca-server-sha256sums.txt
+cp orca-server-linux-x64.tar.gz config/docker/orca-server/
+docker build -t orca-server:${tag#v} config/docker/orca-server
+```
+
+## Run one instance
+
+Publish the port only on the private address, never on `0.0.0.0` of the host:
+
+```sh
+NB=100.x.y.z   # the host's NetBird address
+docker run -d --name orca-a --restart unless-stopped \
+  -v orca-a:/data -p "$NB:6768:6768" -e ORCA_PAIRING_ADDRESS="$NB" \
+  ghcr.io/dluxhu/orca-server:1.4.306-dlux.3
+```
+
+A second instance: another name, volume and port, the same inside and outside
+(`--name orca-b -v orca-b:/data -e ORCA_PORT=6769 -p "$NB:6769:6769"`).
+
+## Pair it from the Mac
+
+```sh
+docker exec orca-a orca pair --address "$NB"      # prints an orca://pair link
+# on the Mac:
+orca environment add --name nas-a --pairing-code 'orca://pair?...'
+orca --environment nas-a status
+```
+
+Or paste the link in Orca: Settings → Remote Orca Servers → Add Server. `orca pair devices` and
+`orca pair revoke <id>` (in the container) list and remove paired clients.
+
+## Sign in the agents
+
+```sh
+docker exec -it orca-a claude          # /login, then quit
+docker exec -it orca-a codex login --device-auth
+docker exec -it orca-a bash            # git config, ssh-keygen, clone repos into /data/home
+```
+
+The logins are in `/data/home`, so they survive a recreate.
+
+## Update
+
+```sh
+docker pull ghcr.io/dluxhu/orca-server:<new version>
+docker rm -f orca-a
+docker run -d --name orca-a ... ghcr.io/dluxhu/orca-server:<new version>   # same volume and flags
+```
+
+The pairing, bots, logins and repos stay. Running agents stop with the container.
+
+## Back up the volume
+
+Stop the container so the data is consistent, then archive the volume:
+
+```sh
+docker stop orca-a
+docker run --rm -v orca-a:/data -v "$PWD:/backup" ubuntu:24.04 tar -czf /backup/orca-a-$(date +%F).tgz -C / data
+docker start orca-a
+```
+
+Restore: `docker run --rm -v orca-a:/data -v "$PWD:/backup" ubuntu:24.04 tar -xzf /backup/<file> -C /`.
+The archive holds the agents' logins and Orca's pairing keys: keep it private.
+
+## Not covered
+
+Fork profiles on Linux (one container per instance instead), computer use, browser panes, and
+Playwright browsers in the image.
