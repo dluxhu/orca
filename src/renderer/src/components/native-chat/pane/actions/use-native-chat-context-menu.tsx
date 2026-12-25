@@ -18,9 +18,9 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
-  DropdownMenuTrigger
+  DropdownMenuShortcut
 } from '@/components/ui/dropdown-menu'
+import { DropdownMenuPointAnchor } from '@/components/ui/dropdown-menu-point-anchor'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   copyNativeChatImage,
@@ -29,7 +29,7 @@ import {
 } from '../../media/images/native-chat-image-copy'
 import { isMacPlatform } from '../routing/native-chat-shortcut'
 import { formatOptionalPrimaryShortcutLabel } from '@/lib/keyboard/useShortcutLabel'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { isEditableTarget } from '@/lib/text-input/focus/editable-target'
 import { findEditablePrimarySelectionPasteTarget } from '@/lib/clipboard/primary-selection/primary-selection-paste'
 import { NativeChatCopyOrcaSessionIdMenuItem } from './NativeChatCopyOrcaSessionIdMenuItem'
@@ -50,16 +50,20 @@ import {
 } from './native-chat-context-menu-target'
 import {
   NativeChatContextMenuTargetItems,
-  NativeChatFindMenuItem
+  NativeChatFindMenuItem,
+  NativeChatSelectionCopyMenuItem
 } from './NativeChatContextMenuItems'
 import type { NativeChatFileLinkContext } from '../../links/actions/native-chat-file-link-context'
 import type { NativeChatMessageListHandle } from '../../messages/actions/use-native-chat-reveal-latest'
 import type { NativeChatRewindSurface } from '../../messages/actions/use-native-chat-rewind-host'
 import { useNativeChatStandaloneMenu } from './use-native-chat-standalone-menu'
+import { useNativeChatShownChat } from '../ownership/use-native-chat-shown-chat'
 import type { NativeChatSessionMenuSource } from './use-native-chat-session-context-actions'
 
 type NativeChatContextMenuState = {
   open: boolean
+  /** The chat it was opened in; its targets mean nothing in another one. */
+  shownChat: string | undefined
   point: { x: number; y: number }
   selectedText: string
   canPaste: boolean
@@ -87,7 +91,9 @@ export type UseNativeChatContextMenuArgs = {
 } & NativeChatContextMenuTargetArgs
 
 export type NativeChatContextMenuTargetArgs = {
-  messageListRef?: RefObject<Partial<Pick<NativeChatMessageListHandle, 'messageCopyText'>> | null>
+  messageListRef?: RefObject<Partial<
+    Pick<NativeChatMessageListHandle, 'messageCopyText' | 'messageReplyBot'>
+  > | null>
   /** A function resolves per link, for a transcript whose rows come from several workspaces. */
   fileLinkContext?: NativeChatFileLinkContext | null | NativeChatLinkContextResolver
   rewind?: NativeChatRewindSurface
@@ -106,9 +112,6 @@ export type NativeChatContextMenuActions = {
   canContinueAgentSessionInNewSession: boolean
   onContinueAgentSessionInNewSession: () => void
   onCopyAgentSessionContext: () => void
-  onSetTitle: () => void
-  canClearPaneTitle: boolean
-  onClearPaneTitle: () => void
   onCopyTerminalId: () => void
   onCopyPaneId: () => void
   canCopyAgentSessionId: boolean
@@ -128,9 +131,6 @@ export const emptyNativeChatContextMenuActions: Omit<NativeChatContextMenuAction
   canContinueAgentSessionInNewSession: false,
   onContinueAgentSessionInNewSession: () => {},
   onCopyAgentSessionContext: () => {},
-  onSetTitle: () => {},
-  canClearPaneTitle: false,
-  onClearPaneTitle: () => {},
   onCopyTerminalId: () => {},
   onCopyPaneId: () => {},
   canCopyAgentSessionId: false,
@@ -163,15 +163,17 @@ export function useNativeChatContextMenu({
 } {
   const t = useTranslate()
   const menuOpenedAtRef = useRef(0)
+  const shownChat = useNativeChatShownChat()
   const [state, setState] = useState<NativeChatContextMenuState>({
     open: false,
+    shownChat,
     point: { x: 0, y: 0 },
     selectedText: '',
     canPaste: false,
     target: noNativeChatContextMenuTarget,
     returnFocusTo: null
   })
-  const keybindings = useAppStore((s) => s.keybindings)
+  const keybindings = useAppStoreKey('keybindings')
   const shortcutLabel = formatOptionalPrimaryShortcutLabel('terminal.toggleNativeChat', keybindings)
   const { image, target } = state
   const hasSelection = state.selectedText.trim().length > 0
@@ -186,7 +188,7 @@ export function useNativeChatContextMenu({
   const hasItems =
     hasEditItems || hasSessionItems || chatPane !== undefined || resolveOrcaSessionId !== undefined
 
-  if (!enabled && state.open) {
+  if (state.open && (!enabled || state.shownChat !== shownChat)) {
     setState({ ...state, open: false, image: undefined })
   }
 
@@ -215,6 +217,7 @@ export function useNativeChatContextMenu({
       }
       setState({
         open: true,
+        shownChat,
         point: { x: event.clientX, y: event.clientY },
         selectedText: missesSelection ? '' : selectedText,
         canPaste: isEditableTarget(event.target),
@@ -228,7 +231,7 @@ export function useNativeChatContextMenu({
         })
       })
     },
-    [composerRef, enabled, fileLinkContext, messageListRef, rootRef]
+    [composerRef, enabled, fileLinkContext, messageListRef, rootRef, shownChat]
   )
 
   const setOpen = useCallback((open: boolean) => {
@@ -254,15 +257,10 @@ export function useNativeChatContextMenu({
           composerRef={composerRef}
           enabled={enabled && !(state.open && hasItems)}
         />
-        <DropdownMenuTrigger asChild>
-          <button
-            aria-hidden
-            tabIndex={-1}
-            className="pointer-events-none fixed size-px opacity-0"
-            style={{ left: state.point.x, top: state.point.y }}
-          />
-        </DropdownMenuTrigger>
+        <DropdownMenuPointAnchor {...state.point} />
         <DropdownMenuContent
+          // A swapped-out chat's menu goes at once rather than fading out over the next chat.
+          key={shownChat}
           data-native-chat-context-menu=""
           className="min-w-56"
           sideOffset={0}
@@ -288,15 +286,7 @@ export function useNativeChatContextMenu({
               {t('components.native-chat.composer.copyImage', 'Copy image')}
             </DropdownMenuItem>
           ) : null}
-          {hasSelection ? (
-            <DropdownMenuItem
-              onSelect={() => void window.api.ui.writeClipboardText(state.selectedText)}
-            >
-              <Copy />
-              {t('auto.components.nativeChat.contextMenu.copy', 'Copy')}
-              <DropdownMenuShortcut>{isMacPlatform() ? '⌘C' : 'Ctrl+C'}</DropdownMenuShortcut>
-            </DropdownMenuItem>
-          ) : null}
+          {hasSelection ? <NativeChatSelectionCopyMenuItem text={state.selectedText} /> : null}
           <NativeChatContextMenuTargetItems
             target={target}
             onQuote={(text) => {
@@ -325,7 +315,7 @@ export function useNativeChatContextMenu({
                   <SquareTerminal />
                   {t(
                     'components.tab.bar.SortableTabContextMenu.switchToTerminalView',
-                    'Continue in terminal'
+                    'Continue in Terminal'
                   )}
                   {shortcutLabel ? (
                     <DropdownMenuShortcut>{shortcutLabel}</DropdownMenuShortcut>
@@ -353,7 +343,10 @@ export function useNativeChatContextMenu({
           ) : !chatPane && resolveOrcaSessionId ? (
             <>
               {hasEditItems || hasSessionItems ? <DropdownMenuSeparator /> : null}
-              <NativeChatCopyOrcaSessionIdMenuItem resolveOrcaSessionId={resolveOrcaSessionId} />
+              <NativeChatCopyOrcaSessionIdMenuItem
+                resolveOrcaSessionId={resolveOrcaSessionId}
+                icon={<Copy />}
+              />
             </>
           ) : null}
         </DropdownMenuContent>
@@ -419,8 +412,5 @@ function getNativeChatSelectedText(root: HTMLElement | null): string {
 }
 
 function nodeBelongsToRoot(node: Node | null, root: HTMLElement): boolean {
-  if (!node) {
-    return false
-  }
-  return root.contains(node)
+  return node !== null && root.contains(node)
 }

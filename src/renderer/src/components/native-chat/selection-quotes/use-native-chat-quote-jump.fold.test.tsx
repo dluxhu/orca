@@ -7,8 +7,7 @@ const shown = vi.hoisted(() => vi.fn())
 vi.mock('./native-chat-quote-highlight', () => ({ showQuotedText: shown }))
 
 import type { NativeChatMessage } from '../../../../../shared/native-chat/native-chat-types'
-import { buildNativeChatTranscriptSlots } from '../conversation/slots/native-chat-transcript-slots'
-import { nativeChatFoldedTurnOf } from '../conversation/slots/native-chat-transcript-slot-selection'
+import { buildNativeChatTranscript } from '../conversation/slots/native-chat-transcript-slots'
 import {
   useNativeChatNavigation,
   useNativeChatNavigationRequest
@@ -49,9 +48,9 @@ function Transcript({
   const scrollRef = useRef<HTMLDivElement>(null)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set())
   const turnKeys = useMemo(() => messages.map(() => 'turn-1'), [messages])
-  const slots = useMemo(
+  const { slots, foldedTurnOf } = useMemo(
     () =>
-      buildNativeChatTranscriptSlots({
+      buildNativeChatTranscript({
         messages,
         turnKeys,
         liveTurnKey: undefined,
@@ -69,15 +68,15 @@ function Transcript({
   )
   const request = useNativeChatNavigationRequest(slots, CHAT, true)
   // As the message list does.
-  const unfoldTurnOf = useCallback(
+  const expandFoldedItem = useCallback(
     (id: string) => {
-      const turnKey = nativeChatFoldedTurnOf(slots, messages, turnKeys, expanded, id)
+      const turnKey = foldedTurnOf(id)
       if (turnKey !== undefined) {
         setExpanded((current) => new Set(current).add(turnKey))
       }
       return turnKey !== undefined
     },
-    [expanded, messages, slots, turnKeys]
+    [foldedTurnOf]
   )
   const { jumpToQuote } = useNativeChatNavigation({
     request,
@@ -103,7 +102,7 @@ function Transcript({
     readerLeavesEnd: none,
     readerAtEnd: () => true,
     scrollToBottom: none,
-    unfoldTurnOf
+    expandFoldedItem
   })
   // The test reads the jump after the commit, not during render.
   useLayoutEffect(() => {

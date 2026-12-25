@@ -85,7 +85,7 @@ function Transcript({
     readerLeavesEnd: spies.readerLeavesEnd,
     readerAtEnd: () => true,
     scrollToBottom: none,
-    unfoldTurnOf: () => false
+    expandFoldedItem: () => false
   })
   // The test reads the jump after the commit, not during render.
   useLayoutEffect(() => {

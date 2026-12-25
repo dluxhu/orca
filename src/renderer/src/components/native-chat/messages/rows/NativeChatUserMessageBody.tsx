@@ -14,6 +14,7 @@ export function NativeChatUserMessageBody({
   agentMentions,
   structuredAttachments = false,
   runtimeContext,
+  stagedScope,
   onRefolded,
   quoteChips = false
 }: {
@@ -25,6 +26,7 @@ export function NativeChatUserMessageBody({
   agentMentions?: readonly SentAgentMention[]
   structuredAttachments?: boolean
   runtimeContext?: RuntimeFileOperationArgs | null
+  stagedScope?: string | null
   onRefolded?: () => void
   /** A chat message: "Add to chat" quotes show as chips, and a selection can quote it. */
   quoteChips?: boolean
@@ -41,6 +43,7 @@ export function NativeChatUserMessageBody({
         content={drawnMarkdown ?? markdown}
         structured={structuredAttachments}
         runtimeContext={runtimeContext}
+        stagedScope={stagedScope}
         renderText={(text) => (
           <NativeChatMarkdown
             rowKey={messageId}
