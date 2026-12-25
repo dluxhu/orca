@@ -8,6 +8,6 @@ export function refreshMacMenuBarImage(): void {
     return
   }
   void destroySystemTray()
-    .then(() => import('../startup/main-window/main-window-actions'))
+    .then(() => import('../startup/main-window/main-window-tray-icon'))
     .then(({ syncMacMenuBarIcon }) => syncMacMenuBarIcon(true))
 }
