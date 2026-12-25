@@ -300,7 +300,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   }
 
   // Display hint only, as in the View menu: the keybinding runs in main, and the user can change it.
-  const profilesMenu = isMac ? appMenuProfiles(options, shortcutLabel('app.profileManager')) : []
+  const profilesMenu = isMac ? appMenuProfiles(options, actionBindings('app.profileManager')) : []
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(isMac ? [macAppMenu] : []),
     ...(isMac ? [] : [fileMenu]),

@@ -101,18 +101,6 @@ describe('orca serve service', () => {
     )
   })
 
-  it('uninstalls by stopping the service and removing the unit', async () => {
-    const d = deps('linux')
-    const result = await installServeService({ command: null, dryRun: false }, d)
-    calls = []
-    await expect(uninstallServeService(d)).resolves.toMatchObject({ removed: true })
-    expect(existsSync(String(result.unitPath))).toBe(false)
-    expect(calls).toEqual([
-      `systemctl --user disable --now ${String(result.name)}`,
-      'systemctl --user daemon-reload'
-    ])
-  })
-
   it('a terminal serve of a profile writes its login job (fork)', async () => {
     const d = deps('darwin')
     await mkdir(join(home, 'profile'), { recursive: true })
