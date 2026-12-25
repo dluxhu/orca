@@ -11,6 +11,7 @@ import type { ReleaseChannel } from '../../../shared/updater/release-channel'
 import type { AutomaticUpdateMode } from '../../../shared/updater/automatic-update-mode'
 import type { UpdateCheckVariant } from './updater-types'
 import type { TeamUpdateApproval, TeamUpdatePolicy } from '../releases/updater-release-policy'
+import { getAppProfile } from '../../app-profiles/app-profile'
 import { PrereleaseFallback } from '../releases/prerelease-fallback'
 import { UpdateNudgeCampaign } from '../nudges/update-nudge-campaign'
 
@@ -62,6 +63,10 @@ export class ReleaseFeedPreflightError extends Error {
 }
 
 export abstract class UpdaterState {
+  /** A profile app runs the default app's code through its links, so it has no updater. */
+  protected inAppProfile(): boolean {
+    return getAppProfile() !== null
+  }
   protected getMainWindow: () => BrowserWindow | null = () => null
   protected currentStatus: UpdateStatus = { state: 'idle' }
   protected userInitiatedCheck = false

@@ -6,6 +6,7 @@ import { readEnvironmentVariable } from '../../../shared/shell/launch/environmen
 import { resolveClaudeGlobalConfigFileAsync } from '../../claude/configuration/claude-folder-trust-file-async'
 import { readUserClaudeConfigDir } from '../../claude-accounts/profiles/claude-profile-paths'
 import { hasCustomCodexHomeOverride } from '../../codex/configuration/homes/codex-real-home-path'
+import { agentHomeDirIn } from '../../../shared/app-profiles/app-profile-homes'
 import {
   openCodeLaunchConfigLocations,
   openCodeDiscoveryConfigLocations
@@ -53,7 +54,7 @@ export function codexSourceHome(context: AgentMcpConfigContext): string {
   const codexHome = readEnvironmentVariable(context.env, 'CODEX_HOME', context.platform)?.trim()
   return codexHome && hasCustomCodexHomeOverride(context.env, context.platform)
     ? codexHome
-    : join(context.homeDir, '.codex')
+    : agentHomeDirIn(context.homeDir, 'CODEX_HOME', '.codex')
 }
 
 const xdgConfigHome = (context: AgentMcpConfigContext): string =>
@@ -89,8 +90,14 @@ async function userFiles(
       return [await claudeGlobalConfigFile(context, readUserClaudeConfigDir(env, context.platform))]
     case 'codex':
       return [join(codexSourceHome(context), 'config.toml')]
-    case 'gemini':
-      return [join(homeDir, '.gemini', 'settings.json')]
+    case 'gemini': {
+      // A launch's GEMINI_CLI_HOME is the folder that the launched Gemini CLI reads.
+      const launchHome = context.forLaunch ? envDir(context, 'GEMINI_CLI_HOME') : undefined
+      const geminiDir = launchHome
+        ? join(launchHome, '.gemini')
+        : agentHomeDirIn(homeDir, 'GEMINI_CLI_HOME', '.gemini')
+      return [join(geminiDir, 'settings.json')]
+    }
     case 'copilot':
       return [join(envDir(context, 'COPILOT_HOME') ?? join(homeDir, '.copilot'), 'mcp-config.json')]
     case 'pi':
