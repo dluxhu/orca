@@ -391,7 +391,7 @@ describe('base icons', () => {
       const userData = join(dir, 'work')
       mkdirSync(userData)
       keepProfileIcon(userData, made)
-      expect(readFileSync(join(userData, 'profile-icon-base.png'))).toEqual(made.basePng)
+      expect(readFileSync(join(userData, 'profile-icon-base.png')).equals(made.basePng!)).toBe(true)
       // A built-in base keeps no copy, and removes an old one.
       keepProfileIcon(userData, makeAppProfileIcon(app, { kind: 'none', base: 'blue' }))
       expect(existsSync(join(userData, 'profile-icon-base.png'))).toBe(false)
