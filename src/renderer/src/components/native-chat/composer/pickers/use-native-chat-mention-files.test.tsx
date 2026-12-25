@@ -15,7 +15,15 @@ const sessionsHook = vi.hoisted(() => ({
   queries: [] as (string | null)[]
 }))
 
-vi.mock('@/store/index', () => ({ useAppStore: () => 'wt-1' }))
+vi.mock('@/store/index', () => {
+  const state = { tabsByWorktree: { 'wt-1': [{ id: 'tab-1' }] } }
+  return {
+    useAppStore: Object.assign((select: (from: typeof state) => unknown) => select(state), {
+      getState: () => state,
+      subscribe: () => () => {}
+    })
+  }
+})
 vi.mock('@/store/workspaces/selection/use-selected-worktree', () => ({
   useFileListWorktree: () => ({ path: '/repo' })
 }))
