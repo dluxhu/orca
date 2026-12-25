@@ -20,6 +20,8 @@ export const PeerMailSender = lazyZodSchema(() =>
     computer: LINE,
     /** The sending Orca's persisted host installation id; an older Orca omits it. */
     hostId: LINE.min(1).optional(),
+    /** The sender's chat or terminal address on the sending Orca, which opens it there. */
+    address: LINE.min(1).optional(),
     bot: z.object({ id: LINE, name: LINE, avatar: LINE.nullable() }).optional()
   })
 )
