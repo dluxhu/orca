@@ -17,7 +17,7 @@ import {
 } from '../../paste/native-chat-composer-pasted-text-references'
 import { useCallback, type Dispatch, type SetStateAction } from 'react'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
-import type { NativeChatLaunchDraft } from '@/components/native-chat/drafts/native-chat-launch-prompt'
+import type { NativeChatLaunchDraft } from '@/lib/agent-session/launch/prompt/native-chat-launch-prompt'
 import { translate } from '@/i18n/i18n'
 import { shortenedQuotes, type SameChatQuoteSource } from './native-chat-send-quotes'
 import { useAppStore } from '../../../../store/index'
@@ -136,12 +136,14 @@ export function useNativeChatPtyComposerSend(args: {
         return false
       }
       let pendingId: string | undefined
+      let pendingHandle: NativeChatSendHandle | null = null
       const sendOptions =
         args.agent === 'claude' && classification === 'chat'
           ? {
               ...launchSendOptions,
               onWriteRejected: () => {
-                if (pendingId) {
+                // A retry can still be uncertain if only Enter failed. Let its outcome settle it once.
+                if (pendingId && !(retry && pendingHandle?.outcome)) {
                   args.optimisticSendOutcome?.reject(pendingId)
                 }
               },
@@ -152,7 +154,6 @@ export function useNativeChatPtyComposerSend(args: {
               }
             }
           : launchSendOptions
-      let pendingHandle: NativeChatSendHandle | null = null
       // Why: slash-like text must not silently drop its attached images.
       if (route === 'command') {
         pendingHandle =
