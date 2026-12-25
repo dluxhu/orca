@@ -76,6 +76,16 @@ export function recordProfileWindow(open: boolean, userDataPath = app.getPath('u
   )
 }
 
+/** Notes the serve's window until the last one closes. */
+export function trackProfileWindow(window: BrowserWindow, hasWindow: () => boolean): void {
+  recordProfileWindow(true)
+  window.on('closed', () => {
+    if (!hasWindow()) {
+      recordProfileWindow(false)
+    }
+  })
+}
+
 /**
  * The process that stops a serve: its `serve --supervise` parent, which starts an exited serve
  * again unless it is stopped itself, else the serve (one started by hand).

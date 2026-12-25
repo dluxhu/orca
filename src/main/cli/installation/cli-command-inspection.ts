@@ -9,7 +9,6 @@ import {
   extractManagedUnixLauncherTarget
 } from '../launchers/cli-dev-launcher'
 import { isPermissionError } from '../../filesystem/permission-errors'
-import { isMissingError } from './cli-install-errors'
 import { CliInstallLocation } from './cli-install-location'
 import { isPathInsideOrEqual, samePathEntry } from '../command-paths/cli-install-path-format'
 import { extractLegacyAppImageCliWrapperTarget } from '../appimage/legacy-appimage-cli-wrapper'
@@ -17,6 +16,7 @@ import {
   isOrcaPreferencesDomain,
   parseBundleIdentifier
 } from '../../window/desktop-integration/macos-press-and-hold-default'
+import { isFileMissing } from '../../../shared/errors/errno-code'
 
 // Match after-install.sh's electron-builder name variants when reclaiming packaged launchers.
 const PACKAGED_LINUX_LAUNCHER_DIRECTORIES = ['/opt/Orca', '/opt/orca-ide', '/opt/orca']
@@ -139,7 +139,7 @@ export class CliCommandInspection extends CliInstallLocation {
               : `${commandPath} points to a non-Orca launcher.`
       })
     } catch (error) {
-      if (isMissingError(error)) {
+      if (isFileMissing(error)) {
         return this.buildStatus({
           commandPath,
           launcherPath,
@@ -276,7 +276,7 @@ export class CliCommandInspection extends CliInstallLocation {
             : `${commandPath} points to a different launcher.`
       })
     } catch (error) {
-      if (isMissingError(error)) {
+      if (isFileMissing(error)) {
         return this.buildStatus({
           commandPath,
           launcherPath,

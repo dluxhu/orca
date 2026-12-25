@@ -28,11 +28,11 @@ import {
 const isMac = process.platform === 'darwin'
 
 // The -mac variants sit in Apple's 824/1024 icon tile; Windows and Linux keep their larger tiles (#5357).
+const classic = () => (app.isPackaged ? classicIcon : isMac ? classicDevMacIcon : classicDevIcon)
 const APP_ICON_PATHS = {
-  classic: app.isPackaged ? classicIcon : isMac ? classicDevMacIcon : classicDevIcon,
   watercolor: isMac ? watercolorMacIcon : watercolorIcon,
   blue: blueIcon
-} satisfies Record<BuiltInAppIconId, string>
+} satisfies Record<Exclude<BuiltInAppIconId, 'classic'>, string>
 
 const MAC_DOCK_ICON_PATHS = {
   watercolor: watercolorMacDockIcon,
@@ -72,9 +72,9 @@ export function getAppIconPath(value: unknown): string {
   const iconId = normalizeAppIconId(value)
   if (iconId === CUSTOM_APP_ICON_ID) {
     // A missing import (removed file, copied settings) falls back instead of showing a blank tile.
-    return hasCustomAppIcon() ? getCustomAppIconPath() : APP_ICON_PATHS.classic
+    return hasCustomAppIcon() ? getCustomAppIconPath() : classic()
   }
-  return APP_ICON_PATHS[iconId]
+  return iconId === 'classic' ? classic() : APP_ICON_PATHS[iconId]
 }
 
 let customAppIconImageCache: { revision: number; image: Electron.NativeImage } | null = null
@@ -290,7 +290,7 @@ export function persistMacDockIcon(value: unknown, options: PersistMacDockIconOp
       return
     }
     // A profile app keeps the Finder custom icon of its profile (fork patch).
-    const own = getAppIconPath(value) === APP_ICON_PATHS.classic && ownDockIcon()
+    const own = getAppIconPath(value) === classic() && ownDockIcon()
     if (own) {
       app.dock?.setIcon(own)
       // A built-in or imported icon before can have replaced the profile's Finder icon.
@@ -321,7 +321,10 @@ export function applyAppIcon(value: unknown): void {
     return
   }
   if (process.platform === 'darwin') {
-    app.dock?.setIcon((getAppIconPath(value) === APP_ICON_PATHS.classic && ownDockIcon()) || image)
+    const own = getAppIconPath(value) === classic() && ownDockIcon()
+    // The bundle's layered icon beats the flat classic PNG, so let the Dock draw it.
+    const bundled = app.isPackaged && value === 'classic'
+    app.dock?.setIcon(own || (bundled ? nativeImage.createEmpty() : image))
   }
   for (const window of BrowserWindow.getAllWindows()) {
     if (!window.isDestroyed()) {
