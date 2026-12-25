@@ -5,7 +5,9 @@ import { AgentLaunchStructuredSessionRefusedError } from './agent-launch-surface
 import { AgentLaunchSurfaceUnavailableError } from './agent-launch-surface-refusal'
 
 /** The host will never open this chat: the launch may start a terminal agent instead. */
-export function isDefinitiveStructuredRefusal(error: unknown): boolean {
+export function isDefinitiveStructuredRefusal(
+  error: unknown
+): error is AgentLaunchStructuredSessionRefusedError {
   return (
     error instanceof AgentLaunchStructuredSessionRefusedError &&
     isDefinitiveAgentSessionCreateRefusal(error.code)
