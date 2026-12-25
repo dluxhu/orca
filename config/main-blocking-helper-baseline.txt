@@ -67,10 +67,12 @@
 5 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start; +2 the default app's serve start (item 82), one runtime file read (Tech Lead sign-off, 2026-12-05)
 1 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed, once when the store loads at ready
 1 src/main/app-profiles/app-profile-window-arguments.ts # app profiles (fork): getAppProfile, memoized before ready
-6 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile reads Info.plist and the marker and checks the folder once, memoized, before ready
+8 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile reads Info.plist and the marker and checks the folder once, memoized, before ready
 3 src/main/app-profiles/profile-manager-cli.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child
 1 src/main/app-profiles/profile-manager-serve.ts # app profiles (fork): Start in background, a user action, runs startProfileServe (one launchctl or one spawn)
 22 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child; +2 the serve changes (profile-manager-serve)
+3 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready: the runtime pid and the LaunchAgent check
+3 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start
 6 src/main/artifacts/artifact-cloud-auth-context.ts
 7 src/main/artifacts/artifact-cloud-service.ts
 2 src/main/artifacts/artifact-create-intent-store.ts # sign-out clear (bestEffortFsyncDirectorySync) plus writeArtifactFileWhileCurrent, whose only sync step is the fenced renameSync; was 8
@@ -345,6 +347,8 @@
 1 src/main/computer/macos-permissions/macos-computer-use-permission-status-gate.ts
 6 src/main/computer/macos-permissions/macos-computer-use-permission-status.ts
 5 src/main/computer/macos-permissions/macos-computer-use-permissions.ts
+1 src/main/computer/sidecar-transport/computer-sidecar-launch.ts # app profiles (fork): the profile's own helper path, once per sidecar start
+1 src/main/computer/sidecar-transport/computer-sidecar-process.ts # app profiles (fork): the profile's own helper path, once per sidecar start
 7 src/main/computer/sidecar-transport/sidecar-client.ts
 2 src/main/connector-cloud/connector-cloud-install.ts
 1 src/main/connector-cloud/connector-cloud.ts
@@ -374,8 +378,9 @@
 3 src/main/daemon/endpoint/publication/daemon-socket-endpoint-path.ts
 4 src/main/daemon/executable-host/linux/daemon-appimage-generation-launch.ts
 1 src/main/daemon/executable-host/linux/daemon-appimage-launch.ts
+1 src/main/daemon/executable-host/macos/macos-daemon-bundle-preparation.ts # app profiles (fork): getAppProfile, memoized before ready
 1 src/main/daemon/executable-host/macos/macos-daemon-bundle.ts # app profiles (fork): getAppProfile, whose one Info.plist read is memoized and runs before ready (app-profile-startup)
-1 src/main/daemon/executable-host/macos/macos-daemon-launchd.ts
+2 src/main/daemon/executable-host/macos/macos-daemon-launchd.ts # app profiles (fork): +1 getAppProfile, memoized before ready
 1 src/main/daemon/executable-host/windows/daemon-host-pinned-versions.ts # moved unchanged from daemon-host-relocation.ts, whose row shrank by more; once per daemon provider init
 13 src/main/daemon/executable-host/windows/daemon-host-relocation.ts
 4 src/main/daemon/health/daemon-health.ts
@@ -521,7 +526,7 @@
 3 src/main/ipc/accounts/zcode-plan-credentials.ts
 1 src/main/ipc/ai-vault/ai-vault-search.ts
 1 src/main/ipc/ai-vault/ai-vault-subagent-list.ts
-2 src/main/ipc/app.ts # app profiles (fork): +1 getAppProfile, whose one Info.plist read is memoized and runs before ready (app-profile-startup)
+1 src/main/ipc/app.ts
 1 src/main/ipc/automations.ts
 1 src/main/ipc/browser/browser-extensions.ts
 1 src/main/ipc/browser/browser-passwords-import-ipc.ts
@@ -561,6 +566,7 @@
 1 src/main/ipc/filesystem/watchers/wsl-watcher-spawn.ts
 1 src/main/ipc/hooks/register-worktree-hook-file-handlers.ts
 1 src/main/ipc/linear/register-handlers.ts
+1 src/main/ipc/native-app-handlers.ts # app profiles (fork): moved from ipc/app.ts with upstream; getAppProfile, memoized before ready
 3 src/main/ipc/notebook.ts
 1 src/main/ipc/notifications/notification-system-settings-link.ts # app profiles (fork): the settings URL reads the bundle id, getAppProfile, memoized before ready
 1 src/main/ipc/orca-uninstall.ts
@@ -734,6 +740,7 @@
 9 src/main/notebook/python-environments.ts
 1 src/main/notifications/macos-notification-bundle-id.ts # app profiles (fork): moved from notification-system-settings-link.ts; runtimeAppIdentity reads getAppProfile, memoized before ready
 1 src/main/notifications/notification-focus-state.ts # app profiles (fork): the Focus check reads the bundle id, getAppProfile, memoized before ready
+1 src/main/notifications/windows-notification-app-user-model-id.ts # app profiles (fork): getAppProfile, memoized before ready
 4 src/main/observability/bundle.ts
 4 src/main/observability/index.ts
 4 src/main/observability/local-file-sink.ts
@@ -1328,7 +1335,7 @@
 3 src/main/window/desktop-integration/app-icon.ts
 1 src/main/window/desktop-integration/custom-app-icon.ts
 2 src/main/window/desktop-integration/macos-press-and-hold-default.ts
-2 src/main/window/shared-preload-window-arguments.ts # app profiles (fork): moved from createMainWindow.ts with upstream; the profile window arguments read getAppProfile, memoized before ready
+1 src/main/window/shared-preload-window-arguments.ts # app profiles (fork): moved from createMainWindow.ts with upstream; the profile window arguments read getAppProfile, memoized before ready
 1 src/main/windows/windows-directory-acl.ts
 1 src/main/windows/windows-job-object.ts # the windows-process-tree loader: one cached readFileSync per process (relay addon check)
 13 src/main/windows/windows-process-table.ts # the windows-process-tree loader: one cached readFileSync per process (relay addon check); 13th is readWindowsProcessCreationTimeAnyOwner (#61561), same cached loader, no new sync fs
