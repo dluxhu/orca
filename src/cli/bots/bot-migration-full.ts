@@ -24,25 +24,36 @@ import {
   createBotMigrationHandlers,
   encodeMigrationBundleBytes
 } from './bot-migration'
-import { decodeMigrationBundleBytes, printableReport, withKeyLine } from './bot-migration-files'
+import {
+  decodeMigrationBundleBytes,
+  MAX_BUNDLE_BYTES,
+  printableReport,
+  withKeyLine
+} from './bot-migration-files'
 
 /** A bot with years of chats is read, sealed and checked in one call. */
 const FULL_TIMEOUT_MS = 60 * 60 * 1000
 
-/** Null for the plain bundle, and for what is no bot export at all. */
-async function exportFileKind(path: string): Promise<BotExportFileKind | null> {
-  // A pipe gives its bytes once, and the plain import still has to read them.
-  if (!(await stat(path).catch(() => null))?.isFile()) {
+/** Null for the plain bundle, for what is no bot export at all, and for a pipe: that gives its bytes
+ *  once, and the plain import still has to read them. */
+async function exportFileKind(path: string, named: string): Promise<BotExportFileKind | null> {
+  const unreadable = (): never => {
+    throw new RuntimeClientError('invalid_argument', `Can't read ${named}.`)
+  }
+  const info = await stat(path).catch(unreadable)
+  if (!info.isFile()) {
     return null
   }
-  const handle = await open(path, 'r').catch(() => null)
-  if (!handle) {
-    return null
-  }
+  const handle = await open(path, 'r').catch(unreadable)
   try {
     const head = Buffer.alloc(BOT_EXPORT_FILE_HEAD_BYTES)
     await handle.read(head, 0, head.length, 0)
-    return botExportFileKind(head)
+    const kind = botExportFileKind(head)
+    // Before it is read and opened whole.
+    if (kind && !kind.full && info.size > MAX_BUNDLE_BYTES) {
+      throw new RuntimeClientError('invalid_argument', `${named} is over 32 MiB.`)
+    }
+    return kind
   } finally {
     await handle.close()
   }
@@ -199,7 +210,7 @@ async function readKeyFor(
         'invalid_argument',
         kind
           ? `${BOT_EXPORT_FILE_TAKES_NO_KEY} Leave out --key-file.`
-          : 'This is not an encrypted bot export. If it is an export without a key, leave out --key-file.'
+          : 'This is not an encrypted bot export, or it is no regular file. If it is an export without a key, leave out --key-file.'
       )
     }
     return undefined
@@ -265,7 +276,7 @@ export const BOT_MIGRATION_WITH_FULL_HANDLERS: Record<string, CommandHandler> = 
       return BOT_MIGRATION_HANDLERS['bot import']!(context)
     }
     const path = resolveCallerFilePath(file, cwd)
-    const kind = await exportFileKind(path)
+    const kind = await exportFileKind(path, file)
     if (kind?.full) {
       refuseFlags(
         flags,

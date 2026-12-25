@@ -18,7 +18,7 @@ function isGzipBytes(bytes: Buffer): boolean {
   return bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b
 }
 
-const MAX_BUNDLE_BYTES = 32 * 1024 * 1024
+export const MAX_BUNDLE_BYTES = 32 * 1024 * 1024
 
 export function decodeMigrationBundleBytes(bytes: Buffer, label: string): BotMigrationBundleV1 {
   let text: string

@@ -1,5 +1,5 @@
 // The basics with a key, and what each command says about a key: real files, with the runtime stood in for.
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm, stat, truncate, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
@@ -133,6 +133,11 @@ it('sends nothing for a wrong, missing or needless key, or a damaged file', asyn
   await expect(orca('bot import', { file: 'cut', 'key-file': 'key' })).rejects.toThrow(
     'did not open'
   )
+  await writeFile(join(dir, 'huge'), bytes)
+  await truncate(join(dir, 'huge'), 33 * 1024 * 1024)
+  await expect(orca('bot import', { file: 'huge', 'key-file': 'key' })).rejects.toThrow(
+    'over 32 MiB'
+  )
   for (const key of ['wrong', 'odd']) {
     await expect(orca('bot import', { file: 'sealed', 'key-file': key })).rejects.toThrow(
       'the key is wrong'
@@ -141,6 +146,9 @@ it('sends nothing for a wrong, missing or needless key, or a damaged file', asyn
   await expect(orca('bot import', { file: 'sealed' })).rejects.toThrow('it needs its key')
   await expect(orca('bot import', { file: 'plain.json', 'key-file': 'key' })).rejects.toThrow(
     'leave out --key-file'
+  )
+  await expect(orca('bot import', { file: 'typo', 'key-file': 'key' })).rejects.toThrow(
+    "Can't read typo."
   )
   await writeFile(join(dir, 'open'), Buffer.from('ORCAMO1\0 and the rest'))
   await expect(orca('bot import', { file: 'open', 'key-file': 'key' })).rejects.toThrow(
