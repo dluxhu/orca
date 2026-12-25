@@ -1,6 +1,7 @@
 import { BrowserWindow, Menu, app } from 'electron'
 import { getEffectiveKeybindingsForAction } from '../../shared/keybindings/effective'
 import type { KeybindingActionId, KeybindingOverrides } from '../../shared/keybindings/types'
+import { formatKeybindingList } from '../../shared/keybindings/formatting'
 import type { UpdateCheckOptions } from '../../shared/updater/update-status-types'
 import { translateMain } from '../i18n/main-i18n'
 import { pendingUpdaterSetupRegistration } from '../updater/lifecycle/updater-setup-registration'
@@ -300,7 +301,9 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   }
 
   // Display hint only, as in the View menu: the keybinding runs in main, and the user can change it.
-  const profilesMenu = isMac ? appMenuProfiles(options, shortcutLabel('app.profileManager')) : []
+  const profilesMenu = isMac
+    ? appMenuProfiles(options, formatKeybindingList(actionBindings('app.profileManager'), 'darwin'))
+    : []
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(isMac ? [macAppMenu] : []),
     ...(isMac ? [] : [fileMenu]),
