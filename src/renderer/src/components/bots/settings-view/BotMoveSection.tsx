@@ -228,7 +228,7 @@ function MoveUnderWay({
           )
   const copyFolder = (): void => {
     void window.api.ui.writeClipboardText(status.folder)
-    toast.success(t('bots.settingsView.pathCopied', 'Path copied'))
+    toast.success(t('auto.components.skills.SkillRow.pathCopied', 'Path copied'))
   }
   return (
     <SettingsInsetGroup

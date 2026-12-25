@@ -97,7 +97,7 @@ async function undoUnpack(
     await runtime.botWork.moveStore().dropMoveRows(done.workIds)
   }
   for (const sessionId of done.chats) {
-    await closeBotSession(runtime, sessionId).catch(() => undefined)
+    await closeBotSession(runtime, sessionId, 'bot-move-undone').catch(() => undefined)
   }
   for (const written of done.written) {
     await unpublishBotMoveChat(written)
