@@ -18,7 +18,8 @@ export async function answerRefusedCreate(
   context: RpcContext,
   created: CreateRefusal,
   launch: {
-    adapter: StructuredAgentSessionAdapter
+    /** Lazy: a refusal from before attach has no host yet. */
+    adapter: () => StructuredAgentSessionAdapter
     sessionId: string
     callerNamedSession: boolean
     resumes: boolean
@@ -31,7 +32,7 @@ export async function answerRefusedCreate(
   const { refusal } = created
   const beforeCommit = createRefusedBeforeCommit(created)
   if (launch.remoteControl) {
-    forgetRemoteControlAtOpen(launch.adapter, created, launch.sessionId, launch.agent)
+    forgetRemoteControlAtOpen(launch.adapter(), created, launch.sessionId, launch.agent)
   }
   const holder = launch.resumes
     ? await openReleasedHolder(context, refusal, { ...launch, beforeCommit })

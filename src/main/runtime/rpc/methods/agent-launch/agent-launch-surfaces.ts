@@ -147,7 +147,7 @@ export function agentLaunchSurfaceFactory(
       })
       if (!created.ok) {
         return answerRefusedCreate(context, created, {
-          adapter: requireInstalledHost().deps.adapter,
+          adapter: () => requireInstalledHost().deps.adapter,
           sessionId,
           callerNamedSession: requested !== undefined,
           resumes: resumeFrom !== undefined,

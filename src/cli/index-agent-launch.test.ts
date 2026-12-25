@@ -75,10 +75,12 @@ async function runRefused(argv: string[]): Promise<string> {
 }
 
 function launchCalls(): unknown[][] {
-  return callMock.mock.calls.filter(
-    ([method]) =>
-      method === 'agent.launchReplay' || method === 'agent.launch' || method === 'worktree.create'
-  )
+  return callMock.mock.calls
+    .filter(
+      ([method]) =>
+        method === 'agent.launchReplay' || method === 'agent.launch' || method === 'worktree.create'
+    )
+    .map((call) => call.slice(0, 2))
 }
 
 describe('orca cli agent launch', () => {
