@@ -16,14 +16,16 @@ describe('LocalWebhookSettlement', () => {
     ] as unknown as LedgerCall[]
     const settlement = new LocalWebhookSettlement(
       () => ({
-        settled: async (callId) => {
-          if (failures-- > 0) {
-            throw new Error('write failed')
+        routes: {
+          settled: async (callId) => {
+            if (failures-- > 0) {
+              throw new Error('write failed')
+            }
+            sent.push(callId)
           }
-          sent.push(callId)
-        }
+        },
+        ledger: { calls: () => ledger }
       }),
-      () => ({ calls: () => ledger }),
       1000
     )
     settlement.settle('wc_1', { state: 'refused' })

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
-import { useAppStore } from '@/store'
+import { appStoreActions } from '@/store/actions'
 import { Input } from '@/components/ui/input'
 import { AddressPicker, type AddressOption } from '../../network/AddressPicker'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
@@ -53,7 +53,7 @@ export function LocalWebhooksSettings({
   hostScope: SettingsHostScope
 }): React.JSX.Element {
   const t = useTranslate()
-  const updateSettingsOrThrow = useAppStore((state) => state.updateSettingsOrThrow)
+  const { updateSettingsOrThrow } = appStoreActions
   const host = useSettingsHostLabel(hostScope.target)
   const hostArgs = {
     owner: hostScope.target,
