@@ -11,6 +11,9 @@ const { netFetchMock, netRequestMock } = vi.hoisted(() => ({
 vi.mock('electron', () => ({
   net: { fetch: netFetchMock, request: netRequestMock }
 }))
+vi.mock('../../network/http-client', () => ({
+  getMainHttpClient: () => ({ fetch: netFetchMock, proxySession: () => null })
+}))
 vi.mock('./updater-release-api-token', () => ({
   resolveReleaseApiToken: async () => null,
   rejectReleaseApiToken: () => {}
