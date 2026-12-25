@@ -4,10 +4,11 @@
 // Every comment shows whole, nothing folds or clamps (fork-only): an open ask's context reads muted over the
 // bold question and its reply rows, a Needs you tag by its name; the owner's answer stays its own card.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { CornerDownRight } from 'lucide-react'
+import { CircleAlert, CornerDownRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
-import { useAppStore } from '@/store'
+import { useAppStoreKey } from '@/store/use-app-store-keys'
 import type { Bot } from '../../../../../shared/bot-types'
 import { botItemCommentImages, type BotItem } from '../../../../../shared/bots/bot-items'
 import { botItemCommentFiles } from '../../../../../shared/bots/bot-item-comment-files'
@@ -17,6 +18,7 @@ import {
 } from '../../../../../shared/bots/bot-item-pending-comment-row'
 import { sliceAtCodeUnitLimit } from '../../../../../shared/text/surrogate-safe-text-slice'
 import { useNativeChatMessageTimeLabel } from '../../native-chat/messages/rows/NativeChatMessageTimestamp'
+import { NativeChatTextAttachmentScope } from '../../native-chat/media/text/NativeChatTextAttachments'
 import { BotItemCommentImages } from './BotItemCommentImages'
 import { BotItemCommentFiles } from './BotItemCommentFiles'
 import { stripSentImagePromptMarkers } from '../../../../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
@@ -25,11 +27,15 @@ import { BotItemMarkdown } from './BotItemMarkdown'
 import { plainNativeChatAgentMentions } from '../../native-chat/markdown/native-chat-agent-mentions'
 import { splitAgentReferenceNotes } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import type { BotItemActivityEntry } from '../../../../../shared/bots/bot-item-activity'
-import { botItemActorName } from '../../../../../shared/bots/bot-item-actor-name'
+import {
+  botItemActorName,
+  showsBotItemSenderHeader
+} from '../../../../../shared/bots/bot-item-actor-name'
 import { botItemQuestionShape } from '../../../../../shared/bots/bot-item-ask'
 import { botItemAnswerWords } from '../../../../../shared/bots/bot-item-answer-lines'
 import { BotItemQuestionLines } from './BotItemQuestionLines'
 import { BOT_ITEM_COMMENT_ATTRIBUTE } from './bot-item-comment-reveal'
+import { botItemCommentDraftScope } from './bot-item-comment-draft'
 import { botItemHeldAnswersScope } from './bot-item-held-answers'
 import type { BotItemQuickReplyActions } from './use-bot-item-question-steps'
 
@@ -55,9 +61,11 @@ export function BotItemCommentCard({
   onJump,
   liveAskId,
   notice,
+  offline = false,
   onRetry,
   onDiscard,
-  quickReplies
+  quickReplies,
+  grows = false
 }: {
   bot: Bot
   item: BotItem
@@ -67,10 +75,13 @@ export function BotItemCommentCard({
   /** The ask the item waits on now, which a replaced ask leads to. */
   liveAskId?: string | null
   notice?: BotItemPendingCommentNotice | null
+  offline?: boolean
   onRetry?: () => void
   onDiscard?: () => void
   /** On the question the item waits on, until the owner replies. */
   quickReplies?: BotItemQuickReplyActions
+  /** The answer a waiting card stood in for. */
+  grows?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const { event, replyTo } = entry
@@ -125,26 +136,39 @@ export function BotItemCommentCard({
   const owner = event.actor.kind === 'owner'
   const ownerSent = owner ? splitAgentReferenceNotes(words) : null
   const shown = ownerSent ? plainNativeChatAgentMentions(ownerSent.body, ownerSent.mentions) : words
-  const viewerAccountId = useAppStore((state) => state.orcaProfileAuthStatus?.cloud?.userId)
-  const name = botItemActorName(event, item, t, bot, viewerAccountId)
+  const viewerAccountId = useAppStoreKey(
+    'orcaProfileAuthStatus',
+    (orcaProfileAuthStatus) => orcaProfileAuthStatus?.cloud?.userId
+  )
+  const showSender = showsBotItemSenderHeader(event.actor)
+  const name = showSender ? botItemActorName(event, item, t, bot, viewerAccountId) : undefined
   const fullTime = useNativeChatMessageTimeLabel(event.at)
   const jump =
     'rounded-sm outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring/50'
   return (
     <BotItemActivityCard
       ref={article}
-      avatar={<BotItemActorAvatar bot={bot} actor={event.actor} name={name} />}
+      avatar={
+        showSender && name !== undefined ? (
+          <BotItemActorAvatar bot={bot} actor={event.actor} name={name} />
+        ) : undefined
+      }
       name={name}
       at={event.at}
+      grows={grows}
       tag={waiting ? <NeedsYouTag /> : null}
-      quiet={done}
+      quiet={done || !showSender}
       {...{ [BOT_ITEM_COMMENT_ATTRIBUTE]: event.id }}
       tabIndex={-1}
       role="article"
-      aria-label={t('bots.items.activity.commentLabel', '{{name}}, {{time}}', {
-        name,
-        time: fullTime ?? ''
-      })}
+      aria-label={
+        showSender && name !== undefined
+          ? t('bots.items.activity.commentLabel', '{{name}}, {{time}}', {
+              name,
+              time: fullTime ?? ''
+            })
+          : (fullTime ?? undefined)
+      }
       // Shown from "Replying to": a full ring and tint, easing out as it ends.
       className="data-[flash=on]:bg-foreground/8 data-[flash=on]:ring-2 data-[flash=on]:ring-ring data-[flash=fading]:transition-[box-shadow,background-color] data-[flash=fading]:duration-600 dark:data-[flash=on]:bg-foreground/8"
     >
@@ -169,22 +193,89 @@ export function BotItemCommentCard({
           <span className="min-w-0 truncate">{replyTo.text}</span>
         </button>
       ) : null}
-      <div>
+<<<<<<< origin/dlux/item-chat-chips
+      {folded ? (
+        <button
+          type="button"
+          aria-expanded={false}
+          title={total === 1 ? `${shape.decisions[0]!.question}: ${lineWords[0]}` : undefined}
+          className="group/fold -mx-1 flex w-[calc(100%+var(--spacing)*2)] min-w-0 items-center gap-1 rounded-sm px-1 text-left text-[13px] leading-[19px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+          ref={summary}
+          onClick={() => {
+            setUnfolded(true)
+            // The summary goes; focus stays in the pane, on the card it opened.
+            article.current?.focus({ preventScroll: true })
+          }}
+        >
+          {total === 1 ? (
+            <>
+              <span className="shrink-0">{t('bots.items.ask.answered', 'Answered')}</span>
+              <span className="min-w-0 truncate font-medium text-foreground">
+                {botItemQuestionLine(shape.decisions[0]!.question)}
+              </span>
+            </>
+          ) : (
+            <span className="min-w-0 truncate">
+              {t('bots.items.ask.answeredCount', '{{count}} of {{total}} answered', {
+                count: answeredCount,
+                total
+              })}
+            </span>
+          )}
+          <ChevronRight className="size-3.5 shrink-0 opacity-0 group-hover/fold:opacity-100 group-focus-visible/fold:opacity-100" />
+        </button>
+      ) : null}
+      <div ref={body} className={folded ? 'hidden' : undefined}>
         {shown.trim() ? (
+          // The owner's words keep their chips, so only other comments clamp.
+          total === 0 && !waiting && !latest && !owner ? (
+            <BotItemClampedText text={words} clampClassName="max-h-[57px]" variant="underlined" />
+          ) : (
+            <BotItemMarkdown
+              text={shown}
+              quoteChips={owner}
+              agentMentions={ownerSent?.mentions}
+              // On the card's edge: list markers stay inside it. Margin, not padding: long ordered
+              // lists widen their own start padding.
+              className={
+                rows
+                  ? 'text-muted-foreground [&_*]:text-muted-foreground [&_ol]:ms-9 [&_ul]:ms-9'
+                  : undefined
+              }
+            />
+          )
+=======
+      <div>
+        {words.trim() ? (
           <BotItemMarkdown
-            text={shown}
-            quoteChips={owner}
-            agentMentions={ownerSent?.mentions}
-            // On the card's edge: list markers stay inside it.
+            text={words}
+            // On the card's edge: list markers stay inside it. Margin, not padding: long ordered
+            // lists widen their own start padding.
             className={
               rows
-                ? 'text-muted-foreground [&_*]:text-muted-foreground [&_ol]:pl-4 [&_ul]:pl-4'
+                ? 'text-muted-foreground [&_*]:text-muted-foreground [&_ol]:ms-9 [&_ul]:ms-9'
                 : undefined
             }
           />
+>>>>>>> origin/dlux/activity-no-fold
         ) : null}
-        <BotItemCommentImages images={images} />
-        <BotItemCommentFiles paths={files} />
+        <BotItemCommentImages
+          images={images}
+          stagedScope={notice ? botItemCommentDraftScope(bot, item.uid) : undefined}
+        />
+        {notice ? (
+          <NativeChatTextAttachmentScope
+            enabled
+            draftScopeKey={botItemCommentDraftScope(bot, item.uid)}
+          >
+            <BotItemCommentFiles
+              paths={files}
+              stagedScope={botItemCommentDraftScope(bot, item.uid)}
+            />
+          </NativeChatTextAttachmentScope>
+        ) : (
+          <BotItemCommentFiles paths={files} />
+        )}
         {shape.decisions.length > 0 ? (
           <BotItemQuestionLines
             shape={shape}
@@ -193,6 +284,9 @@ export function BotItemCommentCard({
               shape.decisions.length > 1
                 ? botItemHeldAnswersScope(bot, item.uid, event.id)
                 : undefined
+            }
+            boxScope={
+              shape.decisions.length > 1 ? botItemCommentDraftScope(bot, item.uid) : undefined
             }
             waiting={waiting}
             answers={entry.answers}
@@ -204,23 +298,64 @@ export function BotItemCommentCard({
             actions={quickReplies}
           />
         ) : null}
+        {notice?.kind === 'uploading' ? (
+          <div
+            role="status"
+            className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground"
+          >
+            <span>
+              {t(
+                'components.native-chat.composer.waitingForUpload',
+                'Waiting for upload to finish…'
+              )}
+            </span>
+            <button
+              type="button"
+              disabled={offline}
+              className="hover:underline disabled:pointer-events-none disabled:opacity-50"
+              onClick={onDiscard}
+            >
+              {t('bots.items.activity.discard', 'Discard')}
+            </button>
+          </div>
+        ) : null}
         {notice?.kind === 'sending' ? (
           <SendingNote key={notice.showAt} showAt={notice.showAt} />
         ) : null}
         {notice?.kind === 'failure' ? (
           // Desktop post never marks delivery ambiguous, so every failure here can be retried.
-          <div className="mt-1.5 flex items-center gap-2 text-xs text-muted-foreground">
-            <span>{t('bots.items.activity.notSent', 'Not sent.')}</span>
-            <button
-              type="button"
-              className="font-medium text-foreground hover:underline"
-              onClick={onRetry}
-            >
-              {t('bots.items.activity.retry', 'Retry')}
-            </button>
-            <button type="button" className="hover:underline" onClick={onDiscard}>
-              {t('bots.items.activity.discard', 'Discard')}
-            </button>
+          <div className="mt-2 space-y-1.5 text-xs">
+            <div role="alert" className="flex items-start gap-1.5 [overflow-wrap:anywhere]">
+              <CircleAlert aria-hidden className="mt-px size-3.5 shrink-0 text-destructive" />
+              {notice.uploadFailureReason === 'stalled'
+                ? t(
+                    'components.native-chat.composer.uploadStalled',
+                    'Upload stalled — check your connection and retry'
+                  )
+                : notice.uploadFailed
+                  ? t('components.native-chat.composer.uploadFailed', 'Upload failed')
+                  : t('bots.items.activity.notSent', 'Not sent.')}
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
+                disabled={offline}
+                onClick={onRetry}
+              >
+                {t('bots.items.activity.retry', 'Retry')}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost-muted"
+                size="xs"
+                disabled={offline}
+                onClick={onDiscard}
+              >
+                {t('bots.items.activity.discard', 'Discard')}
+              </Button>
+            </div>
           </div>
         ) : null}
       </div>

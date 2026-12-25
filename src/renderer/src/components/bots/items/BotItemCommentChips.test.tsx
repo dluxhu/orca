@@ -94,7 +94,7 @@ it('a quote chip jumps back to the quoted words in the Activity', async () => {
   const quoted = comment('e1', 'Approve the first two; hold the rest.', false)
   const { rerender } = render(<ItemPage events={[quoted]} added={added} />)
   selectText('Approve the first two; hold the rest.')
-  fireEvent.click(await screen.findByRole('button', { name: 'Add to chat' }))
+  fireEvent.click(await screen.findByRole('button', { name: 'Add to Chat' }))
   expect(added).toEqual(['> Approve the first two; hold the rest.\n\n'])
   window.getSelection()?.removeAllRanges()
   rerender(<ItemPage events={[quoted, comment('e2', `${added[0]}Agreed.`)]} added={added} />)

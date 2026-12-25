@@ -41,7 +41,7 @@ function jump(scroller: HTMLDivElement) {
       readerLeavesEnd: vi.fn(),
       startHistoryJump,
       sessionKey: 'claude:s1',
-      unfoldTurnOf: () => false
+      expandFoldedItem: () => false
     })
   )
   return { issue, startHistoryJump, beginNavigation, jumpTo: result.current }
@@ -58,7 +58,7 @@ it('scrolls to the quoted message as a rail jump does, then shows the text in it
   expect(jumpTo({ messageId: 'not-loaded', place: null }, 'x', notifyMissing, current)).toBe(true)
   expect(issue).not.toHaveBeenCalled()
   expect(startHistoryJump).toHaveBeenCalledWith(
-    { kind: 'item', id: 'not-loaded' },
+    { kind: 'item', id: 'not-loaded', unfold: true },
     expect.any(Function)
   )
   expect(jumpTo({ messageId: 'reply-1', place }, 'quoted text', notifyMissing, current)).toBe(true)

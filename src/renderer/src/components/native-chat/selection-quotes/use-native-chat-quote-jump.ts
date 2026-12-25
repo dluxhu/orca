@@ -27,7 +27,7 @@ export function useNativeChatQuoteJump({
   readerLeavesEnd,
   startHistoryJump,
   sessionKey,
-  unfoldTurnOf
+  expandFoldedItem
 }: {
   slots: readonly NativeChatTranscriptSlot[]
   scrollRef: RefObject<HTMLDivElement | null>
@@ -37,8 +37,8 @@ export function useNativeChatQuoteJump({
   startHistoryJump: ReturnType<typeof useNativeChatHistoryJump>['start']
   /** This chat; a source from another chat that is not loaded here pages nothing. */
   sessionKey: string
-  /** Expands the collapsed turn that hides a loaded message; false when no turn hides it. */
-  unfoldTurnOf: (messageId: string) => boolean
+  /** Opens the closed turn that hides a loaded message; false when none does. */
+  expandFoldedItem?: (messageId: string) => boolean
 }): NativeChatQuoteJump {
   const { issue, nextRequestId } = request
   // "Add to chat" reads the chat of a quote from its transcript's scroller.
@@ -48,7 +48,7 @@ export function useNativeChatQuoteJump({
   return useCallback(
     ({ messageId, place, chat }, text, notifyMissing, isCurrent) => {
       // A collapsed turn draws no text for its message: the history jump lands after the turn expands.
-      const folded = unfoldTurnOf(messageId)
+      const folded = expandFoldedItem?.(messageId) === true
       const loaded = !folded && nativeChatSlotIndexOf(slots, messageId) !== -1
       // A loaded message is here whatever its chat; the chat only rules out paging this chat.
       if (!folded && !loaded && chat !== undefined && chat !== sessionKey) {
@@ -90,11 +90,11 @@ export function useNativeChatQuoteJump({
       // A long chat keeps only its latest messages loaded, for example after a send. The link landing
       // takes the reader off the end. A newer link open stops the paging before it lands here.
       const stop = subscribeLinkOpenRequests(beginNavigation)
-      startHistoryJump({ kind: 'item', id: messageId }, (result) => {
+      startHistoryJump({ kind: 'item', id: messageId, unfold: true }, (result) => {
         stop()
         if (result === 'landed') {
           requestAnimationFrame(showWhenDrawn)
-        } else if (result === 'missing' && isCurrent()) {
+        } else if ((result === 'missing' || result === 'budget-exhausted') && isCurrent()) {
           notifyMissing()
         }
       })
@@ -102,14 +102,14 @@ export function useNativeChatQuoteJump({
     },
     [
       beginNavigation,
+      expandFoldedItem,
       issue,
       nextRequestId,
       readerLeavesEnd,
       scrollRef,
       sessionKey,
       slots,
-      startHistoryJump,
-      unfoldTurnOf
+      startHistoryJump
     ]
   )
 }
