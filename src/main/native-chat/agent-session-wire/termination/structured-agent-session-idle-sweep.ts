@@ -42,8 +42,6 @@ export type StructuredAgentSessionIdleSweepDeps = StructuredAgentSessionIdleWind
   providerHoldsDispatch: (sessionId: string) => boolean
   /** Provider-declared background work, asked fresh before a running child's idle stop. */
   confirmIdle: (sessionId: string) => Promise<AgentSessionIdleConfirmation> | undefined
-  /** A provider schedule soon starts a turn, which stopping the child would lose. */
-  awaitsSchedule?: (sessionId: string, now: number) => boolean
   /** Settle stale provider child work past its bounded idle hold before checking childWorkOpen. */
   reconcileStaleChildWork?: (sessionId: string) => boolean
   /** Bounded wait for provider writes already admitted; never rejects. */
@@ -201,13 +199,11 @@ export class StructuredAgentSessionIdleSweep {
     )
   }
 
-  private generalWindow(): number | null {
-    return this.deps.idleMs ? this.deps.idleMs() : STRUCTURED_AGENT_SESSION_IDLE_MS
-  }
+  private generalWindow = (): number | null =>
+    this.deps.idleMs ? this.deps.idleMs() : STRUCTURED_AGENT_SESSION_IDLE_MS
 
-  private idleWindow(sessionId: string): number | null {
-    return withBackgroundIdleWindow(this.deps, sessionId, this.generalWindow())
-  }
+  private idleWindow = (sessionId: string): number | null =>
+    withBackgroundIdleWindow(this.deps, sessionId, this.generalWindow())
 
   // The general window gates an early release: Never there keeps a finished run's agent until the
   // sweep applies the background window.

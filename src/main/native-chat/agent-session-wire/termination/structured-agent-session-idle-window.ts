@@ -16,6 +16,8 @@ export type StructuredAgentSessionIdleWindowReads = {
   inBackground?: (sessionId: string) => boolean
   /** A client is subscribed to the chat; an early release leaves it to the window. */
   viewed?: (sessionId: string) => boolean
+  /** A provider schedule soon starts a turn, which stopping the child would lose. */
+  awaitsSchedule?: (sessionId: string, now: number) => boolean
 }
 
 export function withBackgroundIdleWindow(
