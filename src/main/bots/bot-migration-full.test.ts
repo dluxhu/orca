@@ -780,6 +780,19 @@ describe('a full bot export without a key', () => {
     expect((await readdir(root)).filter((name) => name.includes('outside'))).toEqual([])
   })
 
+  it('leaves out a Codex chat that names a conversation the file does not carry', async () => {
+    await exportBot('codex', 'chat', false)
+    await forge(
+      inRecord('record/chats.json', (value) => ({
+        ...value,
+        chats: value.chats!.map((chat) => ({ ...chat, providerSessionId: 'conv' }))
+      }))
+    )
+    const report = await importFullBot(computer().deps, { path: file, dryRun: true })
+    expect(report.chats).toBe(0)
+    expect(report.leftOut.join()).toContain('its conversation is not in the file')
+  })
+
   it('leaves out and names a chat and an automation the app would refuse', async () => {
     await exportBot('claude', 'chat', false)
     await forge((files) => {
