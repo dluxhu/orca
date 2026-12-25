@@ -11,7 +11,8 @@ const MAX_JSON_DEPTH = 100
 // Below the last date JavaScript can show (8.64e15), with room for what Orca adds to a time.
 const MAX_NUMBER = 8e15
 
-function withinLimits(value: unknown, left = MAX_JSON_DEPTH): boolean {
+/** No number too large to read back or show as a date, and nothing too deep to read. */
+export function withinLimits(value: unknown, left = MAX_JSON_DEPTH): boolean {
   if (typeof value === 'number') {
     return Math.abs(value) <= MAX_NUMBER
   }
@@ -120,7 +121,11 @@ export const BotFullExportWorkRowsSchema = lazyZodSchema(() =>
       .object({
         id: Id(),
         bot_id: Id(),
+        source: Text(),
         external_id: Text(),
+        task_id: Text(),
+        dispatch_id: Text(),
+        host: Text(),
         generation: Count(),
         asked_in_app: Count().optional(),
         current: Count().optional(),

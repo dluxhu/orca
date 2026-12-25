@@ -721,6 +721,14 @@ describe('a full bot export without a key', () => {
     ['a time SQLite can’t give back', inItems('items', { snoozed_until: 1e18 })],
     ['a time no date can show', inItems('events', { data: '{"until":1e300}' })],
     ['an item with the bot’s own id', inItems('items', { uid: 'bot_old' })],
+    [
+      'a link twice',
+      inRecord('rows/items.json', (rows) => ({ ...rows, links: [...rows.links!, ...rows.links!] }))
+    ],
+    [
+      'a tidy-up no date can show',
+      inRecord('record/look-around.json', (value) => ({ ...value, seenAt: 1e300 }))
+    ],
     ['an event of an unknown item', inItems('events', { item_uid: 'someone' })],
     ['a column Orca has not', inItems('items', { evil: 1 })],
     ['an id every object has', inItems('items', { chat_id: 'constructor' })],

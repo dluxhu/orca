@@ -9,6 +9,7 @@ import type { BotFullExportResult } from '../../shared/bots/bot-migration-full'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { botTurns } from './bot-automation-sessions'
 import { botHomeFolder } from './bot-home'
+import { isRewoundCodexChat } from './bot-migration-full-codex'
 import {
   botFullExportRecordEntries,
   botFullExportRowSchemas,
@@ -129,7 +130,16 @@ export async function exportFullBot(
   if (ownChats.some((record) => botTurns.running(record.sessionId))) {
     throw new Error(`${bot.name} is in the middle of a turn; try again once it ends.`)
   }
-  const transcripts = await readBotMoveTranscripts(runtime, bot)
+  const transcripts: Transcripts = []
+  const rewound = new Set<string>()
+  for (const chat of await readBotMoveTranscripts(runtime, bot)) {
+    const rollout = chat.agent === 'codex' ? chat.files[0]?.sourcePath : undefined
+    if (rollout && (await isRewoundCodexChat(rollout, chat.providerSessionId))) {
+      rewound.add(chat.sessionId)
+    } else {
+      transcripts.push(chat)
+    }
+  }
   const carriedChats = new Set(transcripts.map((chat) => chat.sessionId))
   const all = runtime.requireStore().listAutomations?.() ?? []
   const automations = all.map((automation) => ({
@@ -155,9 +165,11 @@ export async function exportFullBot(
         .map(
           (record) =>
             `Chat ${record.conversationName ? `"${record.conversationName}"` : record.sessionId}: ${
-              record.provider === bot.agent
-                ? 'its conversation was not found, or this agent has no export'
-                : `it is on ${record.provider}, not on the bot's own agent`
+              rewound.has(record.sessionId)
+                ? "it was rewound, which an export can't carry"
+                : record.provider === bot.agent
+                  ? 'its conversation was not found, or this agent has no export'
+                  : `it is on ${record.provider}, not on the bot's own agent`
             }`
         ),
       ...automations.flatMap(({ eventNames }) =>
