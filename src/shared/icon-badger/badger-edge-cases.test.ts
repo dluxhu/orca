@@ -45,6 +45,12 @@ describe('normalizeIcon edge cases', () => {
 })
 
 describe('renderBadgedIcon edge cases', () => {
+  it('refuses a badge too faint for the sticker style with its own error', () => {
+    expect(() => renderBadgedIcon(swirl(), rect(0, 0, 1024, 1024, 5), 'sticker')).toThrow(
+      'The badge is too faint for the sticker style.'
+    )
+  })
+
   // A full 1024 px render in plain TypeScript can take many seconds on a busy CI host.
   it('fits a wide badge under the curl', { timeout: 120_000 }, () => {
     const wide = rect(0, 448, 1024, 576, 255)
