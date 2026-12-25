@@ -24,7 +24,12 @@ import {
   createBotMigrationHandlers,
   encodeMigrationBundleBytes
 } from './bot-migration'
-import { decodeMigrationBundleBytes, printableReport, withKeyLine } from './bot-migration-files'
+import {
+  decodeMigrationBundleBytes,
+  MAX_BUNDLE_BYTES,
+  printableReport,
+  withKeyLine
+} from './bot-migration-files'
 
 /** A bot with years of chats is read, sealed and checked in one call. */
 const FULL_TIMEOUT_MS = 60 * 60 * 1000
@@ -35,14 +40,20 @@ async function exportFileKind(path: string, named: string): Promise<BotExportFil
   const unreadable = (): never => {
     throw new RuntimeClientError('invalid_argument', `Can't read ${named}.`)
   }
-  if (!(await stat(path).catch(unreadable)).isFile()) {
+  const info = await stat(path).catch(unreadable)
+  if (!info.isFile()) {
     return null
   }
   const handle = await open(path, 'r').catch(unreadable)
   try {
     const head = Buffer.alloc(BOT_EXPORT_FILE_HEAD_BYTES)
     await handle.read(head, 0, head.length, 0)
-    return botExportFileKind(head)
+    const kind = botExportFileKind(head)
+    // Before it is read and opened whole.
+    if (kind && !kind.full && info.size > MAX_BUNDLE_BYTES) {
+      throw new RuntimeClientError('invalid_argument', `${named} is over 32 MiB.`)
+    }
+    return kind
   } finally {
     await handle.close()
   }
