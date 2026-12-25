@@ -41,7 +41,7 @@ function jump(scroller: HTMLDivElement) {
       readerLeavesEnd: vi.fn(),
       startHistoryJump,
       sessionKey: 'claude:s1',
-      unfoldTurnOf: () => false
+      expandFoldedItem: () => false
     })
   )
   return { issue, startHistoryJump, beginNavigation, jumpTo: result.current }
