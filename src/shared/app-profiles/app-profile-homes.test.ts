@@ -167,6 +167,17 @@ describe('app profile homes', () => {
     ])
   })
 
+  it("read only the profile's Claude servers for a bot of the default account", async () => {
+    const { readClaudeOwnerTools } = await import('../../main/bots/bot-tools-claude')
+    const claude = join(work, 'orca-home', 'agents', 'claude')
+    mkdirSync(claude, { recursive: true })
+    writeFileSync(join(home, '.claude.json'), JSON.stringify({ mcpServers: { user: {} } }))
+    writeFileSync(join(claude, '.claude.json'), JSON.stringify({ mcpServers: { work: {} } }))
+    expect((await readClaudeOwnerTools(null)).inherited).toEqual([{ name: 'user' }])
+    applyAppProfileHomes(work, process.env)
+    expect((await readClaudeOwnerTools(null)).inherited).toEqual([{ name: 'work' }])
+  })
+
   it('write workspace trust into the profile folders, not the user home', async () => {
     const { applyWorkspaceTrustOnThisHost } =
       await import('../../main/agent-launch/trust/execution-host-workspace-trust')
