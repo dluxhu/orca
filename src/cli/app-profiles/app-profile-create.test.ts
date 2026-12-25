@@ -29,6 +29,7 @@ const DEFAULT_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
   <key>CFBundleExecutable</key><string>Orca</string>
   <key>CFBundleName</key><string>Orca</string>
   <key>CFBundleDisplayName</key><string>Orca</string>
+  <key>CFBundleIconName</key><string>icon</string>
   <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>orca</string></array></dict></array>
   <key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeRole</key><string>Editor</string></dict></array>
   <key>ElectronAsarIntegrity</key><dict><key>Resources/app.asar</key><dict/></dict>
@@ -185,6 +186,7 @@ describe.skipIf(process.platform !== 'darwin')('createAppProfile', () => {
     expect(plistValue(plist, 'OrcaAppProfileId')).toBe('orca-work')
     expect(plistValue(plist, 'OrcaAppProfilesRoot')).toBe(join(dir, 'data'))
     expect(plistValue(plist, 'CFBundleURLTypes')).toBeNull()
+    expect(plistValue(plist, 'CFBundleIconName')).toBeNull()
     expect(plistValue(plist, 'ElectronAsarIntegrity')).toBeNull()
     expect(plistValue(plist, 'CFBundleDocumentTypes.0.CFBundleTypeRole')).toBe('Editor')
 
