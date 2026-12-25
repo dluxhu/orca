@@ -721,6 +721,14 @@ describe('a full bot export without a key', () => {
     ['a time SQLite can’t give back', inItems('items', { snoozed_until: 1e18 })],
     ['a time no date can show', inItems('events', { data: '{"until":1e300}' })],
     ['an item with the bot’s own id', inItems('items', { uid: 'bot_old' })],
+    [
+      'a link twice',
+      inRecord('rows/items.json', (rows) => ({ ...rows, links: [...rows.links!, ...rows.links!] }))
+    ],
+    [
+      'a tidy-up no date can show',
+      inRecord('record/look-around.json', (value) => ({ ...value, seenAt: 1e300 }))
+    ],
     ['an event of an unknown item', inItems('events', { item_uid: 'someone' })],
     ['a column Orca has not', inItems('items', { evil: 1 })],
     ['an id every object has', inItems('items', { chat_id: 'constructor' })],
@@ -770,6 +778,19 @@ describe('a full bot export without a key', () => {
     expect(newItems.exportMoveRows('bot_new').items).toEqual([])
     expect(await readdir(join(root, 'staging'))).toEqual([])
     expect((await readdir(root)).filter((name) => name.includes('outside'))).toEqual([])
+  })
+
+  it('leaves out a Codex chat that names a conversation the file does not carry', async () => {
+    await exportBot('codex', 'chat', false)
+    await forge(
+      inRecord('record/chats.json', (value) => ({
+        ...value,
+        chats: value.chats!.map((chat) => ({ ...chat, providerSessionId: 'conv' }))
+      }))
+    )
+    const report = await importFullBot(computer().deps, { path: file, dryRun: true })
+    expect(report.chats).toBe(0)
+    expect(report.leftOut.join()).toContain('its conversation is not in the file')
   })
 
   it('leaves out and names a chat and an automation the app would refuse', async () => {

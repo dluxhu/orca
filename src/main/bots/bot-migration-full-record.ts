@@ -10,7 +10,8 @@ import { BOT_ITEMS_MIGRATIONS } from './bot-items-schema'
 import {
   BotFullExportIdSchema,
   BotFullExportItemRowsSchema,
-  BotFullExportWorkRowsSchema
+  BotFullExportWorkRowsSchema,
+  withinLimits
 } from './bot-migration-full-rows'
 import { BotMoveAutomationsSchema } from './moving/bot-move-automations'
 import { BotMoveChatsSchema } from './moving/bot-move-chats'
@@ -75,8 +76,13 @@ const RECORDS = {
 
 type RecordName = keyof typeof RECORDS
 
+const hasTwice = (values: readonly string[]): boolean => new Set(values).size !== values.length
+
 /** Every rule the records meet on either side, so a file that is written also opens. */
 function parseRecords(raw: Record<RecordName, unknown>) {
+  if (!Object.values(raw).every((value) => withinLimits(value))) {
+    throw new BotMovePackageError('bot-move-package-unreadable')
+  }
   const records = {
     record: BotFullExportRecordSchema.parse(raw.record),
     chats: BotMoveChatsSchema.parse(raw.chats),
@@ -99,7 +105,9 @@ function parseRecords(raw: Record<RecordName, unknown>) {
   ])
   const known = new Set(uids)
   if (
-    new Set(ids).size !== ids.length ||
+    hasTwice(ids) ||
+    hasTwice(items.links.map((link) => JSON.stringify([link.item_uid, link.kind, link.ref]))) ||
+    hasTwice(work.map((row) => JSON.stringify([row.source, row.external_id, row.generation]))) ||
     [...items.items.map((item) => item.owner_bot_id), ...work.map((row) => row.bot_id)].some(
       (id) => id !== owner
     ) ||

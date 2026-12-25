@@ -41,9 +41,11 @@ export async function fullExportChatProblem(
   if (names.some((name) => botMovePackageRoleOf(`chat/${name}`) === null)) {
     return 'its name does not work on every system'
   }
-  // Codex finds a conversation by its id anywhere in its home: one the file doesn't carry could be this
-  // computer's own.
-  if (chat.codexRollouts?.some((path) => path.includes(chat.providerSessionId)) === false) {
+  if (
+    chat.codexRollouts?.some((path) =>
+      path.replace(/\.jsonl(?:\.zst)?$/, '').endsWith(`-${chat.providerSessionId}`)
+    ) === false
+  ) {
     return 'its conversation is not in the file'
   }
   const files = from.manifest.files.filter((file) =>
