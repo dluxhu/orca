@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import {
   access,
   appendFile,
@@ -693,7 +694,7 @@ describe('a full bot export without a key', () => {
       await expect(importFullBot(deps, { path: file })).rejects.toThrow('damaged')
     }
     expect(made.bots).toEqual([])
-    expect(await readdir(join(root, 'staging'))).toEqual([])
+    expect(existsSync(join(root, 'staging'))).toBe(false)
   })
 
   const text = (value: string) => Buffer.from(value)

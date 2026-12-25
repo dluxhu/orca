@@ -8,6 +8,7 @@ import {
   BOT_MIGRATION_SCHEMA_VERSION,
   type BotMigrationBundleV1
 } from '../../shared/bots/bot-migration-bundle'
+import { RuntimeClient } from '../runtime/client'
 import { BOT_MIGRATION_WITH_FULL_HANDLERS } from './bot-migration-full'
 
 const bundle: BotMigrationBundleV1 = {
@@ -77,7 +78,7 @@ async function orca(command: 'bot export' | 'bot import', flags: Record<string, 
   await BOT_MIGRATION_WITH_FULL_HANDLERS[command]!({
     flags: new Map<string, string | boolean>(Object.entries(flags)),
     cwd: dir,
-    client: { userDataPath: dir, call } as never,
+    client: Object.assign(new RuntimeClient(dir, undefined, null, null), { call }),
     json: false
   })
 }
@@ -157,7 +158,8 @@ it('keeps an earlier export and its key, and leaves no key file behind a refused
   await expect(
     orca('bot export', { bot: 'Ranger', out: 'sealed', 'key-file': 'key-2' })
   ).rejects.toThrow('already exists')
-  expect(await readFile(join(dir, 'sealed'))).toEqual(before)
+  const after = await readFile(join(dir, 'sealed'))
+  expect(after.equals(before)).toBe(true)
   expect((await readdir(dir)).sort()).toEqual(['key', 'sealed'])
 })
 
