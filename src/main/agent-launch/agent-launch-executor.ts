@@ -38,6 +38,7 @@ import {
   legacyHostCreateResult
 } from './agent-launch-legacy-host'
 import {
+  AgentLaunchStructuredSessionRefusedError,
   assertTerminalLaunchAdmissible,
   terminalLaunchInputs,
   type AgentLaunchStructuredSurface,
