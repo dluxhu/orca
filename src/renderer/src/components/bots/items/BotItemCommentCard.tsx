@@ -193,62 +193,12 @@ export function BotItemCommentCard({
           <span className="min-w-0 truncate">{replyTo.text}</span>
         </button>
       ) : null}
-<<<<<<< origin/dlux/item-chat-chips
-      {folded ? (
-        <button
-          type="button"
-          aria-expanded={false}
-          title={total === 1 ? `${shape.decisions[0]!.question}: ${lineWords[0]}` : undefined}
-          className="group/fold -mx-1 flex w-[calc(100%+var(--spacing)*2)] min-w-0 items-center gap-1 rounded-sm px-1 text-left text-[13px] leading-[19px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-          ref={summary}
-          onClick={() => {
-            setUnfolded(true)
-            // The summary goes; focus stays in the pane, on the card it opened.
-            article.current?.focus({ preventScroll: true })
-          }}
-        >
-          {total === 1 ? (
-            <>
-              <span className="shrink-0">{t('bots.items.ask.answered', 'Answered')}</span>
-              <span className="min-w-0 truncate font-medium text-foreground">
-                {botItemQuestionLine(shape.decisions[0]!.question)}
-              </span>
-            </>
-          ) : (
-            <span className="min-w-0 truncate">
-              {t('bots.items.ask.answeredCount', '{{count}} of {{total}} answered', {
-                count: answeredCount,
-                total
-              })}
-            </span>
-          )}
-          <ChevronRight className="size-3.5 shrink-0 opacity-0 group-hover/fold:opacity-100 group-focus-visible/fold:opacity-100" />
-        </button>
-      ) : null}
-      <div ref={body} className={folded ? 'hidden' : undefined}>
-        {shown.trim() ? (
-          // The owner's words keep their chips, so only other comments clamp.
-          total === 0 && !waiting && !latest && !owner ? (
-            <BotItemClampedText text={words} clampClassName="max-h-[57px]" variant="underlined" />
-          ) : (
-            <BotItemMarkdown
-              text={shown}
-              quoteChips={owner}
-              agentMentions={ownerSent?.mentions}
-              // On the card's edge: list markers stay inside it. Margin, not padding: long ordered
-              // lists widen their own start padding.
-              className={
-                rows
-                  ? 'text-muted-foreground [&_*]:text-muted-foreground [&_ol]:ms-9 [&_ul]:ms-9'
-                  : undefined
-              }
-            />
-          )
-=======
       <div>
-        {words.trim() ? (
+        {shown.trim() ? (
           <BotItemMarkdown
-            text={words}
+            text={shown}
+            quoteChips={owner}
+            agentMentions={ownerSent?.mentions}
             // On the card's edge: list markers stay inside it. Margin, not padding: long ordered
             // lists widen their own start padding.
             className={
@@ -257,7 +207,6 @@ export function BotItemCommentCard({
                 : undefined
             }
           />
->>>>>>> origin/dlux/activity-no-fold
         ) : null}
         <BotItemCommentImages
           images={images}
