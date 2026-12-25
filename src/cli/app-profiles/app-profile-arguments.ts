@@ -1,17 +1,17 @@
 import { reportCliError } from '../output/cli-error'
-import { runProfilesCreate } from './app-profile-create'
+import { runProfilesCommand } from './app-profile-commands'
 import { selectAppProfile } from './app-profile-selection'
 
 /**
  * `--profile <id>` before the command selects an app profile, before any parse or check. Returns
- * the rest of argv, or null when the command is done: `orca profiles create` is a hidden local
- * command while profiles are a prototype.
+ * the rest of argv, or null when the command is done: `orca profiles …` are local commands
+ * outside the command specs.
  */
-export function takeAppProfileArgs(argv: string[]): string[] | null {
+export async function takeAppProfileArgs(argv: string[]): Promise<string[] | null> {
   try {
     const rest = selectAppProfile(argv)
-    if (rest[0] === 'profiles' && rest[1] === 'create') {
-      runProfilesCreate(rest.slice(2))
+    if (rest[0] === 'profiles') {
+      await runProfilesCommand(rest.slice(1))
       return null
     }
     return rest
