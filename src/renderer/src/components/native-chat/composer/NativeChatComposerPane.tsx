@@ -130,7 +130,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
         editor: { textareaRef, setDraft, setCaret, setActiveSuggestion },
         setNotice
       })
-    const { completeItem } = picker
+    const { completeItem, clearSkillOrigin } = picker
     const mentions = useNativeChatComposerMentions(room, draft, picker, {
       ...nativeChatMentionScope(terminalTabId, structuredTransport, targetPtyId),
       caret,
@@ -227,7 +227,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     })
 
     // What every send does to the box once it takes the draft.
-    const draftEdits = { setDraft, setCaret, clearSkillOrigin: picker.clearSkillOrigin }
+    const draftEdits = { setDraft, setCaret, clearSkillOrigin, recallSource }
     const sendStructured = useNativeChatStructuredComposerSend({
       agent,
       draftScopeKey,
