@@ -70,10 +70,10 @@ const work = (): { id: string; appPath: string; userDataPath: string } => ({
   appPath: app,
   userDataPath: join(root, 'work-data')
 })
-function writeKept(userDataPath: string, sizes: number[], time = Date.now()): void {
+function writeKept(userDataPath: string, sizes: number[], seconds = 200): void {
   mkdirSync(userDataPath, { recursive: true })
   writeFileSync(join(userDataPath, 'profile-icon.icns'), icns(sizes))
-  utimesSync(join(userDataPath, 'profile-icon.icns'), new Date(), new Date(time))
+  utimesSync(join(userDataPath, 'profile-icon.icns'), seconds, seconds)
 }
 
 describe('appIcon', () => {
@@ -89,7 +89,7 @@ describe('appIcon', () => {
 
   it('shows the icon that a profile keeps, and reads it again only when set-icon writes it', async () => {
     writeApp('icon', [32])
-    writeKept(work().userDataPath, [256], Date.now() - 60_000)
+    writeKept(work().userDataPath, [256], 100)
     await appIcon(work())
     await appIcon(work())
     expect(createFromBuffer).toHaveBeenCalledTimes(2)
