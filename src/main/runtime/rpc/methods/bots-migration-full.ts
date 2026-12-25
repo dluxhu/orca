@@ -156,7 +156,7 @@ export const BOT_MIGRATION_FULL_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: BotFullExportParams,
-    handler: async ({ bot: selector, path }, context) => {
+    handler: async ({ bot: selector, path, encrypt }, context) => {
       const { runtime } = context
       runtime.bots.assertEnabled()
       requireOwnComputer(context, 'export')
@@ -168,7 +168,7 @@ export const BOT_MIGRATION_FULL_METHODS = [
         throw new InvalidArgumentError(`No bot named ${selector}.`)
       }
       const { exportFullBot } = await import('../../../bots/bot-migration-full-export')
-      return exportFullBot(runtime, bot, path)
+      return exportFullBot(runtime, bot, path, encrypt)
     }
   }),
   defineMethod({

@@ -1,10 +1,15 @@
-// `orca bot import` of a full export: opens the sealed file beside the profile, checks every record,
+// `orca bot import` of a full export: opens the file beside the profile, checks every record,
 // then makes the bot, its home, chats, items, work records and (paused) automations. Each step adds
 // how to take it back, so an import that fails leaves nothing behind.
 import { randomUUID } from 'node:crypto'
-import { appendFile, chmod, mkdir, readFile, rm } from 'node:fs/promises'
+import { appendFile, chmod, mkdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { BOT_AVATAR_FILE, isUploadAvatar } from '../../shared/bot-avatar'
+import {
+  BOT_AVATAR_FILE,
+  isSettableBotAvatar,
+  isUploadAvatar,
+  MAX_BOT_AVATAR_BYTES
+} from '../../shared/bot-avatar'
 import { botLookAround } from '../../shared/bots/bot-look-around'
 import type { BotFullImportReport } from '../../shared/bots/bot-migration-full'
 import { copyPath } from '../../shared/copy-path'
@@ -17,6 +22,7 @@ import {
   type BotFullImportChatDeps,
   type BotImportUndo
 } from './bot-migration-full-chat'
+import { fullExportAutomationProblem, fullExportChatProblem } from './bot-migration-full-check'
 import { withOpenedFullExport } from './bot-migration-full-open'
 import { countBotItemRows, type BotFullExportRecord } from './bot-migration-full-record'
 import { botMoveAutomationInput, type BotMoveAutomation } from './moving/bot-move-automations'
@@ -141,7 +147,7 @@ async function layHome(
 /** Makes the bot again from a full export, or with `dryRun` says what would come in. */
 export async function importFullBot(
   deps: BotFullImportDeps,
-  input: { path: string; key: string; name?: string; dryRun?: boolean }
+  input: { path: string; key?: string; name?: string; dryRun?: boolean }
 ): Promise<BotFullImportReport> {
   return withOpenedFullExport(deps.stagingRoot, input, async (staging, manifest, records) => {
     const { record, chats, automations, lookAround, items, work } = records
@@ -152,15 +158,27 @@ export async function importFullBot(
     ]
     const toBring: BotMoveChat[] = []
     for (const chat of chats.chats) {
-      if (await deps.chats.heldElsewhere(chat)) {
+      const problem = await fullExportChatProblem(chat, { agent: from.agent, staging, manifest })
+      if (problem) {
+        leftOut.push(`${chatLabel(chat)}: ${problem}`)
+      } else if (await deps.chats.heldElsewhere(chat)) {
         leftOut.push(`${chatLabel(chat)}: another chat on this computer already continues it`)
       } else {
         toBring.push(chat)
       }
     }
+    const refusedAutomations = new Set<BotMoveAutomation>()
+    for (const automation of automations) {
+      const problem = fullExportAutomationProblem(automation, from)
+      if (problem) {
+        refusedAutomations.add(automation)
+        leftOut.push(`Automation "${automation.name}": ${problem}`)
+      }
+    }
+    const carriedAutomations = automations.filter((entry) => !refusedAutomations.has(entry))
     const bringing = new Set(toBring.map((chat) => chat.sessionId))
     leftOut.push(
-      ...automations.flatMap(({ name, chatSessionId }) =>
+      ...carriedAutomations.flatMap(({ name, chatSessionId }) =>
         chatSessionId && !bringing.has(chatSessionId) ? [chatlessAutomation(name)] : []
       )
     )
@@ -173,7 +191,7 @@ export async function importFullBot(
       chats: toBring.length,
       ...countBotItemRows(items.items),
       workRecords: work.length,
-      automations: automations.map((automation) => automation.name),
+      automations: carriedAutomations.map((automation) => automation.name),
       ...notes,
       leftOut
     }
@@ -188,7 +206,7 @@ export async function importFullBot(
       agent: from.agent,
       ...(from.launch ? { launch: from.launch } : {}),
       ...(from.permissionMode ? { permissionMode: from.permissionMode } : {}),
-      ...(isUploadAvatar(from.avatar) ? {} : { avatar: from.avatar }),
+      ...(isSettableBotAvatar(from.avatar) ? { avatar: from.avatar } : {}),
       ...(from.avatarColor ? { avatarColor: from.avatarColor } : {}),
       ...(from.avatarOutfit ? { avatarOutfit: from.avatarOutfit } : {})
     })
@@ -208,8 +226,12 @@ export async function importFullBot(
       })
       await writeBotHome(localBotHomeFilesystem, home, made)
       if (isUploadAvatar(from.avatar)) {
-        const picture = await readFile(join(home, BOT_AVATAR_FILE)).catch(() => null)
-        if (picture) {
+        const at = join(home, BOT_AVATAR_FILE)
+        const size = (await stat(at).catch(() => null))?.size
+        if (size && size > MAX_BOT_AVATAR_BYTES) {
+          leftOut.push('Its picture: it is over 2 MB')
+        } else if (size) {
+          const picture = await readFile(at)
           await deps.bots
             .setAvatarImage(bot.id, picture)
             .catch((error: unknown) => leftOut.push(`Its picture: ${reasonOf(error)}`))
@@ -256,6 +278,9 @@ export async function importFullBot(
       const automationIds = new Map<string, string>()
       report.automations = []
       for (const [index, automation] of automations.entries()) {
+        if (refusedAutomations.has(automation)) {
+          continue
+        }
         const id = await makeAutomation(
           deps,
           automation,

@@ -44,8 +44,8 @@ export type BotFullMigrationReport = z.infer<typeof BotFullMigrationNotesSchema>
 export type BotFullExportResult = {
   path: string
   bytes: number
-  /** Opens the file; kept nowhere by Orca. */
-  key: string
+  /** Opens an encrypted file, and is kept nowhere by Orca; null for one that is not encrypted. */
+  key: string | null
   report: BotFullMigrationReport
 }
 

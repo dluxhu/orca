@@ -1,7 +1,15 @@
-// Opens a full export's sealed file for an import, and removes the opened copy again.
+// Opens a full export's file for an import, and removes the opened copy again.
 import { randomUUID } from 'node:crypto'
-import { readdir, rm, stat } from 'node:fs/promises'
+import { open, readdir, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import {
+  BOT_EXPORT_FILE_DAMAGED,
+  BOT_EXPORT_FILE_HEAD_BYTES,
+  BOT_EXPORT_FILE_NEEDS_KEY,
+  BOT_EXPORT_FILE_TAKES_NO_KEY,
+  BOT_EXPORT_FILE_UNOPENED,
+  botExportFileKind
+} from '../../shared/bots/bot-export-file'
 import {
   botFullExportRowSchemas,
   readBotFullExportRecords,
@@ -21,11 +29,25 @@ const FAILURES: Partial<Record<BotMovePackageError['code'], string>> = {
   'bot-move-package-size-limit': 'The file is over the 2 GiB limit.'
 }
 
-const importFailure = (error: BotMovePackageError): Error =>
+const importFailure = (error: BotMovePackageError, encrypted: boolean): Error =>
   new Error(
-    FAILURES[error.code] ??
-      'The file did not open: the key is wrong, or the file is damaged or was changed. Nothing was imported.'
+    FAILURES[error.code] ?? (encrypted ? BOT_EXPORT_FILE_UNOPENED : BOT_EXPORT_FILE_DAMAGED)
   )
+
+async function isEncrypted(path: string): Promise<boolean> {
+  const handle = await open(path, 'r')
+  try {
+    const head = Buffer.alloc(BOT_EXPORT_FILE_HEAD_BYTES)
+    await handle.read(head, 0, head.length, 0)
+    const kind = botExportFileKind(head)
+    if (!kind?.full) {
+      throw new Error('This file is not a full bot export, or it is damaged.')
+    }
+    return kind.encrypted
+  } finally {
+    await handle.close()
+  }
+}
 
 const openStagings = new Set<string>()
 
@@ -33,7 +55,7 @@ const openStagings = new Set<string>()
  *  clear. One a stopped Orca left behind goes too. */
 export async function withOpenedFullExport<T>(
   stagingRoot: string,
-  input: { path: string; key: string },
+  input: { path: string; key?: string },
   work: (
     staging: string,
     manifest: BotMovePackageManifest,
@@ -43,6 +65,10 @@ export async function withOpenedFullExport<T>(
   const info = await stat(input.path).catch(() => null)
   if (!info?.isFile()) {
     throw new Error(info ? 'That is not a file.' : FAILURES['bot-move-package-missing'])
+  }
+  const encrypted = await isEncrypted(input.path)
+  if (encrypted !== (input.key !== undefined)) {
+    throw new Error(encrypted ? BOT_EXPORT_FILE_NEEDS_KEY : BOT_EXPORT_FILE_TAKES_NO_KEY)
   }
   for (const name of await readdir(stagingRoot).catch(() => [])) {
     const left = join(stagingRoot, name)
@@ -55,7 +81,7 @@ export async function withOpenedFullExport<T>(
   try {
     const manifest = await readBotMovePackage({
       packagePath: input.path,
-      // The seal itself proves the file: its key travels apart from it, a digest here would not.
+      // The seal proves an encrypted file and the digest in it an open one, so nothing is compared here.
       sha256: await sha256OfFile(input.path),
       key: input.key,
       destinationDirectory: staging,
@@ -63,7 +89,7 @@ export async function withOpenedFullExport<T>(
     })
     return await work(staging, manifest, await readBotFullExportRecords(staging))
   } catch (error) {
-    throw error instanceof BotMovePackageError ? importFailure(error) : error
+    throw error instanceof BotMovePackageError ? importFailure(error, encrypted) : error
   } finally {
     await rm(staging, { recursive: true, force: true })
     openStagings.delete(staging)

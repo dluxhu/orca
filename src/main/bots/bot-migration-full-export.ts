@@ -1,16 +1,16 @@
-// `orca bot export --full`: everything the bot has, in one file sealed under a fresh key. The bot
-// itself is only read. Packed as a bot move packs it (`moving/`), with the bot's settings beside.
+// `orca bot export --full`: everything the bot has, in one file, sealed under a fresh key if its owner
+// wants that. The bot itself is only read. Packed as a bot move packs it (`moving/`), with the bot's settings beside.
 import { lstat, readdir } from 'node:fs/promises'
 import { hostname } from 'node:os'
 import { join } from 'node:path'
+import { ZodError } from 'zod'
 import type { Bot } from '../../shared/bot-types'
 import type { BotFullExportResult } from '../../shared/bots/bot-migration-full'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { botTurns } from './bot-automation-sessions'
 import { botHomeFolder } from './bot-home'
 import {
-  BOT_FULL_EXPORT_RECORD_PATH,
-  BotFullExportRecordSchema,
+  botFullExportRecordEntries,
   botFullExportRowSchemas,
   countBotItemRows
 } from './bot-migration-full-record'
@@ -21,19 +21,11 @@ import {
   toolsToSignIn
 } from './bot-migration-full-notes'
 import { requireStructuredHost } from './bot-structured-host'
-import {
-  BotMoveAutomationsSchema,
-  botMoveAutomations,
-  type BotMoveAutomation
-} from './moving/bot-move-automations'
+import { botMoveAutomations, type BotMoveAutomation } from './moving/bot-move-automations'
 import { botMoveChatJournalEntries } from './moving/bot-move-chat-journal-runtime'
-import { BotMoveChatsSchema, type BotMoveChats } from './moving/bot-move-chats'
+import type { BotMoveChats } from './moving/bot-move-chats'
 import { readBotMoveHome } from './moving/bot-move-home'
-import {
-  BotMoveLookAroundSchema,
-  botMoveLookAround,
-  type BotMoveLookAround
-} from './moving/bot-move-look-around'
+import { botMoveLookAround, type BotMoveLookAround } from './moving/bot-move-look-around'
 import {
   BotMovePackageError,
   botMovePackageRoleOf,
@@ -42,8 +34,6 @@ import {
 } from './moving/bot-move-package'
 import type { BotMoveItemRows, BotMoveRow } from './moving/bot-move-rows'
 import { botMoveBotChats, readBotMoveTranscripts } from './moving/bot-move-source-chats'
-
-const json = (value: unknown) => Buffer.from(JSON.stringify(value), 'utf8')
 
 /** What the packed files don't show: links, which a file never carries, and empty folders.
  *  Workspaces are named on their own. */
@@ -114,6 +104,7 @@ export type FullBotExportInput = {
   bot: Bot
   home: string
   outputPath: string
+  encrypt: boolean
   transcripts: Transcripts
   /** Orca's own entries of those chats, and the uploads their messages name. */
   journals: readonly BotMovePackageEntry[]
@@ -129,7 +120,8 @@ export type FullBotExportInput = {
 export async function exportFullBot(
   runtime: OrcaRuntimeService,
   bot: Bot,
-  outputPath: string
+  outputPath: string,
+  encrypt: boolean
 ): Promise<BotFullExportResult> {
   // The chats are found from the native-chat host's records, so it must be there first.
   await requireStructuredHost(runtime)
@@ -148,6 +140,7 @@ export async function exportFullBot(
     bot,
     home: botHomeFolder(bot),
     outputPath,
+    encrypt,
     transcripts,
     journals: await botMoveChatJournalEntries([...carriedChats]),
     automations: automations.flatMap(({ id, carried }) =>
@@ -183,7 +176,7 @@ export async function exportFullBot(
   })
 }
 
-/** Seals everything into `outputPath` and returns the key that opens it, which is kept nowhere. */
+/** Packs everything into `outputPath` and returns the key of an encrypted file, which is kept nowhere. */
 export async function packFullBot(input: FullBotExportInput): Promise<BotFullExportResult> {
   const { bot, home, transcripts, items, work } = input
   // Also what stops a key file and an export of one name from becoming the same file.
@@ -220,9 +213,7 @@ export async function packFullBot(input: FullBotExportInput): Promise<BotFullExp
     secretLines: cappedLines(homeFiles.secrets.map((line) => line.replace(/^home\//, '')))
   }
   const automations = input.automations.map(({ carried: automation }) => automation)
-  // Each record is parsed as the import parses it, so a file that seals also opens. This also drops
-  // the bot's connector accounts and host ids.
-  const record = BotFullExportRecordSchema.parse({
+  const record = {
     schemaVersion: 1,
     exportedAt: new Date().toISOString(),
     source: hostname().replace(/\.local$/, '') || 'another computer',
@@ -231,31 +222,34 @@ export async function packFullBot(input: FullBotExportInput): Promise<BotFullExp
     emptyFolders,
     automationIds: input.automations.map(({ id }) => id),
     notes
-  })
-  const written = await writeBotMovePackage({
-    outputPath: input.outputPath,
-    moveId: `export-${bot.id}`,
-    botName: bot.name,
-    rowSchemas: botFullExportRowSchemas(),
-    entries: [
-      { path: BOT_FULL_EXPORT_RECORD_PATH, bytes: json(record) },
-      { path: 'record/chats.json', bytes: json(BotMoveChatsSchema.parse(chats)) },
-      { path: 'record/automations.json', bytes: json(BotMoveAutomationsSchema.parse(automations)) },
-      {
-        path: 'record/look-around.json',
-        bytes: json(BotMoveLookAroundSchema.parse(input.lookAround))
-      },
-      { path: 'rows/items.json', bytes: json(items) },
-      { path: 'rows/work.json', bytes: json(work) },
-      ...carried
-    ]
-  }).catch((error: unknown) => {
-    throw error instanceof BotMovePackageError ? exportFailure(error, bot.name) : error
+  }
+  const pack = async () =>
+    writeBotMovePackage({
+      outputPath: input.outputPath,
+      open: !input.encrypt,
+      moveId: `export-${bot.id}`,
+      botName: bot.name,
+      rowSchemas: botFullExportRowSchemas(),
+      entries: [
+        // Parsing them also drops the bot's connector accounts and host ids.
+        ...botFullExportRecordEntries({
+          record,
+          chats,
+          automations,
+          lookAround: input.lookAround,
+          items,
+          work
+        }),
+        ...carried
+      ]
+    })
+  const written = await pack().catch((error: unknown) => {
+    throw exportFailure(error, bot.name)
   })
   return {
     path: input.outputPath,
     bytes: written.bytes,
-    key: written.key,
+    key: input.encrypt ? written.key : null,
     report: {
       bot: { name: bot.name, agent: bot.agent },
       files: carried.filter((entry) => entry.path.startsWith('home/')).length,
@@ -268,7 +262,14 @@ export async function packFullBot(input: FullBotExportInput): Promise<BotFullExp
   }
 }
 
-function exportFailure(error: BotMovePackageError, name: string): Error {
+function exportFailure(error: unknown, name: string): unknown {
+  if (error instanceof ZodError) {
+    const at = error.issues[0]?.path.join('.') ?? ''
+    return new Error(`Something ${name} keeps can't go into a file (${at}).`)
+  }
+  if (!(error instanceof BotMovePackageError)) {
+    return error
+  }
   if (error.code === 'bot-move-package-changed') {
     return new Error(`A file of ${name} changed while it was read; try again.`)
   }

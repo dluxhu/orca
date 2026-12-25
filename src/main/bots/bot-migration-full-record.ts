@@ -1,12 +1,17 @@
 // The records a full export adds to a moved bot's package: the bot's own settings and what the
 // owner should know. Items, chats and files are carried as a move carries them (`moving/`).
-import { readFile } from 'node:fs/promises'
+import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as z from 'zod'
 import { BotSchema } from '../../shared/bots/bot-record-schemas'
 import { BotFullMigrationNotesSchema } from '../../shared/bots/bot-migration-full'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { BOT_ITEMS_MIGRATIONS } from './bot-items-schema'
+import {
+  BotFullExportIdSchema,
+  BotFullExportItemRowsSchema,
+  BotFullExportWorkRowsSchema
+} from './bot-migration-full-rows'
 import { BotMoveAutomationsSchema } from './moving/bot-move-automations'
 import { BotMoveChatsSchema } from './moving/bot-move-chats'
 import { BotMoveLookAroundSchema } from './moving/bot-move-look-around'
@@ -19,11 +24,18 @@ export function botFullExportRowSchemas(): Record<string, number> {
   return { items: BOT_ITEMS_MIGRATIONS.length, work: 1 }
 }
 
+const MAX_BOT_CHARS = 1024 * 1024
+
 export const BotFullExportRecordSchema = lazyZodSchema(() =>
   z.object({
     schemaVersion: z.literal(1),
     exportedAt: z.iso.datetime(),
-    source: z.string().min(1).max(256),
+    // Written into the bot's memory as part of a line.
+    source: z
+      .string()
+      .min(1)
+      .max(256)
+      .refine((name) => !/\p{Cc}/u.test(name)),
     bot: BotSchema.pick({
       id: true,
       name: true,
@@ -38,7 +50,7 @@ export const BotFullExportRecordSchema = lazyZodSchema(() =>
       lookAround: true,
       tidyUp: true,
       itemsStale: true
-    }),
+    }).refine((bot) => JSON.stringify(bot).length <= MAX_BOT_CHARS),
     /** Home files that can be run, by their path in the home. */
     executables: z.array(z.string()).max(100_000),
     /** Home folders with nothing in them. */
@@ -50,32 +62,83 @@ export const BotFullExportRecordSchema = lazyZodSchema(() =>
 )
 export type BotFullExportRecord = z.infer<typeof BotFullExportRecordSchema>
 
-const RowsSchema = lazyZodSchema(() => z.array(z.record(z.string(), z.unknown())))
-const ItemRowsSchema = lazyZodSchema(() =>
-  z.object({ items: RowsSchema, links: RowsSchema, events: RowsSchema })
-)
+/** Where each record is in the file, and the most bytes it may take: each is read whole. */
+const RECORDS = {
+  record: { path: BOT_FULL_EXPORT_RECORD_PATH, maxBytes: 64 * 1024 * 1024 },
+  chats: { path: 'record/chats.json', maxBytes: 64 * 1024 * 1024 },
+  automations: { path: 'record/automations.json', maxBytes: 64 * 1024 * 1024 },
+  // Orca keeps every bot's in memory and writes them as one file.
+  lookAround: { path: 'record/look-around.json', maxBytes: 4 * 1024 * 1024 },
+  items: { path: 'rows/items.json', maxBytes: 64 * 1024 * 1024 },
+  work: { path: 'rows/work.json', maxBytes: 64 * 1024 * 1024 }
+} as const
 
-async function readRecord<T>(staging: string, path: string, schema: z.ZodType<T>): Promise<T> {
+type RecordName = keyof typeof RECORDS
+
+/** Every rule the records meet on either side, so a file that is written also opens. */
+function parseRecords(raw: Record<RecordName, unknown>) {
+  const records = {
+    record: BotFullExportRecordSchema.parse(raw.record),
+    chats: BotMoveChatsSchema.parse(raw.chats),
+    automations: BotMoveAutomationsSchema.parse(raw.automations),
+    lookAround: BotMoveLookAroundSchema.parse(raw.lookAround),
+    items: BotFullExportItemRowsSchema.parse(raw.items),
+    work: BotFullExportWorkRowsSchema.parse(raw.work)
+  }
+  const { record, chats, automations } = records
+  const chatIds = chats.chats.map((chat) => chat.sessionId)
+  z.array(BotFullExportIdSchema).parse([
+    record.bot.id,
+    ...record.automationIds,
+    ...chatIds,
+    ...automations.flatMap(({ chatSessionId }) => chatSessionId ?? [])
+  ])
+  if (
+    new Set(chatIds).size !== chatIds.length ||
+    record.automationIds.length !== automations.length
+  ) {
+    throw new BotMovePackageError('bot-move-package-unreadable')
+  }
+  return records
+}
+export type BotFullExportRecords = ReturnType<typeof parseRecords>
+
+/** The records as the package holds them. */
+export function botFullExportRecordEntries(
+  raw: Record<RecordName, unknown>
+): { path: string; bytes: Buffer }[] {
+  const records = parseRecords(raw)
+  return Object.entries(RECORDS).map(([name, { path, maxBytes }]) => {
+    const bytes = Buffer.from(JSON.stringify(Reflect.get(records, name)), 'utf8')
+    if (bytes.length > maxBytes) {
+      throw new BotMovePackageError('bot-move-package-size-limit')
+    }
+    return { path, bytes }
+  })
+}
+
+/** Every record of an opened file, each checked before anything on this computer changes. */
+export async function readBotFullExportRecords(staging: string): Promise<BotFullExportRecords> {
+  const read = async (name: RecordName): Promise<unknown> => {
+    const path = join(staging, ...RECORDS[name].path.split('/'))
+    if ((await stat(path)).size > RECORDS[name].maxBytes) {
+      throw new BotMovePackageError('bot-move-package-unreadable')
+    }
+    return JSON.parse(await readFile(path, 'utf8'))
+  }
   try {
-    return schema.parse(JSON.parse(await readFile(join(staging, ...path.split('/')), 'utf8')))
+    return parseRecords({
+      record: await read('record'),
+      chats: await read('chats'),
+      automations: await read('automations'),
+      lookAround: await read('lookAround'),
+      items: await read('items'),
+      work: await read('work')
+    })
   } catch {
     throw new BotMovePackageError('bot-move-package-unreadable')
   }
 }
-
-/** Every record of an opened file, each checked before anything on this computer changes. */
-export async function readBotFullExportRecords(staging: string) {
-  const [record, chats, automations, lookAround, items, work] = await Promise.all([
-    readRecord(staging, BOT_FULL_EXPORT_RECORD_PATH, BotFullExportRecordSchema),
-    readRecord(staging, 'record/chats.json', BotMoveChatsSchema),
-    readRecord(staging, 'record/automations.json', BotMoveAutomationsSchema),
-    readRecord(staging, 'record/look-around.json', BotMoveLookAroundSchema),
-    readRecord(staging, 'rows/items.json', ItemRowsSchema),
-    readRecord(staging, 'rows/work.json', RowsSchema)
-  ])
-  return { record, chats, automations, lookAround, items, work }
-}
-export type BotFullExportRecords = Awaited<ReturnType<typeof readBotFullExportRecords>>
 
 /** Open and closed items, counted from their rows. */
 export function countBotItemRows(items: readonly Record<string, unknown>[]): {
