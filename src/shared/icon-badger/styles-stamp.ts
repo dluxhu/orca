@@ -7,7 +7,7 @@ import { type Img, alphaComposite, newImg, putAlpha } from './raster'
 import { resize } from './resample'
 import { pyRound } from './py'
 import type { Logo } from './logo'
-import { B, CORNER, edgeRing } from './helpers'
+import { B, CORNER, edgeRing } from './style-parts'
 import { fillEllipse, outlineRect, rotate } from './draw'
 import { at, putLayer, solid } from './styles-tile'
 
