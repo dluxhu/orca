@@ -64,7 +64,8 @@ describe('applyAppIcon in a profile app', () => {
   it('shows the default icon in the default app', () => {
     h.own = null
     applyAppIcon('classic')
-    expect(h.setIcon).toHaveBeenCalledWith(h.image)
+    // An empty image: the Dock draws the bundle's own icon.
+    expect(h.setIcon.mock.calls[0][0].isEmpty()).toBe(true)
   })
 
   it.each(['classic', 'custom'])(
