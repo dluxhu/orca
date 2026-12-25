@@ -58,7 +58,7 @@ it('scrolls to the quoted message as a rail jump does, then shows the text in it
   expect(jumpTo({ messageId: 'not-loaded', place: null }, 'x', notifyMissing, current)).toBe(true)
   expect(issue).not.toHaveBeenCalled()
   expect(startHistoryJump).toHaveBeenCalledWith(
-    { kind: 'item', id: 'not-loaded' },
+    { kind: 'item', id: 'not-loaded', unfold: true },
     expect.any(Function)
   )
   // Back and Forward ask each transcript, so only a chip pages history.

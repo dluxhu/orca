@@ -93,20 +93,21 @@ describe('NativeChatSelectionQuote', () => {
   it('takes a selection that runs on over text that cannot be selected', () => {
     render(<Chat />)
     releaseSelection(screen.getByTestId('first'), screen.getByTestId('time'))
-    expect(screen.getByRole('button', { name: 'Add to chat' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add to Chat' })).toBeTruthy()
 
     // A triple-click's range: it ends at the very start of the next block.
     releaseSelection(screen.getByTestId('first'), screen.getByTestId('next'), 0)
-    expect(screen.getByRole('button', { name: 'Add to chat' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Add to Chat' })).toBeTruthy()
 
     releaseSelection(screen.getByTestId('first'), screen.getByTestId('next'))
-    expect(screen.queryByRole('button', { name: 'Add to chat' })).toBeNull()
+    // The part past the reply is left out of the quote.
+    expect(screen.getByRole('button', { name: 'Add to Chat' })).toBeTruthy()
   })
 
   it('adds the quote and remembers the message it came from', () => {
     render(<Chat />)
     releaseSelection(screen.getByTestId('first'))
-    fireEvent.click(screen.getByRole('button', { name: 'Add to chat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Chat' }))
     expect(insertQuote).toHaveBeenCalledWith('> Use the draft store.\n>\n> It already appends.\n\n')
     // The place is in the reply element's own text.
     expect(nativeChatQuoteSource('Use the draft store.\n\nIt already appends.')).toEqual({
@@ -159,7 +160,7 @@ describe('NativeChatSelectionQuote copy on select', () => {
     fireEvent.mouseUp(prose, { button: 0 })
     settle()
     expect(writeClipboardText).toHaveBeenCalledExactlyOnceWith(source)
-    fireEvent.click(screen.getByRole('button', { name: 'Add to chat' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Chat' }))
     expect(insertQuote).toHaveBeenCalledWith(`> ${source}\n\n`)
     insertQuote.mockClear()
   })
