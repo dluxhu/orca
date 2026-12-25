@@ -6,7 +6,6 @@ import type {
 import { useNativeChatPickerCompletion } from './use-native-chat-picker-completion'
 import {
   useCallback,
-  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -37,8 +36,10 @@ import {
   resolveNativeChatSkillOrigin
 } from './native-chat-picked-skill-origin'
 import { useNativeChatSkills } from './use-native-chat-skills'
+import type { NativeChatMentionSession } from './native-chat-mentions'
 import { useNativeChatSendClassification } from './use-native-chat-send-classification'
 import { useNativeChatPreferredSuggestion } from './use-native-chat-preferred-suggestion'
+import { useNativeChatPickerOpenEvents } from './use-native-chat-picker-open-events'
 import { useNativeChatPickerDismissal } from './use-native-chat-picker-dismissal'
 
 export type NativeChatPickerState = {
@@ -55,6 +56,8 @@ export type NativeChatPickerState = {
   /** `token` replaces the file-reference form, e.g. a room's `@Name`; with `from`, it replaces
    *  `from` to the caret wherever the menu is (a bot's chats filter on text with spaces). */
   completeMention: (path: string, token?: Parameters<typeof applyMention>[4], from?: number) => void
+  /** Puts a chat or terminal chip where the `@query` is. */
+  completeSessionMention: (session: NativeChatMentionSession) => void
   dismiss: (triggerKey: string) => void
   handleDraftOrCaretChange: (value: string, caret: number) => void
   /** Arrow-key highlight moves; a catalog refresh keeps the row they land on until the next edit. */
@@ -104,8 +107,6 @@ export function useNativeChatPickerState(args: {
     sessionSkills,
     commandAvailable,
     mentionNameMatches,
-    onPickerOpened,
-    onPickerDemand,
     skillsChecking = false,
     persistSkillOrigin = true,
     textareaRef,
@@ -141,7 +142,6 @@ export function useNativeChatPickerState(args: {
   useNativeChatPickerContext(dismissalContext, () => {
     skillOriginRef.current = null
   })
-  const lastOpenKeyRef = useRef<string | null>(null)
   const derivedAutocomplete = useMemo<ComposerAutocomplete>(
     () =>
       recalledFromHistory || disabled
@@ -187,23 +187,7 @@ export function useNativeChatPickerState(args: {
     setActiveSuggestion
   )
 
-  useEffect(() => {
-    if (autocomplete.mode !== 'slash') {
-      lastOpenKeyRef.current = null
-      return
-    }
-    const openKey = `${dismissalContext}:${autocomplete.triggerKey}`
-    if (lastOpenKeyRef.current !== openKey) {
-      lastOpenKeyRef.current = openKey
-      onPickerOpened?.()
-    }
-  }, [agent, autocomplete, dismissalContext, onPickerOpened])
-
-  const menuOpen = autocomplete.mode === 'slash'
-  useEffect(() => {
-    onPickerDemand?.(menuOpen)
-    return () => onPickerDemand?.(false)
-  }, [dismissalContext, menuOpen, onPickerDemand])
+  useNativeChatPickerOpenEvents(args, autocomplete, dismissalContext)
 
   const onSkillOriginChange = useCallback(
     (origin: string | null) => {
@@ -214,7 +198,7 @@ export function useNativeChatPickerState(args: {
     [draftScopeKey, persistSkillOrigin]
   )
 
-  const { completeItem, completeMention } = useNativeChatPickerCompletion({
+  const { completeItem, completeMention, completeSessionMention } = useNativeChatPickerCompletion({
     agent,
     terminalTabId,
     draft,
@@ -311,6 +295,7 @@ export function useNativeChatPickerState(args: {
     isPickedSkill,
     completeItem,
     completeMention,
+    completeSessionMention,
     dismiss,
     handleDraftOrCaretChange,
     navigateSuggestion
