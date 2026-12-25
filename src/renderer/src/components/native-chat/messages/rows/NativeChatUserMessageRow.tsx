@@ -120,6 +120,7 @@ function PendingUserBubbleContent({
         runtimeContext={runtimeContext}
         stagedScope={stagedScope}
         onRefolded={onRefolded}
+        quoteChips
       />
     </>
   ) : (
@@ -263,6 +264,7 @@ export function NativeChatUserMessageRow({
                 structuredAttachments={structuredAttachments}
                 runtimeContext={runtimeContext}
                 onRefolded={onRefolded}
+                quoteChips
               />
             </>
           ) : (
