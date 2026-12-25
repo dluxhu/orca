@@ -67,6 +67,11 @@ export function placeRange(root: HTMLElement, place: QuotePlace): Range | null {
   return range && textHash(range.toString()) === place.hash ? range : null
 }
 
+/** A quote without the list markers that "Add to chat" writes, which the page and Markdown text lack. */
+export function withoutListMarkers(text: string): string {
+  return text.replace(/^[ \t]*(?:(?:-|\d+\.) )+/gm, '')
+}
+
 const WORD_CHAR = /[\p{L}\p{N}_]/u
 
 /**
@@ -89,7 +94,8 @@ export function quotedTextRange(root: HTMLElement, text: string): Range | null {
   const match =
     new RegExp(`${before}${body}${after}`, 'u').exec(page) ?? new RegExp(body, 'u').exec(page)
   if (!match) {
-    return null
+    const unmarked = withoutListMarkers(text)
+    return unmarked === text ? null : quotedTextRange(root, unmarked)
   }
   return textRange(nodes, match.index, match.index + match[0].length)
 }
