@@ -6,7 +6,7 @@ import { showChatOpenUnavailable } from '@/lib/agent-session/open/chat-open-fail
 import {
   structuredSessionOpenFeedbackText,
   type StructuredSessionOpenFeedback
-} from '@/lib/agent-session/open/activate-ai-vault-structured-session'
+} from '@/lib/agent-session/open/structured-session-open-feedback-text'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { SentAgentMention } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 
