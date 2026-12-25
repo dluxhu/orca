@@ -15,5 +15,18 @@ export const getAutomationsSettingsSearchEntries = createLocalizedCatalog(() => 
       ['auto.components.settings.automations.keywordAgent', 'agent'],
       ['auto.components.settings.automations.keywordRuns', 'runs']
     ])
+  },
+  {
+    title: translate('components.settings.localWebhooks.title', 'Local webhooks'),
+    description: translate(
+      'components.settings.localWebhooks.searchDescription',
+      'Take webhook calls on a port of this computer, without an Orca account.'
+    ),
+    keywords: searchKeywords([
+      ['components.settings.localWebhooks.keywordWebhook', 'webhook'],
+      ['components.settings.localWebhooks.keywordPort', 'port'],
+      ['components.settings.localWebhooks.keywordNetbird', 'netbird'],
+      ['components.settings.localWebhooks.keywordTailscale', 'tailscale']
+    ])
   }
 ])
