@@ -171,17 +171,17 @@ export async function importBotMigrationBundle(
       }
       // On idempotent re-import, preserve an existing MEMORY.md so target-side notes and the
       // migration pointer line are not overwritten.
-      if (reimported && file.path === 'MEMORY.md') {
-        if (
-          await access(targetPath).then(
-            () => true,
-            () => false
-          )
-        ) {
-          writtenFiles += 1
-          memoryFiles += 1
-          continue
-        }
+      if (
+        reimported &&
+        file.path === 'MEMORY.md' &&
+        (await access(targetPath).then(
+          () => true,
+          () => false
+        ))
+      ) {
+        writtenFiles += 1
+        memoryFiles += 1
+        continue
       }
       await mkdir(dirname(targetPath), { recursive: true })
       await (file.encoding === 'base64'
