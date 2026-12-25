@@ -13,14 +13,16 @@ const HostFilePath = () =>
 export const BotFullExportParams = lazyZodSchema(() =>
   z.strictObject({
     bot: z.string().trim().min(1).max(200),
-    path: HostFilePath()
+    path: HostFilePath(),
+    encrypt: z.boolean()
   })
 )
 
 export const BotFullImportParams = lazyZodSchema(() =>
   z.strictObject({
     path: HostFilePath(),
-    key: z.string().trim().min(1).max(200),
+    /** For an encrypted file only. */
+    key: z.string().trim().min(1).max(200).optional(),
     name: z.string().trim().min(1).max(200).optional(),
     dryRun: z.boolean().optional()
   })

@@ -10,6 +10,7 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { closeBotSession, runtimeBotChats, startBotSession } from './bot-chat-session'
 import { botsRootFolder } from './bot-home'
 import { ConversationAlreadyHere } from './bot-migration-full-chat'
+import { withKimiFolderHere } from './bot-migration-full-check'
 import type { BotFullImportDeps } from './bot-migration-full-import'
 import { requireStructuredHost } from './bot-structured-host'
 import { noteBotMoveChatJournal } from './moving/bot-move-chat-journal-runtime'
@@ -80,7 +81,7 @@ export function botFullImportDeps(runtime: OrcaRuntimeService): BotFullImportDep
         return holder !== null && !leftByDeletedBot(runtime, holder.workspaceId)
       },
       placements: (chat, home) => botMoveChatPlacements(runtime, chat, home, roots),
-      placed: (chat, home) => layKimiIndexLine(chat, home, roots),
+      placed: (chat, home) => layKimiIndexLine(withKimiFolderHere(chat, home, roots), home, roots),
       adopt: async (bot, sessionId, providerSessionId) => {
         const host = await requireStructuredHost(runtime)
         // The conversation itself is in place by now; only one chat's record may name it.

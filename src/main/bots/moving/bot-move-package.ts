@@ -12,6 +12,10 @@ import * as z from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 
 export const BOT_MOVE_PACKAGE_MAGIC = Buffer.from('ORCAMV1\0', 'latin1')
+/** The same package without the seal, for an export its owner wants readable: gzip, then a SHA-256 of
+ *  all before it. That finds damage, never tampering: whoever changes the file can write it again. */
+export const BOT_MOVE_OPEN_PACKAGE_MAGIC = Buffer.from('ORCAMO1\0', 'latin1')
+export const BOT_MOVE_OPEN_PACKAGE_DIGEST_BYTES = 32
 export const BOT_MOVE_PACKAGE_IV_BYTES = 12
 export const BOT_MOVE_PACKAGE_TAG_BYTES = 16
 export const BOT_MOVE_PACKAGE_HEADER = Buffer.from('orca-bot-move\n', 'latin1')
@@ -171,9 +175,10 @@ export function isMissing(error: unknown): boolean {
   return (error as NodeJS.ErrnoException | null)?.code === 'ENOENT'
 }
 
-export async function sha256OfFile(path: string): Promise<string> {
+/** `bytes`: only that many, from the start. */
+export async function sha256OfFile(path: string, bytes?: number): Promise<string> {
   const hash = createHash('sha256')
-  await pipeline(createReadStream(path), hash)
+  await pipeline(createReadStream(path, bytes ? { end: bytes - 1 } : {}), hash)
   return hash.digest('hex')
 }
 
@@ -251,10 +256,11 @@ export type WrittenBotMovePackage = {
   /** The sealed file's SHA-256, checked whole before anything is read from it. */
   sha256: string
   bytes: number
+  /** Empty when the package is not sealed. */
   key: string
 }
 
-/** Packs `entries` into `outputPath`, sealed under a fresh key. A file that changes while it is read
+/** Packs `entries` into `outputPath`, sealed under a fresh key unless `open`. A file that changes while it is read
  *  fails the pack rather than shipping something the manifest doesn't describe. */
 export async function writeBotMovePackage(input: {
   outputPath: string
@@ -262,6 +268,7 @@ export async function writeBotMovePackage(input: {
   botName: string
   rowSchemas: Record<string, number>
   entries: readonly BotMovePackageEntry[]
+  open?: boolean
 }): Promise<WrittenBotMovePackage> {
   // Limits first: the copies below would otherwise allocate past them before the manifest refuses.
   const inMemoryBytes = input.entries.reduce((sum, entry) => sum + (entry.bytes?.length ?? 0), 0)
@@ -288,13 +295,13 @@ export async function writeBotMovePackage(input: {
     rowSchemas: input.rowSchemas,
     files
   })
-  const key = newBotMovePackageKey()
+  const key = input.open ? '' : newBotMovePackageKey()
   const iv = randomBytes(IV_BYTES)
-  const cipher = createCipheriv('aes-256-gcm', botMovePackageKeyBytes(key), iv)
+  const cipher = key ? createCipheriv('aes-256-gcm', botMovePackageKeyBytes(key), iv) : null
   const hash = createHash('sha256')
   const temporary = `${input.outputPath}.${randomBytes(6).toString('hex')}.tmp`
   const created = await mkdir(dirname(input.outputPath), { recursive: true, mode: 0o700 })
-  const head = Buffer.concat([MAGIC, iv])
+  const head = cipher ? Buffer.concat([MAGIC, iv]) : BOT_MOVE_OPEN_PACKAGE_MAGIC
   hash.update(head)
   const hashed = new Transform({
     transform(chunk: Buffer, _encoding, callback) {
@@ -308,11 +315,11 @@ export async function writeBotMovePackage(input: {
     await pipeline(
       Readable.from(plainStream(manifest, entries)),
       createGzip(),
-      cipher,
+      cipher ?? new PassThrough(),
       hashed,
       createWriteStream(temporary, { flags: 'a' })
     )
-    const tag = cipher.getAuthTag()
+    const tag = cipher ? cipher.getAuthTag() : hash.copy().digest()
     hash.update(tag)
     await appendFile(temporary, tag)
     const { size: bytes } = await stat(temporary)
