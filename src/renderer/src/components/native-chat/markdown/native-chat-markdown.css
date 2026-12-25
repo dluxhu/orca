@@ -138,7 +138,10 @@
 }
 
 /* A quote chip line is a line of its own, as in the composer: no paragraph gap above or below it. */
-.native-chat-markdown > :has(+ [data-native-chat-quote-line]) {
+.native-chat-markdown
+  > :is(p, ul, ol, pre, div, table, blockquote, hr, h1, h2, h3, h4, h5, h6):has(
+    + [data-native-chat-quote-line]
+  ) {
   margin-bottom: 0;
 }
 .native-chat-markdown > [data-native-chat-quote-line] + * {
@@ -146,7 +149,8 @@
 }
 
 /* The quoted text, for a short time after a sent quote jumps back to it. */
-::highlight(native-chat-quote-jump) {
+:where(html.native-shell) [data-native-chat-root]::highlight(native-chat-quote-jump),
+:where(html.web-shell) [data-native-chat-root] ::highlight(native-chat-quote-jump) {
   background-color: color-mix(in srgb, var(--markdown-search-match-active) 60%, transparent);
   color: inherit;
 }
