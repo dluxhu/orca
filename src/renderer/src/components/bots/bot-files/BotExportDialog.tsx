@@ -198,24 +198,25 @@ export function BotExportDialog({ bot }: { bot: Bot }): React.JSX.Element {
               disabled={working}
               onValueChange={(value) => setCopy(value === 'plain' ? 'plain' : 'full')}
               aria-label={t('bots.export.what', 'What to export')}
-              className="flex flex-col gap-3"
             >
-              <CopyChoice
-                value="full"
-                title={t('bots.export.full', 'Everything')}
-                note={t(
-                  'bots.export.fullNote',
-                  'All files, chats, items with their history, and automations.'
-                )}
-              />
-              <CopyChoice
-                value="plain"
-                title={t('bots.export.plain', 'The basics')}
-                note={t(
-                  'bots.export.plainNote',
-                  'Soul, memory, skills, tools, open items, automations and a Home Chat summary.'
-                )}
-              />
+              <div className="flex flex-col gap-3">
+                <CopyChoice
+                  value="full"
+                  title={t('bots.export.full', 'Everything')}
+                  note={t(
+                    'bots.export.fullNote',
+                    'All files, chats, items with their history, and automations.'
+                  )}
+                />
+                <CopyChoice
+                  value="plain"
+                  title={t('bots.export.plain', 'The basics')}
+                  note={t(
+                    'bots.export.plainNote',
+                    'Soul, memory, skills, tools, open items, automations and a Home Chat summary.'
+                  )}
+                />
+              </div>
             </RadioGroup>
             <EncryptChoice
               checked={encrypt}

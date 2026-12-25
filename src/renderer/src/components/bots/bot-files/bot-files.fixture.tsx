@@ -96,7 +96,9 @@ async function press(label: string): Promise<void> {
   await settle()
 }
 async function tick(selector: string): Promise<void> {
-  document.querySelector<HTMLButtonElement>(selector)?.click()
+  const control = document.querySelector<HTMLButtonElement>(selector)
+  control?.focus()
+  control?.click()
   await settle()
 }
 async function type(selector: string, value: string): Promise<void> {
