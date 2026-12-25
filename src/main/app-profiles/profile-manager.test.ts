@@ -57,7 +57,9 @@ vi.mock('./app-profile', () => ({
   isProfileManagerApp: () => managerApp.current,
   ownDefaultAppPath: async () => '/apps/Orca.app'
 }))
-vi.mock('../ipc/ui', () => ({ isTrustedUIRenderer: () => false }))
+vi.mock('../ipc/renderer-requests/main-renderer-sender-trust', () => ({
+  isFullTrustRendererSender: () => false
+}))
 vi.mock('./profile-manager-window', () => ({
   isProfileManagerRenderer: () => isManager.current,
   openApp: vi.fn(),

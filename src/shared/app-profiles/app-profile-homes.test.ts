@@ -126,7 +126,7 @@ describe('app profile homes', () => {
       await import('../../main/ai-vault/discovery/session-scanner-roots')
     const { AI_VAULT_AGENT_SOURCES, defaultCodexHomeDir } =
       await import('../../main/ai-vault/discovery/session-scanner-agent-sources')
-    const { getClaudePluginMetadataPaths } =
+    const { getClaudePluginMetadataPaths, resolveClaudeConfigDir } =
       await import('../../main/skills/discovery/claude-plugin-skill-sources')
     const { buildSkillDiscoverySources } =
       await import('../../main/skills/discovery/skill-discovery-sources')
@@ -145,7 +145,8 @@ describe('app profile homes', () => {
       ...claudeProjectsHostDirs(),
       codexHomeSessionsDir(),
       defaultCodexHomeDir(),
-      getClaudePluginMetadataPaths(homedir(), '/repo').installedPlugins,
+      getClaudePluginMetadataPaths(resolveClaudeConfigDir(homedir(), installRoots.claude))
+        .installedPlugins,
       ...(['copilot', 'kiro', 'cline', 'codebuddy', 'openclaw', 'gemini'] as const).map(
         (agent) => AI_VAULT_AGENT_SOURCES[agent]!.rootDirs({}, [])[0]
       ),
