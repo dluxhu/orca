@@ -70,6 +70,7 @@
 8 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile reads Info.plist and the marker and checks the folder once, memoized, before ready
 3 src/main/app-profiles/profile-manager-cli.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child
 1 src/main/app-profiles/profile-manager-serve.ts # app profiles (fork): Start in background, a user action, runs startProfileServe (one launchctl or one spawn)
+1 src/main/app-profiles/profile-manager-settings.ts # app profiles (fork): showProfileManager on a shortcut: getAppProfile, memoized before ready
 22 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child; +2 the serve changes (profile-manager-serve)
 6 src/main/artifacts/artifact-cloud-auth-context.ts
 7 src/main/artifacts/artifact-cloud-service.ts
