@@ -1,6 +1,7 @@
 // Opening a moved bot's package on the new computer: the whole sealed file checked against the
 // SHA-256 from the move record, then opened with its key and unpacked file by file, each checked
 // against the manifest. Streamed, so a package never sits in memory.
+import { isFileMissing } from '../../../shared/errors/errno-code'
 import { createDecipheriv, createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { mkdir, open, rm, stat } from 'node:fs/promises'
@@ -17,7 +18,6 @@ import {
   BOT_MOVE_PACKAGE_TAG_BYTES,
   BotMovePackageError,
   botMovePackageKeyBytes,
-  isMissing,
   parseBotMovePackageManifest,
   sha256OfFile,
   type BotMovePackageManifest
@@ -131,7 +131,7 @@ export async function readBotMovePackage(input: {
 }): Promise<BotMovePackageManifest> {
   const key = botMovePackageKeyBytes(input.key)
   const { size } = await stat(input.packagePath).catch((error: unknown) => {
-    throw isMissing(error) ? new BotMovePackageError('bot-move-package-missing') : error
+    throw isFileMissing(error) ? new BotMovePackageError('bot-move-package-missing') : error
   })
   if (size > BOT_MOVE_PACKAGE_MAX_BYTES) {
     throw new BotMovePackageError('bot-move-package-size-limit')

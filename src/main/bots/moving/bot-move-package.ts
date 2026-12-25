@@ -1,6 +1,7 @@
 // A moved bot's package: a manifest naming, sizing and hashing every file, then the files, gzipped and
 // sealed with AES-256-GCM under a fresh key. Streamed both ways, so a small machine never holds it in
 // memory. The key and the sealed file's SHA-256 travel over the pairing channel, never with the file.
+import { isFileMissing } from '../../../shared/errors/errno-code'
 import { createCipheriv, createHash, randomBytes } from 'node:crypto'
 import { createReadStream, createWriteStream } from 'node:fs'
 import { appendFile, lstat, mkdir, rename, rm, rmdir, stat, writeFile } from 'node:fs/promises'
@@ -167,10 +168,6 @@ export function botMovePackageKeyBytes(key: string): Buffer {
   return bytes
 }
 
-export function isMissing(error: unknown): boolean {
-  return (error as NodeJS.ErrnoException | null)?.code === 'ENOENT'
-}
-
 export async function sha256OfFile(path: string): Promise<string> {
   const hash = createHash('sha256')
   await pipeline(createReadStream(path), hash)
@@ -192,7 +189,7 @@ async function describe(entry: BotMovePackageEntry): Promise<BotMovePackageFile>
   }
   // A link is never followed: its target may sit outside the bot's home.
   const info = await lstat(entry.sourcePath).catch((error: unknown) => {
-    throw isMissing(error) ? new BotMovePackageError('bot-move-package-changed') : error
+    throw isFileMissing(error) ? new BotMovePackageError('bot-move-package-changed') : error
   })
   if (!info.isFile()) {
     throw new BotMovePackageError('bot-move-package-path')

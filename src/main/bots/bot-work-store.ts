@@ -69,6 +69,9 @@ export type BotWorkBind = {
   askedInApp?: boolean
 }
 
+const BOT_WORK_COLUMNS =
+  'id, bot_id, source, external_id, generation, task_id, dispatch_id, host, asked_in_app, current, created_at, closed_at, close_reason'
+
 export class BotWorkStore {
   private constructor(private readonly db: SyncDatabase) {}
 
@@ -81,9 +84,14 @@ export class BotWorkStore {
     if (path !== ':memory:') {
       mkdirSync(dirname(path), { recursive: true })
     }
-    const db = new SyncDatabase(path)
-    db.pragma('journal_mode = WAL')
-    db.pragma('busy_timeout = 5000')
+    const db = new SyncDatabase(path, { timeout: 5000 })
+    db.exec(`
+      PRAGMA auto_vacuum = INCREMENTAL;
+      PRAGMA journal_mode = WAL;
+      PRAGMA synchronous = NORMAL;
+      PRAGMA journal_size_limit = 8388608;
+      PRAGMA temp_store = MEMORY;
+    `)
     // A file an earlier build wrote: add its missing columns ahead of the indexes that read them.
     const columns = db.prepare("SELECT name FROM pragma_table_info('bot_work')").all()
     if (columns.length > 0) {
@@ -115,7 +123,9 @@ export class BotWorkStore {
 
   private rows(where: string, ...params: (string | number)[]): BotWorkRow[] {
     return this.db
-      .prepare(`SELECT * FROM bot_work WHERE ${where} ORDER BY created_at DESC, generation DESC`)
+      .prepare(
+        `SELECT ${BOT_WORK_COLUMNS} FROM bot_work WHERE ${where} ORDER BY created_at DESC, generation DESC`
+      )
       .all(...params)
       .flatMap((row) => rowOf(row) ?? [])
   }
@@ -140,6 +150,13 @@ export class BotWorkStore {
     return botId
       ? this.rows('bot_id = ? AND closed_at IS NULL', botId)
       : this.rows('closed_at IS NULL')
+  }
+
+  /** Any row of the bot's, closed ones included until they are pruned. */
+  hasAny(botId: string): boolean {
+    return (
+      this.db.prepare('SELECT 1 FROM bot_work WHERE bot_id = ? LIMIT 1').get(botId) !== undefined
+    )
   }
 
   /** Still live, as this generation. */
@@ -179,15 +196,16 @@ export class BotWorkStore {
   bind(input: BotWorkBind, now = Date.now()): BotWorkRow | null {
     const { botId, address } = input
     const id = randomUUID()
-    const inserted = this.db
+    const [row] = this.db
       .prepare(
         `INSERT INTO bot_work (id, bot_id, source, external_id, generation, task_id, dispatch_id, host,
            asked_in_app, current, created_at)
          SELECT ?, ?, ?, ?, COALESCE(MAX(generation), 0) + 1, ?, ?, ?, ?, 1, ?
            FROM bot_work WHERE bot_id = ? AND source = ? AND external_id = ?
-         ON CONFLICT DO NOTHING`
+         ON CONFLICT DO NOTHING
+         RETURNING ${BOT_WORK_COLUMNS}`
       )
-      .run(
+      .all(
         id,
         botId,
         address.source,
@@ -201,7 +219,7 @@ export class BotWorkStore {
         address.source,
         address.externalId
       )
-    return inserted.changes > 0 ? this.rows('id = ?', id)[0] : null
+    return row ? rowOf(row) : null
   }
 
   /** Compare-and-swap: false when the row was already closed or is another generation. */
@@ -237,7 +255,9 @@ export class BotWorkStore {
       this.db.exec('COMMIT')
       return closed
     } catch (error) {
-      this.db.exec('ROLLBACK')
+      if (this.db.isTransaction) {
+        this.db.exec('ROLLBACK')
+      }
       throw error
     }
   }
@@ -261,7 +281,9 @@ export class BotWorkStore {
       this.db.exec(row ? 'COMMIT' : 'ROLLBACK')
       return row
     } catch (error) {
-      this.db.exec('ROLLBACK')
+      if (this.db.isTransaction) {
+        this.db.exec('ROLLBACK')
+      }
       throw error
     }
   }
@@ -282,7 +304,9 @@ export class BotWorkStore {
       this.db.exec(row ? 'COMMIT' : 'ROLLBACK')
       return row
     } catch (error) {
-      this.db.exec('ROLLBACK')
+      if (this.db.isTransaction) {
+        this.db.exec('ROLLBACK')
+      }
       throw error
     }
   }

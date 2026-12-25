@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { botRequestRefusal } from '../bot-request-policy'
+import { botRequestRefusal } from '../requests/bot-request-policy'
 import type { Bot } from '../../../shared/bot-types'
 import { applyBotUpdates } from '../../../shared/rpc-contract/bots-params'
 import {
