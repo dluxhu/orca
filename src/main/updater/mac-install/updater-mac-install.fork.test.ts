@@ -2,7 +2,6 @@ import { EventEmitter } from 'node:events'
 import { afterEach, expect, it, vi } from 'vitest'
 import { app, autoUpdater, powerMonitor } from 'electron'
 import { UpdaterSetup } from '../lifecycle/updater-setup'
-import { MAC_DEFERRED_STAGING_TIMEOUT_MS } from '../lifecycle/updater-state'
 import { beginMacUpdateDownload, isMacInstallerReady } from './updater-mac-install'
 
 vi.mock('electron', async () => {
