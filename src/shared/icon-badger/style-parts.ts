@@ -1,4 +1,4 @@
-// Helpers that more than one style uses: the corner grid, the curve, the edge ring, the paper.
+// Parts that more than one style uses: the corner grid, the curve, the edge ring, the paper.
 //
 // Ported from dock-icon-badger (https://github.com/dluxhu/dock-icon-badger), MIT License,
 // Copyright (c) 2026 Balazs Szabo. The functions keep the Python names.

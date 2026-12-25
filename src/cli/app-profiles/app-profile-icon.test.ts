@@ -323,7 +323,9 @@ describe('menu-bar template', () => {
     const userData = join(dir, 'work')
     mkdirSync(userData)
     keepProfileIcon(userData, made)
-    expect(readFileSync(join(userData, 'profile-menu-bar@2x.png'))).toEqual(made.menuBarPng)
+    expect(readFileSync(join(userData, 'profile-menu-bar@2x.png')).equals(made.menuBarPng!)).toBe(
+      true
+    )
     keepProfileIcon(userData, { icns: made.icns })
     expect(existsSync(join(userData, 'profile-menu-bar@2x.png'))).toBe(false)
   })
