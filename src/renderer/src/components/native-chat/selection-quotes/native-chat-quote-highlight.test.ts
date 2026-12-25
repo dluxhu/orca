@@ -100,6 +100,12 @@ it('searches for the quote when the reply changed since, and skips only whitespa
   expect(quotedTextRange(root, 'The quotedtext!')).toBeNull()
 })
 
+it('finds a copied list without the markers that Add to Chat writes', () => {
+  const root = element('<p>Steps:</p><ol><li>Open the file.</li><li>Save it.</li></ol>')
+  showQuotedText(root, 'Steps:\n\n1. Open the file.\n2. Save it.', null)
+  expect(shown()?.toString()).toBe('Steps:Open the file.Save it.')
+})
+
 it('keeps the highlight of a second jump when the first one times out', () => {
   const root = element('<p>Before. The quoted text.</p>')
   showQuotedText(root, 'quoted text', null)
