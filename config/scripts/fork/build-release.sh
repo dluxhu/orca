@@ -121,6 +121,8 @@ for branch in "${branches[@]}"; do
     # must not bring back what its tip removed. A criss-cross (after the weekly tag merge) has
     # more than one best base; every one of them is folded in.
     for earlier in $(git merge-base --all "$earlier_tip" "$ref" || true); do
+      # An older upstream release that both merged is no patch: the base tag replaces it.
+      git tag --points-at "$earlier" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' && continue
       if git merge-base --is-ancestor "$patch_base" "$earlier"; then
         patch_base=$earlier
       elif ! git merge-base --is-ancestor "$earlier" "$patch_base"; then
