@@ -73,7 +73,6 @@
 1 src/main/app-profiles/profile-manager-serve.ts # app profiles (fork): Start in background, a user action, runs startProfileServe (one launchctl or one spawn)
 2 src/main/app-profiles/profile-manager-window.ts # app profiles (fork): isProfileManagerApp and getAppProfile, memoized before ready
 27 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile and isProfileManagerApp, memoized before ready; the Profile Manager reads profiles through the CLI child; +2 the serve changes (profile-manager-serve)
-22 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child; +2 the serve changes (profile-manager-serve)
 6 src/main/artifacts/artifact-cloud-auth-context.ts
 7 src/main/artifacts/artifact-cloud-service.ts
 2 src/main/artifacts/artifact-create-intent-store.ts # sign-out clear (bestEffortFsyncDirectorySync) plus writeArtifactFileWhileCurrent, whose only sync step is the fenced renameSync; was 8
@@ -1338,7 +1337,6 @@
 1 src/main/window/desktop-integration/custom-app-icon.ts
 2 src/main/window/desktop-integration/macos-press-and-hold-default.ts
 1 src/main/window/main-window/main-window-shortcut-actions.ts # app profiles (fork): showProfileManager reads isProfileManagerApp, memoized before ready
-2 src/main/window/shared-preload-window-arguments.ts # app profiles (fork): moved from createMainWindow.ts with upstream; the profile window arguments read getAppProfile, memoized before ready
 1 src/main/window/shared-preload-window-arguments.ts # app profiles (fork): moved from createMainWindow.ts with upstream; the profile window arguments read getAppProfile, memoized before ready
 1 src/main/windows/windows-directory-acl.ts
 1 src/main/windows/windows-job-object.ts # the windows-process-tree loader: one cached readFileSync per process (relay addon check)
