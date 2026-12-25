@@ -21,6 +21,7 @@ import type { BotRequestAsker } from '../../../../../shared/bots/bot-acts-for'
 import { z } from 'zod'
 import { lazyZodSchema } from '../../../../../shared/schema/lazy-zod-schema'
 import type { OrcaRuntimeService } from '../../../orca-runtime'
+import { getPublishedHostDescriptor } from '../../../hosts/platform-probe/host-descriptor'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import type { PeerMailConversationRow } from '../../db/federation/peer-mail-store'
 import { generateId } from '../../db/generated-id'
@@ -29,6 +30,7 @@ import type { OrchestrationWorkerServer } from '../environment-transport'
 
 export type PeerMailRuntime = Pick<
   OrcaRuntimeService,
+  | 'getRuntimeId'
   | 'getOrchestrationDb'
   | 'resolveOrchestrationWorkerServer'
   | 'callOrchestrationWorkerServer'
@@ -71,23 +73,16 @@ export function peerMailSender(runtime: PeerMailRuntime, address: string): PeerM
     : isTerminalHandle(address)
       ? address
       : null
+  const runtimeId = typeof runtime.getRuntimeId === 'function' ? runtime.getRuntimeId() : undefined
+  const hostId = runtimeId ? getPublishedHostDescriptor(runtimeId)?.installationId : undefined
   return {
     name: named.name,
     ...(named.agent ? { agent: named.agent } : {}),
     computer: runtime.readMachineName(),
-    ...(bot ? { bot: { id: bot.id, name: bot.name, avatar: bot.avatar } } : {}),
-    ...(opens ? { address: opens } : {})
+    ...(hostId ? { hostId } : {}),
+    ...(opens ? { address: opens } : {}),
+    ...(bot ? { bot: { id: bot.id, name: bot.name, avatar: bot.avatar } } : {})
   }
-}
-
-/** The sender with this Orca's installation id, so a viewer connected to this Orca can open it. */
-export async function locatedPeerMailSender(
-  runtime: PeerMailRuntime & Pick<OrcaRuntimeService, 'readStoreInstallationId'>,
-  address: string
-): Promise<PeerMailSender> {
-  // An unknown identity only leaves the sender without a link.
-  const hostId = await runtime.readStoreInstallationId().catch(() => undefined)
-  return { ...peerMailSender(runtime, address), ...(hostId ? { hostId } : {}) }
 }
 
 /** A retried mutation reuses its message id, so the server stores the mail once. */

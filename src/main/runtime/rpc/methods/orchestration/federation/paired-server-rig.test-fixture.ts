@@ -28,8 +28,6 @@ const PullParams = lazyZodSchema(() => z.record(z.string(), z.unknown()))
 // The asker is a chat on the server; Docs is a bot on this computer.
 export const ASKER = `orca_session_id:${RANGER_THREAD}`
 export const DOCS_HOME = `orca_session_id:${DOCS_CHAT}`
-export const BLOCKED =
-  "Alice's Mac doesn't let agents on Build Box message its bots. The owner can turn it on in Settings → Bots → Messages from other computers."
 
 type Side = { db: OrchestrationDb; runtime: OrcaRuntimeService; dispatcher: RpcDispatcher }
 
@@ -50,6 +48,7 @@ export function sessionCaller(address: string): OrchestrationSessionCaller {
  *  (unreachable), whether the server can send asks and a ready connection exists, and the pulls. */
 type RigState = {
   pairing: string
+  deviceId: string
   statusFailures: number
   offline: boolean
   refused: number
@@ -59,12 +58,14 @@ type RigState = {
   removed?: boolean
   /** Holds a refused ready-only call until it settles. */
   refusing?: Promise<void>
+  readyPullAnswered?: () => void
   pulls: Record<string, unknown>[]
 }
 
 function freshState(): RigState {
   return {
     pairing: 'fingerprint_a',
+    deviceId: 'device_a',
     statusFailures: 0,
     offline: false,
     refused: 0,
@@ -72,6 +73,7 @@ function freshState(): RigState {
     connected: true,
     removed: false,
     refusing: undefined,
+    readyPullAnswered: undefined,
     pulls: []
   }
 }
@@ -98,8 +100,6 @@ export function usePairedServerRig() {
     vi.spyOn(runtime.bots, 'enabled').mockReturnValue(true)
     vi.spyOn(runtime, 'ensureStructuredAgentSessionHost').mockResolvedValue(undefined)
     vi.spyOn(runtime, 'listAutomationRuns').mockReturnValue([])
-    // Each side is its own Orca; the real read goes to disk and outlives a test's database.
-    vi.spyOn(runtime, 'readStoreInstallationId').mockResolvedValue(`install_${name}`)
     runtime.setOrchestrationDb(db)
     return {
       db,
@@ -176,8 +176,8 @@ export function usePairedServerRig() {
           _meta: { runtimeId: server.runtime.getRuntimeId() }
         }
       }
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
-      return (await server.dispatcher.dispatch(
+      const answered = pull && send?.readyOnly ? state.readyPullAnswered : undefined
+      const response = await server.dispatcher.dispatch(
         {
           id: `from_computer_${method}`,
           authToken: 'computer-token',
@@ -187,10 +187,15 @@ export function usePairedServerRig() {
         },
         {
           authenticatedCallerFingerprint: state.pairing,
-          pairedDeviceId: 'device_a',
+          pairedDeviceId: state.deviceId,
           clientKind: 'runtime'
         }
-      )) as RuntimeRpcResponse<unknown>
+      )
+      if (response.ok) {
+        answered?.()
+      }
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
+      return response as RuntimeRpcResponse<unknown>
     }
   }
 

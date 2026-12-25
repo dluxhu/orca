@@ -5,9 +5,9 @@ import type { MessageRow } from '../../../../orchestration/db/orchestration-reco
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
 import {
   deliverPeerMail,
-  locatedPeerMailSender,
   peerMailMessageId,
   peerMailPairing,
+  peerMailSender,
   peerMailSenderLabel,
   queuePeerMailReply,
   requirePeerMailServer
@@ -16,11 +16,8 @@ import { notifyPeerMailQueued } from '../../../../orchestration/federation/peer-
 import { recordReceiptBeforeNudge } from './mutation-replay-nudge'
 import { botAnswerOf } from './bot-request-outcome'
 import { runLifecycleWriteTransaction } from '../../../../orchestration/db/lifecycle-write-transaction-runner'
-import {
-  clientEnvironmentId,
-  clientEnvironmentParts
-} from '../../../../orchestration/federation/client-asks/client-ask-environment'
-import { listenerForClientEnvironment } from '../../../../orchestration/federation/client-asks/client-ask-listeners'
+import { clientEnvironmentParts } from '../../../../orchestration/federation/client-asks/client-ask-environment'
+import { clientReplyConversation } from '../../../../orchestration/federation/client-asks/client-reply-conversation'
 import { queueClientItem } from '../../../../orchestration/federation/client-asks/client-ask-queue'
 import type { ClientReplyPayload } from '../../../../../../shared/rpc-contract/orchestration/orchestration-peer-mail-params'
 import type { z } from 'zod'
@@ -53,7 +50,6 @@ export async function replyOverPeerMail(args: {
   const subject = replySubject(original.subject)
   const threadId = original.thread_id ?? original.id
   const senderLabel = peerMailSenderLabel(runtime, replier)
-  const sender = await locatedPeerMailSender(runtime, replier)
 
   if (params.on !== undefined) {
     throw new OrchestrationError(
@@ -64,6 +60,7 @@ export async function replyOverPeerMail(args: {
   }
 
   if (conversation.role === 'peer') {
+    const sender = peerMailSender(runtime, replier)
     // The answer's record and its queued reply commit together.
     runLifecycleWriteTransaction(db.db, 'peer_reply_with_answer', () => {
       queuePeerMailReply(db, conversation.conversation_id, id, {
@@ -97,22 +94,7 @@ export async function replyOverPeerMail(args: {
   }
   const clientParts = clientEnvironmentParts(environmentId)
   if (clientParts !== null) {
-    // Under the pairing the computer pulls with now; while it is offline, on this conversation,
-    // which it pulls when it reconnects under the same pairing.
-    const client = listenerForClientEnvironment(
-      runtime,
-      clientParts.deviceId,
-      clientParts.installationId,
-      conversation.peer_fingerprint
-    )
-    const current = client
-      ? db.openHomePeerMailConversation({
-          environmentId: clientEnvironmentId(client.deviceId, client.installationId),
-          peerFingerprint: client.fingerprint,
-          localParty: conversation.local_party ?? '',
-          localPaneKey: conversation.local_pane_key
-        })
-      : conversation
+    const current = clientReplyConversation(runtime, conversation, clientParts)
     // A paired computer pulls it as it pulls asks, and gives it to its agent with no consent step.
     queueClientItem(db, {
       conversationId: current.conversation_id,
@@ -125,7 +107,7 @@ export async function replyOverPeerMail(args: {
         body: params.body,
         threadId,
         replyTo: original.id,
-        sender
+        sender: peerMailSender(runtime, replier)
       } satisfies z.infer<typeof ClientReplyPayload>
     })
     db.markAsRead([original.id], { kind: 'reply' })
@@ -152,7 +134,7 @@ export async function replyOverPeerMail(args: {
     body: params.body,
     threadId,
     replyTo: original.id,
-    sender
+    sender: peerMailSender(runtime, replier)
   })
   db.markAsRead([original.id], { kind: 'reply' })
   return recordReceiptBeforeNudge(

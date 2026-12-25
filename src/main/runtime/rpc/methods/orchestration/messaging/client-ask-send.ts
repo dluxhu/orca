@@ -3,18 +3,15 @@ import { parseBotAddress } from '../../../../../../shared/bot-roster'
 import {
   BOT_REQUEST_UNREAD_NOTE_PAIRED,
   sentRequestAwaitsWord
-} from '../../../../../bots/bot-request-pending-view'
+} from '../../../../../bots/requests/bot-request-pending-view'
 import type { OrcaRuntimeService } from '../../../../orca-runtime'
-import { prepareGroupPeerMailBinding } from '../../../../../bots/bot-group-peer-mail-binding'
-import {
-  sessionCallerOf,
-  type OrchestrationEntryCaller
-} from '../../../../orchestration/addressing/orchestration-caller-identity'
+import { prepareGroupMailBinding } from '../../../../../bots/bot-group-peer-mail-binding'
+import type { OrchestrationEntryCaller } from '../../../../orchestration/addressing/orchestration-caller-identity'
 import type { OrchestrationCompatibilityCallerAuthority } from '../../../../orchestration/terminal-authority/orchestration-compatibility-authority'
 import { OrchestrationError } from '../../../../orchestration/orchestration-error'
 import {
-  locatedPeerMailSender,
   peerMailMessageId,
+  peerMailSender,
   peerMailSenderLabel
 } from '../../../../orchestration/federation/peer-mail/peer-mail-delivery'
 import { notifyPeerMailQueued } from '../../../../orchestration/federation/peer-mail/peer-mail-waiters'
@@ -87,10 +84,7 @@ export async function sendClientAsk(args: {
     )
   }
   const caller = peerMailLocalCaller({ ...args, from: params.from })
-  const bindGroupPeerMail = prepareGroupPeerMailBinding(
-    runtime,
-    sessionCallerOf(args.orchestrationCaller)?.sessionId
-  )
+  const groupMailBinding = prepareGroupMailBinding(runtime, args.orchestrationCaller)
   const askers = await peerMailSendingAskers(runtime, args.orchestrationCaller, caller, { to })
   const cardFor = (
     computer: { installationId: string; computer: string },
@@ -141,11 +135,12 @@ export async function sendClientAsk(args: {
     type: type.data,
     ...(params.priority ? { priority: params.priority } : {}),
     ...(params.threadId ? { threadId: params.threadId } : {}),
-    sender: await locatedPeerMailSender(runtime, caller.address),
+    sender: peerMailSender(runtime, caller.address),
     ...(askers ? { askers } : {}),
     rootSession: clientAskRootSession(db, caller.address)
   }
-  await bindGroupPeerMail(id)
+  const bindGroupMail = await groupMailBinding
+  bindGroupMail(id)
   if (type.data === 'question') {
     // Kept until its answer or notice comes back, so an ended pairing can tell the asker none will;
     // recorded first, as `send --on` does, and forgotten if the queue refuses it.
