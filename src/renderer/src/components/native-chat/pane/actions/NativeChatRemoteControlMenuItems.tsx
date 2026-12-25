@@ -3,6 +3,7 @@ import { ExternalLink, Smartphone } from 'lucide-react'
 import { toast } from 'sonner'
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { useTranslate } from '@/i18n/use-translate'
+import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 import { useAppStore } from '@/store'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { structuredAgentSessionTargetForTab } from '@/runtime/native-chat/session-ownership/structured-agent-session-owner'
@@ -75,13 +76,7 @@ export function NativeChatRemoteControlMenuItems({
           : t('components.native-chat.remoteControl.turnOn', 'Turn On Remote Control')}
       </DropdownMenuItem>
       {sessionUrl ? (
-        <DropdownMenuItem
-          onSelect={() =>
-            void window.api.shell.openUrl(sessionUrl).catch((error: unknown) => {
-              console.warn('[native-chat-remote-control] opening the session failed', error)
-            })
-          }
-        >
+        <DropdownMenuItem onSelect={() => openAppHttpLink(sessionUrl, { destination: 'system' })}>
           <ExternalLink />
           {t('components.native-chat.remoteControl.open', 'Open in Claude')}
         </DropdownMenuItem>

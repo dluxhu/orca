@@ -18,14 +18,10 @@ export function getClaudeRemoteControlDescription(t: Translate = translate): str
 
 export function getClaudeRemoteControlSearchKeywords(): string[] {
   return searchKeywords([
-    {
-      key: 'auto.components.settings.agents.search.f412abbba5',
-      fallback: 'claude',
-      englishOnly: true
-    },
-    { key: 'components.settings.agents.claudeRemoteControl.search.remote', fallback: 'remote' },
-    { key: 'components.settings.agents.claudeRemoteControl.search.phone', fallback: 'phone' },
-    { key: 'components.settings.agents.claudeRemoteControl.search.mobile', fallback: 'mobile' }
+    ['auto.components.settings.agents.search.f412abbba5', 'claude', { englishOnly: true }],
+    ['components.settings.agents.claudeRemoteControl.search.remote', 'remote'],
+    ['components.settings.agents.claudeRemoteControl.search.phone', 'phone'],
+    ['components.settings.agents.claudeRemoteControl.search.mobile', 'mobile']
   ])
 }
 
