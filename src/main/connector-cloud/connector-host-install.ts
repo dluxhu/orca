@@ -18,6 +18,11 @@ import {
   runtimeBotOwnerNotice
 } from '../bots/automations/bot-could-not-finish'
 import { WebhookHostService } from '../webhooks/webhook-host-service'
+import { startHostWebhooks } from '../webhooks/webhook-host-start'
+import {
+  LOCAL_WEBHOOKS_ACCOUNT,
+  installLocalWebhooks
+} from '../webhooks/local/local-webhooks-install'
 import { installComposioUpkeep } from '../runtime/rpc/methods/bots-composio-upkeep'
 import { getOrcaCloudAuthConfig } from '../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -91,10 +96,24 @@ export function installConnectorHost({
     // Bot homes live under this host's ~/.orca/bots; a remote path is never written as a local one.
     return folder && !folder.connectionId ? folder.folderPath : null
   }
+  // Settings can turn local webhooks on: then this host takes its hooks' calls on its own port.
+  const localWebhooks = installLocalWebhooks({
+    userDataPath,
+    settings: () => store.getSettings(),
+    onSettingsChanged: (listener) => store.onSettingsChanged(listener),
+    automations: () => store.listAutomations(),
+    bots: () => store.getBots(),
+    modeChanged: () => {
+      runtime.getConnectorCloud()?.helloInputsChanged()
+      webhooks.modeChanged()
+      runtime.notifyBotsChanged({ kinds: ['settings'] })
+    }
+  })
   const webhooks = new WebhookHostService({
     userDataPath,
-    account,
+    account: () => (localWebhooks.routes() ? LOCAL_WEBHOOKS_ACCOUNT : account()),
     cloud: () => runtime.getConnectorCloud(),
+    local: localWebhooks.routes,
     automations: {
       list: () => store.listAutomations(),
       runs: (automationId) => store.listAutomationRuns(automationId),
@@ -120,6 +139,7 @@ export function installConnectorHost({
     runForEvent: (automationId, event, gate) =>
       runtime.runAutomationForEvent(automationId, event, gate)
   })
+  localWebhooks.attach((delivery, event) => webhooks.receive(delivery, event))
   const avatars = new BotAvatarSync({
     bots: runtime.bots,
     cloud: () => runtime.getConnectorCloud()
@@ -137,18 +157,16 @@ export function installConnectorHost({
       onHelloAnswered: () => avatars.changed()
     })
   )
-  const stops: (() => void)[] = []
-  // Only a host with Orca Cloud makes webhooks, as it alone hosts the connector.
+  const stops: (() => void)[] = [() => localWebhooks.stop()]
+  // A host with Orca Cloud makes webhooks, as it alone hosts the connector; local webhooks need none.
   const connector = runtime.getConnectorCloud()
+  const composio = connector ? installComposioUpkeep(runtime, webhooks) : null
   const phoneAccess = createPhoneAccountAccess(runtime, kind, authConfig, userDataPath, account)
   runtime.phoneAccess = phoneAccess
   stops.push(() => phoneAccess?.stop())
   if (connector) {
-    runtime.setWebhooks(webhooks)
-    const composio = installComposioUpkeep(runtime, webhooks)
     stops.push(
-      () => webhooks.stop(),
-      () => composio.stop(),
+      () => composio?.stop(),
       // A sign-in or sign-out writes an account; Google on, its accounts or a share is a bot write.
       onGoogleAccountWritten(() => void google.refresh()),
       onTeamFeatureBlockChanged(ORCA_CLOUD_TEAM_POLICY_FLAGS.bots, () => {
@@ -156,21 +174,8 @@ export function installConnectorHost({
         runtime.notifyBotsChanged({ kinds: ['settings', 'bot'] })
       })
     )
-    runtime.onClientEvent(
-      (event) => {
-        if (event.type === 'automationsChanged' || event.type === 'reposChanged') {
-          webhooks.changed()
-        }
-        // A deleted bot, hook or automation leaves Composio triggers to remove.
-        if (event.type === 'automationsChanged') {
-          composio.soon()
-        }
-      },
-      { consumesTerminalSideEffects: false }
-    )
-    runtime.onBotsWritten(() => webhooks.botsWritten())
-    void webhooks.start()
   }
+  stops.push(startHostWebhooks(runtime, webhooks, composio))
   // Once the account's orgs are known, people saved before orgs had rows go in each of them.
   gitHubInstallations.onChange(() => {
     const ids = gitHubInstallations.ids()
