@@ -157,7 +157,11 @@ async function onB<T>(
 
 /** Opens a bot's chat the way its owner does: its row in the sidebar's Bots list. */
 async function openBotChat(page: Page, name: string): Promise<void> {
-  await page.getByText(name, { exact: true }).first().click()
+  // An unread row's name starts with a hidden "Unread:".
+  await page
+    .getByText(new RegExp(`^(Unread:)?${name}$`))
+    .first()
+    .click()
 }
 
 test('a bot moves to a paired computer by its cards, and a second move is cancelled from its card', async ({
