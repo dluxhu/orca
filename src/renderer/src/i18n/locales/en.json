@@ -26717,7 +26717,12 @@
       "agents": {
         "claudeRemoteControl": {
           "title": "Remote Control for new Claude chats",
-          "description": "Connect each new Claude chat to claude.ai and the Claude app, so you can follow and answer it from there."
+          "description": "Connect each new Claude chat to claude.ai and the Claude app, so you can follow and answer it from there.",
+          "search": {
+            "remote": "remote",
+            "phone": "phone",
+            "mobile": "mobile"
+          }
         },
         "deleteHistoryWithWorkspace": {
           "updateFailed": "Couldn't update the setting on {{host}}.",
