@@ -17,8 +17,12 @@ export async function main(
     await runMcpStdioBridge(argv.slice(2), cwd)
     return
   }
-  const { runCliMain } = await import('./cli-main.js')
-  await runCliMain(argv, cwd, configureExecutable)
+  const { takeAppProfileArgs } = await import('./app-profiles/app-profile-arguments.js')
+  const args = await takeAppProfileArgs(argv)
+  if (args) {
+    const { runCliMain } = await import('./cli-main.js')
+    await runCliMain(args, cwd, configureExecutable)
+  }
 }
 
 if (require.main === module) {
@@ -27,6 +31,12 @@ if (require.main === module) {
   if (argv[0] === 'mcp' && argv[1] === 'stdio-bridge') {
     void main(argv, cwd)
   } else {
-    void import('./cli-main.js').then(({ runCliExecutable }) => runCliExecutable(argv, cwd))
+    void import('./app-profiles/app-profile-arguments.js').then(async ({ takeAppProfileArgs }) => {
+      const args = await takeAppProfileArgs(argv)
+      if (args) {
+        const { runCliExecutable } = await import('./cli-main.js')
+        await runCliExecutable(args, cwd)
+      }
+    })
   }
 }

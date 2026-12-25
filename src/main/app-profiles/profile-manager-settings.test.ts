@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AppProfileRow } from '../../shared/app-profiles/app-profile-rules'
 
 vi.mock('electron', () => ({ ipcMain: { handle: vi.fn() } }))
-vi.mock('../ipc/ui', () => ({ isTrustedUIRenderer: () => true }))
+vi.mock('../ipc/renderer-requests/main-renderer-sender-trust', () => ({
+  isFullTrustRendererSender: () => true
+}))
 vi.mock('./profile-manager-window', () => ({ isProfileManagerRenderer: () => false }))
 
 import { ownAppProfile } from './profile-manager-settings'
