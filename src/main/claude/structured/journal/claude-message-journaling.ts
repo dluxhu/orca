@@ -45,6 +45,7 @@ import type { ClaudeOpenTurn } from '../turns/claude-open-turn'
 import type { ClaudeAssistantFailures } from './claude-assistant-failures'
 import type { ClaudeUsageLimits } from './claude-usage-limits'
 import type { ClaudeThreadGoal } from './claude-thread-goal'
+import { journalClaudeRemotePrompt } from './claude-remote-prompt-row'
 import { journalClaudeCompaction } from './claude-journal-compactions'
 import type { ClaudeMcpAppCapture } from '../mcp-apps/claude-mcp-apps'
 import { writeMcpAppRow } from '../../../native-chat/mcp-apps/mcp-app-row-write'
@@ -95,10 +96,11 @@ export function journalClaudeMessage(
   message: Record<string, unknown>,
   startsTurn: boolean,
   observedAt: number,
-  /** Host clock on the submission that produced this send, when known. */
-  requestedAt?: number,
-  clientMessageId?: string
+  /** The frame's send: the host clock of its submission when known, the submission id, and
+   *  `remotePrompt` when Remote Control sent the prompt, so no host submission row shows it. */
+  send: { requestedAt?: number; clientMessageId?: string; remotePrompt?: true } = {}
 ): boolean {
+  const { requestedAt, clientMessageId, remotePrompt } = send
   if (journalClaudeCompaction(ctx, message, observedAt)) {
     return true
   }
@@ -189,6 +191,9 @@ export function journalClaudeMessage(
         })
       }
     }
+    changed = true
+  }
+  if (remotePrompt && journalClaudeRemotePrompt(ctx, identity, envelope, startsTurn)) {
     changed = true
   }
   const stopHookFeedback = claudeEnvelopeStopHookFeedbackRow(envelope)
