@@ -152,9 +152,9 @@ export function createNativeChatPromptInput({
       isNativeChatComposerEditorDisposed(editor)
         ? () => {}
         : textPositions.track(editor.state.doc, offset, changed),
-    insertAgentReferences: whenLive((references, replace) =>
-      insertAgentReferences(editor, references, replace)
-    ),
+    insertAgentReferences: (references, replace) =>
+      !isNativeChatComposerEditorDisposed(editor) &&
+      insertAgentReferences(editor, references, replace),
     // Pastes and dictation come through here; each undoes on its own.
     insertText: whenLive((text) =>
       pastePromptContent(editor.view, editor.schema.nodeFromJSON(literalText(text)))
