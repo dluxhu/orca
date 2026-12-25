@@ -44,8 +44,8 @@ import {
 } from './runtime-client-settings-shape'
 import { normalizeNewTabMenuLayout } from '../../../../shared/new-tab-menu/new-tab-menu-layout'
 import { projectSourceControlLaunchRecipes } from './runtime-client-source-control-ai-projection'
+import { projectHostClientSettings } from './runtime-client-host-settings'
 import * as hookReconcile from './runtime-client-settings-hook-reconcile'
-import { projectHostOwnedSettings } from '../../../../shared/settings/host-owned-settings'
 import { trackAutomaticAccountSwitchingSettingUpdate } from '../../../telemetry/automatic-account-switch-limit-telemetry'
 
 export class RuntimeClientSettingsController {
@@ -68,7 +68,7 @@ export class RuntimeClientSettingsController {
     const launchProfile = composeAgentLaunchProfile(settings, process.platform)
     return {
       // Withheld without a service: clients treat absence as "ask the host", which names the real cause.
-      ...projectHostOwnedSettings(settings, [
+      ...projectHostClientSettings(settings, [
         ...(this.sharingServices?.artifacts() === false
           ? (['artifactSharingEnabled'] as const)
           : []),
