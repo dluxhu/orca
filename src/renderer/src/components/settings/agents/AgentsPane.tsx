@@ -39,6 +39,10 @@ import {
   getAgentGeneratedTabTitlesDescription,
   getAgentGeneratedTabTitlesTitle
 } from './behavior/agent-generated-tab-title-copy'
+import {
+  getClaudeRemoteControlDescription,
+  getClaudeRemoteControlTitle
+} from './behavior/claude-remote-control-copy'
 import { AgentStatusHooksSetting } from './behavior/AgentStatusHooksSetting'
 import {
   getAgentCliUpdateCheckDescription,
@@ -146,6 +150,17 @@ export function AgentsPane({
           settings={settings}
           updateSettings={updateSettings}
           hostScope={hostScope}
+        />
+        <SettingsSwitchRow
+          label={getClaudeRemoteControlTitle(t)}
+          description={getClaudeRemoteControlDescription(t)}
+          checked={settings.claudeRemoteControlForNewChats === true}
+          onChange={() =>
+            updateSettings({
+              claudeRemoteControlForNewChats: settings.claudeRemoteControlForNewChats !== true
+            })
+          }
+          ariaLabel={getClaudeRemoteControlTitle(t)}
         />
         {!isPairedWebClientWindow() ? (
           <AgentWorkspaceTrustSetting settings={settings} updateSettings={updateSettings} />
