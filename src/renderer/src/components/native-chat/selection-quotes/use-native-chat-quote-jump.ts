@@ -75,7 +75,7 @@ export function useNativeChatQuoteJump({
   readerLeavesEnd,
   startHistoryJump,
   sessionKey,
-  unfoldTurnOf
+  expandFoldedItem
 }: {
   slots: readonly NativeChatTranscriptSlot[]
   scrollRef: RefObject<HTMLDivElement | null>
@@ -85,8 +85,8 @@ export function useNativeChatQuoteJump({
   startHistoryJump: ReturnType<typeof useNativeChatHistoryJump>['start']
   /** This chat; a source from another chat that is not loaded here pages nothing. */
   sessionKey: string
-  /** Expands the collapsed turn that hides a loaded message; false when no turn hides it. */
-  unfoldTurnOf: (messageId: string) => boolean
+  /** Opens the closed turn that hides a loaded message; false when none does. */
+  expandFoldedItem?: (messageId: string) => boolean
 }): NativeChatQuoteJump {
   const { issue, nextRequestId } = request
   // "Add to chat" reads the chat of a quote from its transcript's scroller.
@@ -126,7 +126,7 @@ export function useNativeChatQuoteJump({
         return Boolean(source)
       }
       // A collapsed turn draws no text for its message: the history jump lands after the turn expands.
-      const folded = unfoldTurnOf(messageId)
+      const folded = expandFoldedItem?.(messageId) === true
       if (!folded && reveal(messageId, show, isCurrent, notifyMissing)) {
         return true
       }
@@ -139,16 +139,16 @@ export function useNativeChatQuoteJump({
       // link open stops the paging before it lands here.
       beginNavigation()
       const stop = subscribeLinkOpenRequests(beginNavigation)
-      startHistoryJump({ kind: 'item', id: messageId }, (result) => {
+      startHistoryJump({ kind: 'item', id: messageId, unfold: true }, (result) => {
         stop()
         if (result === 'landed') {
           showWhenDrawn(scrollRef, show, isCurrent, notifyMissing)
-        } else if (result === 'missing' && isCurrent()) {
+        } else if ((result === 'missing' || result === 'budget-exhausted') && isCurrent()) {
           notifyMissing()
         }
       })
       return true
     },
-    [beginNavigation, reveal, scrollRef, sessionKey, startHistoryJump, unfoldTurnOf]
+    [beginNavigation, expandFoldedItem, reveal, scrollRef, sessionKey, startHistoryJump]
   )
 }

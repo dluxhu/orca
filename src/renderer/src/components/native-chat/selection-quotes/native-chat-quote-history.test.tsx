@@ -89,7 +89,7 @@ function Chat({
     readerLeavesEnd: () => {},
     startHistoryJump,
     sessionKey: 'claude:chat',
-    unfoldTurnOf: () => false
+    expandFoldedItem: () => false
   })
   return (
     <TooltipProvider delayDuration={0}>

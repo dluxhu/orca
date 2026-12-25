@@ -1,27 +1,24 @@
+import { previewWorkspaceHistory } from './app-rail-preview-history'
 import type { StateCreator } from 'zustand'
 import type { AppState } from '../../types'
-import { findFirstIndexedWorktree } from '../../../lib/workspace/ownership/worktree-runtime-owner-index'
 import type { GitHubWorkItem } from '../../../../../shared/github/work-items/work-item-types'
 import type { JiraIssue } from '../../../../../shared/jira/jira-types'
 import type { LinearIssue } from '../../../../../shared/linear/issue-types'
 import type { GitLabWorkItem } from '../../../../../shared/gitlab/gitlab-types'
 import type { TaskSourceContext } from '../../../../../shared/work-items/task-source-context'
-import { parseWorkspaceKey } from '../../../../../shared/workspace/identity/workspace-scope'
 import { isPersonWorkspaceKey } from '../../../../../shared/workspace/identity/person-workspace-key'
 import {
   isAutomationsHistoryEntry,
   type AutomationsPageLocation
 } from './automations-page-location'
-import {
-  selectFolderWorkspaces,
-  selectWorktreesByRepo
-} from '../../workspaces/catalog/workspace-record-fields'
+import type { WindowOwnershipSnapshot as OwnershipSnap } from '../../../../../shared/window-ownership/window-claims'
+import { isLiveWorkspaceHistoryEntry } from './workspace-navigation-live-entry'
 import { isChatPlace, shownEntry } from './workspace-navigation-history-chat-place'
 import { getHistoryEntryKey, isSimpleViewEntry } from './workspace-navigation-history-entry-key'
 import type { WorktreeNavHistoryChatQuoteEntry } from './workspace-navigation-history-chat-place'
 
 // Why: bound per-session history growth; 50 keeps goBack/goForward's linear scans cheap yet is never hit in normal use.
-const MAX_HISTORY = 50
+export const MAX_WORKSPACE_HISTORY = 50
 
 // Why: entries may be page sentinels, not just worktree IDs; names keep the "worktree" prefix for call-site stability.
 export type WorktreeNavHistorySimpleViewEntry = 'tasks' | 'automations' | 'artifacts' | 'skills'
@@ -113,21 +110,27 @@ function isTaskStackEntry(entry: WorktreeNavHistoryEntry): boolean {
 
 type WorkspaceCatalog = Pick<AppState, 'folderWorkspaces' | 'worktreesByRepo'>
 
-export function isLiveEntry(entry: WorktreeNavHistoryEntry, state: WorkspaceCatalog): boolean {
+export function isLiveEntry(
+  entry: WorktreeNavHistoryEntry,
+  state: WorkspaceCatalog & Partial<Pick<AppState, 'settings'>>,
+  snap?: OwnershipSnap
+): boolean {
   if (isChatPlace(entry)) {
     // A chat place whose tab is closed still shows its workspace.
-    return isLiveEntry(entry.worktreeId, state)
+    return isLiveEntry(entry.worktreeId, state, snap)
   }
-  if (isViewEntry(entry)) {
-    return true
+  if (entry === 'skills') {
+    return state.settings?.skillsPageAvailable === true
   }
-  const workspaceScope = parseWorkspaceKey(entry)
-  if (workspaceScope?.type === 'folder') {
-    return selectFolderWorkspaces(state).some(
-      (workspace) => workspace.id === workspaceScope.folderWorkspaceId
-    )
-  }
-  return findFirstIndexedWorktree(selectWorktreesByRepo(state), entry) !== undefined
+  return isViewEntry(entry) || isLiveWorkspaceHistoryEntry(entry, state, snap)
+}
+
+// A duplicate returns the whole state, which would overwrite the activation's other changes.
+export function appendWorkspaceVisit(state: AppState, id: string): Partial<AppState> | null {
+  const next = appendHistoryEntry(state, id)
+  const preview = state.appRailPreview && previewWorkspaceHistory(state, id, appendHistoryEntry)
+  const patch = next === state ? null : next
+  return preview?.appRailPreview ? { ...patch, ...preview } : patch
 }
 
 export function appendHistoryEntry(
@@ -142,30 +145,27 @@ export function appendHistoryEntry(
   if (current !== undefined && getHistoryEntryKey(current) === getHistoryEntryKey(entry)) {
     return s
   }
+
   // Truncate forward entries so appending starts a new branch.
-  const truncated = s.worktreeNavHistory.slice(0, s.worktreeNavHistoryIndex + 1)
-  truncated.push(entry)
-  let nextIndex = s.worktreeNavHistoryIndex + 1
-
-  // Why: shift index left by the eviction count so it still points at the just-appended entry.
-  if (truncated.length > MAX_HISTORY) {
-    const evict = truncated.length - MAX_HISTORY
-    truncated.splice(0, evict)
-    nextIndex = Math.max(0, nextIndex - evict)
-  }
-
-  return {
-    worktreeNavHistory: truncated,
-    worktreeNavHistoryIndex: nextIndex
-  }
+  const end = s.worktreeNavHistoryIndex + 1
+  const worktreeNavHistory = s.worktreeNavHistory.slice(
+    Math.max(0, end + 1 - MAX_WORKSPACE_HISTORY),
+    end
+  )
+  worktreeNavHistory.push(entry)
+  return { worktreeNavHistory, worktreeNavHistoryIndex: worktreeNavHistory.length - 1 }
 }
 
 // A step between a chat place and an entry that shows the same view changes nothing, so Back and Forward skip it.
-function isStepFromCurrent(entry: WorktreeNavHistoryEntry, state: AppState): boolean {
+function isStepFromCurrent(
+  entry: WorktreeNavHistoryEntry,
+  state: AppState,
+  snap?: OwnershipSnap
+): boolean {
   const current = state.worktreeNavHistory[state.worktreeNavHistoryIndex]
   const shown = (e: WorktreeNavHistoryEntry): string => getHistoryEntryKey(shownEntry(e, state))
   return (
-    isLiveEntry(entry, state) &&
+    isLiveEntry(entry, state, snap) &&
     (current === undefined ||
       (!isChatPlace(entry) && !isChatPlace(current)) ||
       shown(entry) !== shown(current))
@@ -189,28 +189,37 @@ export function findLastVisitedLiveWorkspaceId(
   return null
 }
 
-export function findPrevLiveWorktreeHistoryIndex(state: AppState): number | null {
+export function findPrevLiveWorktreeHistoryIndex(
+  state: AppState,
+  snap?: OwnershipSnap
+): number | null {
   for (let i = state.worktreeNavHistoryIndex - 1; i >= 0; i--) {
-    if (isStepFromCurrent(state.worktreeNavHistory[i], state)) {
+    if (isStepFromCurrent(state.worktreeNavHistory[i], state, snap)) {
       return i
     }
   }
   return null
 }
 
-export function findPrevLiveNonTaskStackHistoryIndex(state: AppState): number | null {
+export function findPrevLiveNonTaskStackHistoryIndex(
+  state: AppState,
+  snap?: OwnershipSnap
+): number | null {
   for (let i = state.worktreeNavHistoryIndex - 1; i >= 0; i--) {
     const entry = state.worktreeNavHistory[i]
-    if (!isTaskStackEntry(entry) && isLiveEntry(entry, state)) {
+    if (!isTaskStackEntry(entry) && isLiveEntry(entry, state, snap)) {
       return i
     }
   }
   return null
 }
 
-export function findNextLiveWorktreeHistoryIndex(state: AppState): number | null {
+export function findNextLiveWorktreeHistoryIndex(
+  state: AppState,
+  snap?: OwnershipSnap
+): number | null {
   for (let i = state.worktreeNavHistoryIndex + 1; i < state.worktreeNavHistory.length; i++) {
-    if (isStepFromCurrent(state.worktreeNavHistory[i], state)) {
+    if (isStepFromCurrent(state.worktreeNavHistory[i], state, snap)) {
       return i
     }
   }
@@ -237,12 +246,12 @@ export function rewindHistoryIndexPastView(
   return state.worktreeNavHistoryIndex
 }
 
-export function canGoBackWorktreeHistory(state: AppState): boolean {
-  return findPrevLiveWorktreeHistoryIndex(state) !== null
+export function canGoBackWorktreeHistory(state: AppState, snap?: OwnershipSnap): boolean {
+  return findPrevLiveWorktreeHistoryIndex(state, snap) !== null
 }
 
-export function canGoForwardWorktreeHistory(state: AppState): boolean {
-  return findNextLiveWorktreeHistoryIndex(state) !== null
+export function canGoForwardWorktreeHistory(state: AppState, snap?: OwnershipSnap): boolean {
+  return findNextLiveWorktreeHistoryIndex(state, snap) !== null
 }
 
 export const createWorktreeNavHistorySlice: StateCreator<
@@ -255,7 +264,7 @@ export const createWorktreeNavHistorySlice: StateCreator<
   worktreeNavHistoryIndex: -1,
   isNavigatingHistory: false,
 
-  recordWorktreeVisit: (worktreeId) => set((s) => appendHistoryEntry(s, worktreeId)),
+  recordWorktreeVisit: (id) => set((s) => appendWorkspaceVisit(s, id) ?? s),
   recordViewVisit: (entry) => set((s) => appendHistoryEntry(s, entry)),
   goBackWorktree: () => navigateToIndex(get, set, 'back'),
   goForwardWorktree: () => navigateToIndex(get, set, 'forward')
@@ -297,7 +306,7 @@ function navigateToIndex(
       }
       // Why: use setActiveView (not open*Page) so replay doesn't mutate previousViewBefore* or fire page-open side effects.
       if (viewActivator(targetEntry) !== false) {
-        set({ worktreeNavHistoryIndex: targetIndex } as Partial<AppState>)
+        set({ worktreeNavHistoryIndex: targetIndex })
       }
     } else {
       if (!activator) {
@@ -308,9 +317,9 @@ function navigateToIndex(
         return
       }
       // Why: `false` is the activator's only failure signal — advance the index only on success.
-      const result = activator(targetEntry)
-      if (result !== false) {
-        set({ worktreeNavHistoryIndex: targetIndex } as Partial<AppState>)
+      if (activator(targetEntry) !== false) {
+        const preview = previewWorkspaceHistory(get(), targetEntry, direction, targetIndex)
+        set({ worktreeNavHistoryIndex: targetIndex, ...preview })
       }
     }
   } finally {
