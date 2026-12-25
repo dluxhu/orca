@@ -142,6 +142,9 @@ it('sends nothing for a wrong, missing or needless key, or a damaged file', asyn
   await expect(orca('bot import', { file: 'plain.json', 'key-file': 'key' })).rejects.toThrow(
     'leave out --key-file'
   )
+  await expect(orca('bot import', { file: 'typo', 'key-file': 'key' })).rejects.toThrow(
+    "Can't read typo."
+  )
   await writeFile(join(dir, 'open'), Buffer.from('ORCAMO1\0 and the rest'))
   await expect(orca('bot import', { file: 'open', 'key-file': 'key' })).rejects.toThrow(
     'opens without a key'

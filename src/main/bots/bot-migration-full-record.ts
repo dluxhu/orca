@@ -85,16 +85,25 @@ function parseRecords(raw: Record<RecordName, unknown>) {
     items: BotFullExportItemRowsSchema.parse(raw.items),
     work: BotFullExportWorkRowsSchema.parse(raw.work)
   }
-  const { record, chats, automations } = records
+  const { record, chats, automations, items, work } = records
+  const owner = record.bot.id
   const chatIds = chats.chats.map((chat) => chat.sessionId)
+  const uids = items.items.map((item) => item.uid)
+  // Each gets a new id by its old one, so none may stand for two things.
+  const ids = [owner, ...chatIds, ...uids, ...work.map((row) => row.id)]
   z.array(BotFullExportIdSchema).parse([
-    record.bot.id,
+    owner,
     ...record.automationIds,
     ...chatIds,
     ...automations.flatMap(({ chatSessionId }) => chatSessionId ?? [])
   ])
+  const known = new Set(uids)
   if (
-    new Set(chatIds).size !== chatIds.length ||
+    new Set(ids).size !== ids.length ||
+    [...items.items.map((item) => item.owner_bot_id), ...work.map((row) => row.bot_id)].some(
+      (id) => id !== owner
+    ) ||
+    [...items.links, ...items.events].some((row) => !known.has(row.item_uid)) ||
     record.automationIds.length !== automations.length
   ) {
     throw new BotMovePackageError('bot-move-package-unreadable')

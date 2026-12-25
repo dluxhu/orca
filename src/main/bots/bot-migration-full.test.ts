@@ -16,7 +16,7 @@ import {
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../shared/bot-types'
 import { asRuntime, makeBot } from './bot-finished-chat-close.test-fixture'
 import { localBotHomeFilesystem, writeBotHome } from './bot-home'
@@ -717,6 +717,11 @@ describe('a full bot export without a key', () => {
     ['a source that is not JSON', inItems('items', { source: 'home' })],
     ['a status Orca has not', inItems('items', { status: 'gone' })],
     ['a number that is text', inItems('items', { last_event_id: 'x' })],
+    ['a time that is text', inItems('items', { snoozed_until: 'x' })],
+    ['a time SQLite can’t give back', inItems('items', { snoozed_until: 1e18 })],
+    ['a time no date can show', inItems('events', { data: '{"until":1e300}' })],
+    ['an item with the bot’s own id', inItems('items', { uid: 'bot_old' })],
+    ['an event of an unknown item', inItems('events', { item_uid: 'someone' })],
     ['a column Orca has not', inItems('items', { evil: 1 })],
     ['an id every object has', inItems('items', { chat_id: 'constructor' })],
     ['another bot’s item', inItems('items', { owner_bot_id: 'someone' })],
@@ -749,14 +754,17 @@ describe('a full bot export without a key', () => {
         dismissals: [{ title: 'x'.repeat(5 * 1024 ** 2), at: 1 }]
       }))
     ]
-  ])('refuses a file someone gave %s, leaving nothing', async (_what, change) => {
+  ])('refuses a file someone gave %s, leaving nothing', async (what, change) => {
     addItems()
     await exportBot('claude', 'chat', false)
     await forge(change)
     const { deps, made } = computer()
+    const create = vi.spyOn(deps.bots, 'create')
     await expect(importFullBot(deps, { path: file })).rejects.toThrow(
       /othing was imported|over the 2 GiB/
     )
+    // Only the item store knows its columns: that file is refused late, and all of it taken back.
+    expect(create).toHaveBeenCalledTimes(what === 'a column Orca has not' ? 1 : 0)
     expect(made).toMatchObject({ bots: [], chats: [], automations: [] })
     expect(await conversationFiles()).toEqual([])
     expect(newItems.exportMoveRows('bot_new').items).toEqual([])
