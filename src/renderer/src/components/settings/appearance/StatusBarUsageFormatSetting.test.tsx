@@ -10,10 +10,15 @@ import {
 } from '../../status-bar/usage/usage-format-template'
 import { DEFAULT_USAGE_TEMPLATE, StatusBarUsageFormatSetting } from './StatusBarUsageFormatSetting'
 
-vi.mock('../../../store/index', () => ({
-  useAppStore: (select: (state: { usagePercentageDisplay: 'used' }) => unknown) =>
-    select({ usagePercentageDisplay: 'used' })
-}))
+vi.mock('@/store/index', () => {
+  const state = { usagePercentageDisplay: 'used' }
+  return {
+    useAppStore: Object.assign((select: (from: typeof state) => unknown) => select(state), {
+      getState: () => state,
+      subscribe: () => () => {}
+    })
+  }
+})
 
 afterEach(cleanup)
 
