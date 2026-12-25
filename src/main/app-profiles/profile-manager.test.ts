@@ -251,6 +251,7 @@ describe('registerProfileManagerIpc', () => {
       'appProfiles:iconPreview',
       'appProfiles:chooseIconFile',
       'appProfiles:showInFinder',
+      'appProfiles:showManager',
       'appProfiles:ownProfile',
       'appProfiles:setOwnOpenAtLogin',
       'appProfiles:setOwnStartAtLogin',

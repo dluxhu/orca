@@ -15,7 +15,7 @@ import {
   type OwnAppProfile
 } from '../../shared/app-profiles/app-profile-rules'
 import { isFullTrustRendererSender } from '../ipc/renderer-requests/main-renderer-sender-trust'
-import { isProfileManagerRenderer } from './profile-manager-window'
+import { isProfileManagerRenderer, showProfileManager } from './profile-manager-window'
 import { refreshMacMenuBarImage } from './app-profile-menu-bar-refresh'
 import { applyAppIcon } from '../window/desktop-integration/app-icon'
 import { getCustomAppIconPath } from '../window/desktop-integration/custom-app-icon'
@@ -82,6 +82,10 @@ export function registerOwnProfileIpc(
     .catch((error: unknown) => console.warn('[profiles] Open app at login copy:', error))
   // An icon that Settings imported before (appIcon `custom`) can be the base of a new one. Upstream
   // keeps it unshaped and shapes it for the Dock; the base gets the same tile shape.
+  ipcMain.handle(
+    'appProfiles:showManager',
+    fromSettings(async () => showProfileManager())
+  )
   ipcMain.handle(
     'appProfiles:ownProfile',
     fromSettings(async () => {

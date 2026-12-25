@@ -27,6 +27,7 @@ export const appProfilesApi = {
     ipcRenderer.on('appProfiles:startNew', listener)
     return () => ipcRenderer.removeListener('appProfiles:startNew', listener)
   },
+  showManager: (): Promise<void> => ipcRenderer.invoke('appProfiles:showManager'),
   /** This app's own profile: Start at login and the saved port (Settings). */
   getOwnProfile: (): Promise<OwnAppProfile> => ipcRenderer.invoke('appProfiles:ownProfile'),
   setOwnStartAtLogin: (enabled: boolean): Promise<AppProfileReply> =>
