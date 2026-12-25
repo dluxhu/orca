@@ -31,6 +31,7 @@
     "../src/cli/app-profiles/app-profile-bundle.ts",
     "../src/cli/app-profiles/app-profile-create.ts",
     "../src/cli/runtime/serve/updates/mac-app-update-bundle.ts",
+    "../src/cli/runtime/serve/supervision/serve-service-unit.ts",
     "../src/cli/runtime/app-launch/packaged-cli-interpreter.ts",
     // The profile icons, which the CLI's create and the main process's Dock icon share.
     "../src/cli/app-profiles/app-profile-registry.ts",
