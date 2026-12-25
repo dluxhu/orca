@@ -1,22 +1,35 @@
 // Which rollout Codex goes on with for a thread, on either side of a full export: Codex looks a thread
 // up by its id in its whole home, and after a rewind goes on in a second file under the same id.
+import { createHash } from 'node:crypto'
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
-import { findCodexThreadRollout } from '../codex/history/rollouts/codex-store-rollout'
+import { rolloutTwinPath } from '../codex/history/rollouts/codex-rollout-compressed-twin'
 import { parseCodexRolloutThreadId } from '../codex/history/rollouts/codex-rollout-thread-id'
+import { listCodexSessionRolloutFilesIncrementally } from '../codex/history/rollouts/codex-session-file-listing'
+import { findCodexThreadRollout } from '../codex/history/rollouts/codex-store-rollout'
+import { hostCodexSessionsDirs } from '../native-chat/session-file-resolver'
+import {
+  isZstdTranscriptPath,
+  zstdTranscriptStream
+} from '../native-chat/transcript-streaming/transcript-zstd-decompression'
 
-/** `<home>/<sessions|archived_sessions>/<yyyy>/<mm>/<dd>/rollout-*.jsonl` */
-const codexHomeOf = (rollout: string): string => resolve(rollout, '../../../../..')
-
-const rolloutNow = (codexHome: string, threadId: string): Promise<string | null> =>
-  findCodexThreadRollout(join(codexHome, 'sessions'), threadId, {
-    launchEnv: process.env
-  })
-
-/** Whether the chat was rewound: `rollout`, the file named after its thread, holds the old history. */
-export async function isRewoundCodexChat(rollout: string, threadId: string): Promise<boolean> {
-  const now = await rolloutNow(codexHomeOf(rollout), threadId)
-  const named = now === null ? null : parseCodexRolloutThreadId(now)
-  return named !== null && named.segmentId !== named.threadId
+/** The threads that were rewound in any Codex home here, by id in lower case. The file named after
+ *  such a thread holds its old history, and a chat that changed accounts leaves one behind. */
+export async function rewoundCodexThreads(): Promise<ReadonlySet<string>> {
+  const rewound = new Set<string>()
+  for (const sessions of hostCodexSessionsDirs()) {
+    for await (const path of listCodexSessionRolloutFilesIncrementally(sessions, {
+      batchSize: 256,
+      yieldMs: 0
+    })) {
+      const rollout = parseCodexRolloutThreadId(path)
+      if (rollout && rollout.segmentId !== rollout.threadId) {
+        rewound.add(rollout.threadId)
+      }
+    }
+  }
+  return rewound
 }
 
 /** A rollout's place in its home, the same for the file Codex compressed. */
@@ -33,6 +46,56 @@ export async function codexThreadIsElsewhere(
   destinations: readonly string[]
 ): Promise<boolean> {
   const [own] = destinations
-  const now = own === undefined ? null : await rolloutNow(codexHomeOf(own), threadId)
+  if (own === undefined) {
+    return false
+  }
+  // <home>/sessions/<yyyy>/<mm>/<dd>/rollout-*.jsonl
+  const store = join(resolve(own, '../../../../..'), 'sessions')
+  const now = await findCodexThreadRollout(store, threadId, { launchEnv: process.env })
   return now !== null && !destinations.some((path) => placeInHome(path) === placeInHome(now))
+}
+
+const MAX_HISTORY_BYTES = 2 * 1024 ** 3
+
+/** The first `limit` bytes of a history, compressed or not. */
+async function historyStart(
+  path: string,
+  limit = Infinity
+): Promise<{ sha256: string; bytes: number }> {
+  const raw = createReadStream(path)
+  const digest = createHash('sha256')
+  let bytes = 0
+  for await (const chunk of isZstdTranscriptPath(path)
+    ? zstdTranscriptStream(raw, MAX_HISTORY_BYTES)
+    : raw) {
+    const text: Buffer = chunk
+    const part = text.subarray(0, limit - bytes)
+    digest.update(part)
+    bytes += part.length
+    if (bytes >= limit) {
+      break
+    }
+  }
+  return { sha256: digest.digest('hex'), bytes }
+}
+
+/** Codex keeps a cold rollout compressed, and reads one form only. Whether the other form of
+ *  `destination` is here instead: `held` with all of `carried` and maybe more, or `other`. */
+export async function codexRolloutTwin(
+  carried: string,
+  destination: string
+): Promise<'free' | 'held' | 'other'> {
+  const isFile = async (path: string) => (await stat(path).catch(() => null))?.isFile() ?? false
+  const twin = rolloutTwinPath(destination)
+  if ((await isFile(destination)) || !(await isFile(twin))) {
+    return 'free'
+  }
+  try {
+    const own = await historyStart(carried)
+    return own.bytes > 0 && (await historyStart(twin, own.bytes)).sha256 === own.sha256
+      ? 'held'
+      : 'other'
+  } catch {
+    return 'other'
+  }
 }
