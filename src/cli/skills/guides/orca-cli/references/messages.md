@@ -35,3 +35,12 @@ A chat has no terminal handle, so only the first works on it. The second names a
 
 - `ORCA orchestration check --peek --json` shows your unread mail and leaves it unread. Without `--peek`, `check` hands you the oldest batch and marks it handled.
 - Other mail can come before your answer. The output shows the sender as `from`, with `--full` as `from_handle`. Only `--full` adds `thread_id`, the ID of the first message in the thread, normally your question.
+
+## Chats and terminals on another host
+
+Every command reaches one Orca host: this machine, or a saved environment that `--environment <name>` selects. A host reaches only the environments that it saved itself.
+
+- A note from an `@` mention gives the exact command. Keep its `--environment` or `--on`.
+- To find a terminal on another host, run `ORCA environment list --json`, then `ORCA terminal list --environment <name> --json` for each. Match the terminal title or the workspace name.
+- If the host is not in `environment list`, it is not paired with this machine. Do not guess an address or a pairing code. Tell the user to run `orca serve` on that host and `orca environment add --name <name> --pairing-code <pairing-url>` here once, with the pairing URL that `orca serve` prints.
+- If a saved host does not answer, it is off or not reachable. Report it; do not retry in a loop.
