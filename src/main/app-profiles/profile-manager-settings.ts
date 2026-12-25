@@ -14,7 +14,7 @@ import {
   type AppProfilesState,
   type OwnAppProfile
 } from '../../shared/app-profiles/app-profile-rules'
-import { isTrustedUIRenderer } from '../ipc/ui'
+import { isFullTrustRendererSender } from '../ipc/renderer-requests/main-renderer-sender-trust'
 import { isProfileManagerRenderer } from './profile-manager-window'
 import { refreshMacMenuBarImage } from './app-profile-menu-bar-refresh'
 import { applyAppIcon } from '../window/desktop-integration/app-icon'
@@ -71,7 +71,7 @@ export function registerOwnProfileIpc(
   const fromSettings =
     <T extends unknown[], R>(handler: (...args: T) => Promise<R>) =>
     (event: IpcMainInvokeEvent, ...args: T): Promise<R> =>
-      isTrustedUIRenderer(event.sender) || isProfileManagerRenderer(event.sender)
+      isFullTrustRendererSender(event.sender) || isProfileManagerRenderer(event.sender)
         ? handler(...args)
         : Promise.reject(new Error('Only an Orca window can do this.'))
   const ownId = async (): Promise<string> => ownAppProfile(await readState()).id

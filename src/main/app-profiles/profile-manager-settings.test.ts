@@ -23,7 +23,9 @@ vi.mock('electron', () => ({
       h.handlers.set(channel, handler)
   }
 }))
-vi.mock('../ipc/ui', () => ({ isTrustedUIRenderer: () => true }))
+vi.mock('../ipc/renderer-requests/main-renderer-sender-trust', () => ({
+  isFullTrustRendererSender: () => true
+}))
 vi.mock('./profile-manager-window', () => ({ isProfileManagerRenderer: () => false }))
 vi.mock('./profile-manager-cli', () => ({ runCli: h.runCli }))
 vi.mock('./profile-manager-icon', () => ({
