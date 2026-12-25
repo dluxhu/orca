@@ -181,8 +181,8 @@ export function applyProfilePlist(plistPath: string, keys: ProfilePlistKeys, run
   if (keys.root) {
     plutil('-replace', APP_PROFILE_PLIST_ROOT_KEY, '-string', keys.root)
   }
-  // The asar integrity fuse is off.
-  for (const key of ['CFBundleURLTypes', 'ElectronAsarIntegrity']) {
+  // The asar integrity fuse is off. macOS shows CFBundleIconName instead of the profile's .icns.
+  for (const key of ['CFBundleURLTypes', 'ElectronAsarIntegrity', 'CFBundleIconName']) {
     if (readFileSync(plistPath, 'utf8').includes(`<key>${key}</key>`)) {
       plutil('-remove', key)
     }
