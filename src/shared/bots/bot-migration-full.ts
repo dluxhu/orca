@@ -60,6 +60,8 @@ export type BotFullImportReport = Omit<BotFullMigrationReport, 'bot'> & {
 /** What the plain export wrote, for the window that asked. */
 export type BotPlainExportResult = {
   path: string
+  /** As in `BotFullExportResult`. */
+  key: string | null
   files: number
   openItems: number
   automations: number

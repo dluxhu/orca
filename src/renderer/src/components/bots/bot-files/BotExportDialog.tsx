@@ -1,7 +1,9 @@
-// Bot settings › Computer › Export: which copy, into which folder, then the key and what stayed behind.
+// Bot settings › Computer › Export: which copy, with a key or without, into which folder, then the key
+// and what stayed behind.
 import { useId, useState } from 'react'
 import { CopyTextButton } from '@/components/clipboard/CopyTextButton'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -44,12 +46,12 @@ type Exported = {
 }
 
 /** Dated to the second, so an export never lands on an earlier one. */
-function exportFileName(name: string, copy: Copy, at = new Date()): string {
+function exportFileName(name: string, plain: boolean, at = new Date()): string {
   const two = (value: number) => String(value).padStart(2, '0')
   const day = [at.getFullYear(), two(at.getMonth() + 1), two(at.getDate())].join('-')
   const time = [at.getHours(), at.getMinutes(), at.getSeconds()].map(two).join('')
   const safe = name.replace(/[^\p{L}\p{N} _-]+/gu, '-').slice(0, 60)
-  return `${safe} ${day} ${time}.${copy === 'full' ? 'orcabot' : 'json'}`
+  return `${safe} ${day} ${time}.${plain ? 'json' : 'orcabot'}`
 }
 
 function CopyChoice(props: { value: Copy; title: string; note: string }): React.JSX.Element {
@@ -72,9 +74,44 @@ function CopyChoice(props: { value: Copy; title: string; note: string }): React.
   )
 }
 
+function EncryptChoice(props: {
+  checked: boolean
+  disabled: boolean
+  warn: boolean
+  onChange: (checked: boolean) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const id = useId()
+  return (
+    <div className="flex flex-col gap-1.5 border-t border-border pt-3">
+      <div className="flex items-center gap-2">
+        <Checkbox
+          id={id}
+          checked={props.checked}
+          disabled={props.disabled}
+          aria-describedby={props.warn ? `${id}-warning` : undefined}
+          onCheckedChange={(next) => props.onChange(next === true)}
+        />
+        <Label htmlFor={id}>{t('bots.export.encrypt', 'Encrypt the file with a key')}</Label>
+      </div>
+      {props.warn && (
+        <DialogWarning id={`${id}-warning`}>
+          {t(
+            'bots.export.openWarning',
+            'Anyone with the file can read all chats and files, which can hold secrets.'
+          )}
+        </DialogWarning>
+      )}
+    </div>
+  )
+}
+
 export function BotExportDialog({ bot }: { bot: Bot }): React.JSX.Element {
   const t = useTranslate()
   const [copy, setCopy] = useState<Copy>('full')
+  // Null until the owner chooses: everything can hold secrets, the basics leave them out.
+  const [chosenEncrypt, setChosenEncrypt] = useState<boolean | null>(null)
+  const encrypt = chosenEncrypt ?? copy === 'full'
   const [stage, setStage] = useState<'idle' | 'picking' | 'packing'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [exported, setExported] = useState<Exported | null>(null)
@@ -83,7 +120,11 @@ export function BotExportDialog({ bot }: { bot: Bot }): React.JSX.Element {
 
   const pack = async (folder: string): Promise<void> => {
     setStage('packing')
-    const params = { bot: bot.id, path: joinPath(folder, exportFileName(bot.name, copy)) }
+    const params = {
+      bot: bot.id,
+      path: joinPath(folder, exportFileName(bot.name, copy === 'plain' && !encrypt)),
+      encrypt
+    }
     if (copy === 'full') {
       const { path, key, report } = await callBotRpc<BotFullExportResult>(
         bot,
@@ -96,7 +137,7 @@ export function BotExportDialog({ bot }: { bot: Bot }): React.JSX.Element {
       const result = await callBotRpc<BotPlainExportResult>(bot, 'bots.export.file', params)
       setExported({
         path: result.path,
-        key: null,
+        key: result.key,
         contents: plainExportContents(t, result),
         secretLines: []
       })
@@ -143,39 +184,46 @@ export function BotExportDialog({ bot }: { bot: Bot }): React.JSX.Element {
           <DialogDescription>
             {exported
               ? exported.key
-                ? t('bots.export.doneFull', 'Copy the key now and keep it apart from the file.')
-                : t('bots.export.donePlain', 'Anyone who has this file can read it.')
+                ? t('bots.export.doneKey', 'Copy the key now and keep it apart from the file.')
+                : t('bots.export.doneOpen', 'Anyone who has this file can read it.')
               : t('bots.export.description', 'The bot stays here as it is.')}
           </DialogDescription>
         </DialogHeader>
         {exported ? (
           <ExportedFile exported={exported} />
         ) : (
-          <RadioGroup
-            value={copy}
-            disabled={working}
-            onValueChange={(value) => setCopy(value === 'plain' ? 'plain' : 'full')}
-            aria-label={t('bots.export.what', 'What to export')}
-          >
-            <div className="flex flex-col gap-3 py-1">
+          <div className="flex flex-col gap-3 py-1">
+            <RadioGroup
+              value={copy}
+              disabled={working}
+              onValueChange={(value) => setCopy(value === 'plain' ? 'plain' : 'full')}
+              aria-label={t('bots.export.what', 'What to export')}
+              className="flex flex-col gap-3"
+            >
               <CopyChoice
                 value="full"
-                title={t('bots.export.full', 'Everything, encrypted')}
+                title={t('bots.export.full', 'Everything')}
                 note={t(
                   'bots.export.fullNote',
-                  'All files, chats, items with their history, and automations. Opens with a key.'
+                  'All files, chats, items with their history, and automations.'
                 )}
               />
               <CopyChoice
                 value="plain"
-                title={t('bots.export.plain', 'The basics, not encrypted')}
+                title={t('bots.export.plain', 'The basics')}
                 note={t(
                   'bots.export.plainNote',
                   'Soul, memory, skills, tools, open items, automations and a Home Chat summary.'
                 )}
               />
-            </div>
-          </RadioGroup>
+            </RadioGroup>
+            <EncryptChoice
+              checked={encrypt}
+              disabled={working}
+              warn={copy === 'full' && !encrypt}
+              onChange={setChosenEncrypt}
+            />
+          </div>
         )}
         <BotFileProgress>
           {stage === 'packing' &&

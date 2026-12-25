@@ -95,6 +95,10 @@ async function press(label: string): Promise<void> {
   button?.click()
   await settle()
 }
+async function tick(selector: string): Promise<void> {
+  document.querySelector<HTMLButtonElement>(selector)?.click()
+  await settle()
+}
 async function type(selector: string, value: string): Promise<void> {
   const input = document.querySelector<HTMLInputElement>(selector)
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(input, value)
@@ -133,16 +137,36 @@ export const menu = defineFixture({
 })
 
 const never = new Promise(() => {})
-const fullExport = {
+const KEY = 'EXAMPLE-ONLY-not-a-real-key-0000000000000000'
+const ENCRYPT = '[role=checkbox]'
+const BASICS = '[role=radio][value=plain]'
+const fullExport = (key: string | null) => ({
   'bots.export.full': {
     path: `${EXPORTS}/Atlas 2026-12-24 120000.orcabot`,
     bytes: 1,
-    key: 'EXAMPLE-ONLY-not-a-real-key-0000000000000000',
+    key,
     report
   }
-}
+})
+const basicsExport = (key: string | null) => ({
+  'bots.export.file': {
+    path: `${EXPORTS}/Atlas 2026-12-24 120000.${key ? 'orcabot' : 'json'}`,
+    key,
+    files: 21,
+    openItems: 7,
+    automations: 3,
+    signInAgain: ['sentry: SENTRY_TOKEN'],
+    leftOut: []
+  }
+})
 
 export const exportChoose = exporting({})
+export const exportChooseOpen = exporting({}, () => tick(ENCRYPT))
+export const exportChooseBasics = exporting({}, () => tick(BASICS))
+export const exportChooseBasicsKey = exporting({}, async () => {
+  await tick(BASICS)
+  await tick(ENCRYPT)
+})
 export const exportWorking = {
   ...exporting({}, () => press('Export to')),
   setup: () => {
@@ -150,27 +174,24 @@ export const exportWorking = {
     Reflect.set(window.api, 'runtime', { ...window.api.runtime, call: () => never })
   }
 }
-export const exportDoneFull = exporting(fullExport, () => press('Export to'))
-export const exportDonePlain = exporting(
-  {
-    'bots.export.file': {
-      path: `${EXPORTS}/Atlas 2026-12-24 120000.json`,
-      files: 21,
-      openItems: 7,
-      automations: 3,
-      signInAgain: ['sentry: SENTRY_TOKEN'],
-      leftOut: []
-    }
-  },
-  async () => {
-    document.querySelectorAll<HTMLButtonElement>('[role=radio]')[1]?.click()
-    await settle()
-    await press('Export to')
-  }
-)
+export const exportDone = exporting(fullExport(KEY), () => press('Export to'))
+export const exportDoneOpen = exporting(fullExport(null), async () => {
+  await tick(ENCRYPT)
+  await press('Export to')
+})
+export const exportDoneBasics = exporting(basicsExport(null), async () => {
+  await tick(BASICS)
+  await press('Export to')
+})
+export const exportDoneBasicsKey = exporting(basicsExport(KEY), async () => {
+  await tick(BASICS)
+  await tick(ENCRYPT)
+  await press('Export to')
+})
 export const exportFailed = exporting({}, () => press('Export to'))
 
-const full = { 'bots.import.look': { full: true }, 'bots.import.full': { report } }
+const encryptedFull = { 'bots.import.look': { full: true, encrypted: true } }
+const full = { ...encryptedFull, 'bots.import.full': { report } }
 export const importChoose = importing(full)
 export const importKey = importing(full, () => press('Choose file'))
 export const importPreviewFull = importing(full, async () => {
@@ -178,13 +199,16 @@ export const importPreviewFull = importing(full, async () => {
   await type('input[type=password]', 'EXAMPLE')
   await press('Preview')
 })
-export const importWrongKey = importing({ 'bots.import.look': { full: true } }, async () => {
+export const importWrongKey = importing(encryptedFull, async () => {
   await press('Choose file')
   await type('input[type=password]', 'EXAMPLE')
   await press('Preview')
 })
 export const importPreviewPlain = importing(
-  { 'bots.import.look': { full: false }, 'bots.import.file': { report: plainReport } },
+  {
+    'bots.import.look': { full: false, encrypted: false },
+    'bots.import.file': { report: plainReport }
+  },
   () => press('Choose file'),
   `${EXPORTS}/atlas.json`
 )

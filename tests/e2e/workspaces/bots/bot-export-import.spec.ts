@@ -2,7 +2,8 @@
  * A bot goes to another computer and back by files alone. This desktop (A) exports it from its
  * settings, encrypted; a headless server (B) that A never paired imports it with `orca bot import`,
  * and its chat goes on there; B exports it again and A imports that file from New bot's menu.
- * Then the plain export of #73713, over one request's size, and a second import that keeps edits.
+ * Then the other three kinds of file: everything without a key, and the basics of #73713 with a key
+ * and without one, over one request's size, with a second import that keeps edits.
  * Both agents are the repo's stream-json Claude stub, so no real agent or account is touched.
  */
 import { spawnSync } from 'node:child_process'
@@ -373,6 +374,100 @@ test('a bot goes to another computer and back in files', async ({
           : ''
       )
       .toBe('resumed')
+
+    // Everything without a key: the owner unticks the box, and any normal way of closing works.
+    const openExport = async (): Promise<void> => {
+      await page.evaluate((botId) => {
+        const state = window.__store!.getState()
+        state.openSettingsTarget({ pane: 'bots', repoId: null, sectionId: botId })
+        state.openSettingsPage()
+      }, atlas.id)
+      await page.locator('[data-settings-page="computer"]').first().click()
+      await page.getByRole('button', { name: 'Export…' }).click()
+    }
+    const runExport = async (): Promise<string> => {
+      const before = readdirSync(exports)
+      await pickNext(electronApp, exports)
+      await page.getByRole('button', { name: 'Export to a folder…' }).click()
+      await expect(page.getByRole('heading', { name: 'Atlas is exported' })).toBeVisible({
+        timeout: 60_000
+      })
+      return path.join(
+        exports,
+        readdirSync(exports).find((name) => !before.includes(name))!
+      )
+    }
+    const encrypt = page.getByRole('checkbox', { name: 'Encrypt the file with a key' })
+    await openExport()
+    await expect(encrypt).toBeChecked()
+    await page.getByRole('radio', { name: 'The basics' }).click()
+    await expect(encrypt).not.toBeChecked()
+    await page.getByRole('radio', { name: 'Everything' }).click()
+    await encrypt.click()
+    await expect(encrypt).toHaveAccessibleDescription(/can read all chats and files/)
+    const open = await runExport()
+    expect(open).toMatch(/\.orcabot$/)
+    expect(statSync(open).mode & 0o777).toBe(0o600)
+    await expect(page.getByLabel('Key', { exact: true })).toHaveCount(0)
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('dialog')).toBeHidden()
+
+    // The basics with a key: the box ticked by hand stays ticked.
+    await page.getByRole('button', { name: 'Export…' }).click()
+    await page.getByRole('radio', { name: 'The basics' }).click()
+    await encrypt.click()
+    await page.getByRole('radio', { name: 'Everything' }).click()
+    await page.getByRole('radio', { name: 'The basics' }).click()
+    await expect(encrypt).toBeChecked()
+    const basics = await runExport()
+    const basicsKey = await page.getByLabel('Key', { exact: true }).inputValue()
+    expect(readFileSync(basics).includes('Kim likes tea')).toBe(false)
+    await page.getByRole('button', { name: 'Done' }).click()
+    await page.evaluate(() => window.__store!.getState().closeSettingsPage())
+
+    const damaged = path.join(root, 'damaged.orcabot')
+    const bytes = readFileSync(open)
+    bytes.writeUInt8(bytes.readUInt8(bytes.length >> 1) ^ 1, bytes.length >> 1)
+    writeFileSync(damaged, bytes)
+    const cut = orca(b, ['bot', 'import', damaged, '--name', 'Atlas open'])
+    expect(cut.status, cut.text).not.toBe(0)
+    expect(cut.text).toContain('damaged')
+    const openIn = orca(b, ['bot', 'import', open, '--name', 'Atlas open'])
+    expect(openIn.status, openIn.text).toBe(0)
+    const noKey = orca(b, ['bot', 'import', basics, '--name', 'Atlas basics'])
+    expect(noKey.status, noKey.text).not.toBe(0)
+    expect(noKey.text).toContain('--key-file')
+    const basicsKeyFile = path.join(root, 'basics-key.txt')
+    writeFileSync(basicsKeyFile, `${basicsKey}\n`)
+    const basicsIn = orca(b, [
+      'bot',
+      'import',
+      basics,
+      '--name',
+      'Atlas basics',
+      '--key-file',
+      basicsKeyFile
+    ])
+    expect(basicsIn.status, basicsIn.text).toBe(0)
+    const { bots: onServer } = await onB<{ bots: Bot[] }>('bots.list', {})
+    for (const [name, carriesPicture] of [
+      ['Atlas open', true],
+      ['Atlas basics', false]
+    ] as const) {
+      const home = path.join(b.userData, 'bots', onServer.find((bot) => bot.name === name)!.folder)
+      expect(readFileSync(path.join(home, 'memory', 'people.md'), 'utf8')).toContain(
+        'Kim likes tea'
+      )
+      expect(existsSync(path.join(home, 'picture.bin'))).toBe(carriesPicture)
+    }
+
+    // The window asks no key for the file without one, and goes straight to the preview.
+    await pickNext(electronApp, open)
+    await page.locator('[data-bot-new-menu]').first().click()
+    await page.getByRole('menuitem', { name: 'From an exported file…' }).click()
+    await page.getByRole('button', { name: 'Choose file…' }).click()
+    await expect(page.getByRole('heading', { name: 'Import Atlas?' })).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel' }).click()
 
     // Back again: B exports by command, A imports from New bot's menu under another name.
     const back = path.join(root, 'back.orcabot')

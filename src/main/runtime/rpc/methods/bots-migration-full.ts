@@ -3,9 +3,17 @@
 // windows may ask.
 import { open, stat, writeFile, type FileHandle } from 'node:fs/promises'
 import { promisify } from 'node:util'
-import { gunzip } from 'node:zlib'
+import { gunzip, gzip } from 'node:zlib'
 import type { BotPlainExportResult } from '../../../../shared/bots/bot-migration-full'
-import { BOT_MOVE_PACKAGE_MAGIC } from '../../../bots/moving/bot-move-package'
+import {
+  BOT_EXPORT_FILE_HEAD_BYTES,
+  BOT_EXPORT_FILE_NEEDS_KEY,
+  BOT_EXPORT_FILE_TAKES_NO_KEY,
+  botExportFileKind,
+  openSealedBotBundle,
+  sealBotBundle,
+  type BotExportFileKind
+} from '../../../../shared/bots/bot-export-file'
 import {
   BotFullExportParams,
   BotFullImportParams,
@@ -43,13 +51,28 @@ async function openExportFile(path: string): Promise<FileHandle> {
   return open(path, 'r')
 }
 
-async function readBundleFile(path: string): Promise<unknown> {
+function openSealed(bytes: Buffer, key: string): Buffer {
+  try {
+    return openSealedBotBundle(bytes, key)
+  } catch (error) {
+    throw new InvalidArgumentError(error instanceof Error ? error.message : NOT_AN_EXPORT)
+  }
+}
+
+async function readBundleFile(path: string, key: string | undefined): Promise<unknown> {
   const handle = await openExportFile(path)
   try {
     if ((await handle.stat()).size > MAX_BUNDLE_BYTES) {
       throw new InvalidArgumentError('The bundle is over 32 MiB.')
     }
-    const bytes = await handle.readFile()
+    const held = await handle.readFile()
+    const encrypted = botExportFileKind(held)?.encrypted === true
+    if (encrypted !== (key !== undefined)) {
+      throw new InvalidArgumentError(
+        encrypted ? BOT_EXPORT_FILE_NEEDS_KEY : BOT_EXPORT_FILE_TAKES_NO_KEY
+      )
+    }
+    const bytes = key === undefined ? held : openSealed(held, key)
     const packed = bytes[0] === 0x1f && bytes[1] === 0x8b
     const text = packed
       ? await promisify(gunzip)(bytes, { maxOutputLength: MAX_BUNDLE_BYTES })
@@ -62,12 +85,12 @@ async function readBundleFile(path: string): Promise<unknown> {
   }
 }
 
-async function isFullExport(path: string): Promise<boolean> {
+async function exportFileKind(path: string): Promise<BotExportFileKind> {
   const handle = await openExportFile(path)
   try {
-    const head = Buffer.alloc(BOT_MOVE_PACKAGE_MAGIC.length)
+    const head = Buffer.alloc(BOT_EXPORT_FILE_HEAD_BYTES)
     await handle.read(head, 0, head.length, 0)
-    return head.equals(BOT_MOVE_PACKAGE_MAGIC)
+    return botExportFileKind(head) ?? { full: false, encrypted: false }
   } finally {
     await handle.close()
   }
@@ -79,18 +102,18 @@ export const BOT_MIGRATION_FULL_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: BotExportFileParams,
-    handler: async ({ bot, path }, context): Promise<BotPlainExportResult> => {
+    handler: async ({ bot, path, encrypt }, context): Promise<BotPlainExportResult> => {
       requireOwnComputer(context, 'export')
       if (await stat(path).catch(() => null)) {
         throw new InvalidArgumentError(`${path} already exists. Name a new file for the export.`)
       }
       const { bundle } = await PLAIN_EXPORT.handler({ bot }, context)
-      await writeFile(path, `${JSON.stringify(bundle, null, 2)}\n`, {
-        mode: 0o600,
-        flag: 'wx'
-      })
+      const text = Buffer.from(`${JSON.stringify(bundle, null, 2)}\n`, 'utf8')
+      const sealed = encrypt ? sealBotBundle(await promisify(gzip)(text)) : null
+      await writeFile(path, sealed?.bytes ?? text, { mode: 0o600, flag: 'wx' })
       return {
         path,
+        key: sealed?.key ?? null,
         files: bundle.files.length,
         openItems: bundle.openItems.length,
         automations: bundle.automations.length,
@@ -108,7 +131,7 @@ export const BOT_MIGRATION_FULL_METHODS = [
     params: BotImportLookParams,
     handler: async ({ path }, context) => {
       requireOwnComputer(context, 'import')
-      return { full: await isFullExport(path) }
+      return exportFileKind(path)
     }
   }),
   defineMethod({
@@ -116,11 +139,11 @@ export const BOT_MIGRATION_FULL_METHODS = [
     permission: 'workspace',
     share: 'not-shared',
     params: BotImportFileParams,
-    handler: async ({ path, ...options }, context) => {
+    handler: async ({ path, key, ...options }, context) => {
       requireOwnComputer(context, 'import')
       const params = PLAIN_IMPORT.params.safeParse({
         ...options,
-        bundle: await readBundleFile(path)
+        bundle: await readBundleFile(path, key)
       })
       if (!params.success) {
         throw new InvalidArgumentError(NOT_AN_EXPORT)

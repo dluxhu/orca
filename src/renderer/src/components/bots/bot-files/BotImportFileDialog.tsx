@@ -34,7 +34,7 @@ import { useStepFocus } from './use-step-focus'
 
 const HERE: BotOnHost = { hostId: LOCAL_EXECUTION_HOST_ID }
 
-type Chosen = { path: string; full: boolean }
+type Chosen = { path: string; full: boolean; encrypted: boolean }
 type Answer = {
   bot: { id: string | null; name: string }
   contents: BotFileContents
@@ -63,12 +63,12 @@ export function BotImportFileDialog(): React.JSX.Element {
     preview?.reimported === true && name.trim().toLowerCase() === preview.bot.name.toLowerCase()
 
   const ask = async (file: Chosen, options: { dryRun?: true; name?: string }): Promise<Answer> => {
-    const params = { path: file.path, ...options }
+    const params = { path: file.path, ...(file.encrypted ? { key: key.trim() } : {}), ...options }
     if (file.full) {
       const { report } = await callBotRpc<{ report: BotFullImportReport }>(
         HERE,
         'bots.import.full',
-        { ...params, key: key.trim() }
+        params
       )
       return { bot: report.bot, contents: fullContents(t, report) }
     }
@@ -113,10 +113,10 @@ export function BotImportFileDialog(): React.JSX.Element {
       setStage('reading')
       const file = {
         path,
-        ...(await callBotRpc<{ full: boolean }>(HERE, 'bots.import.look', { path }))
+        ...(await callBotRpc<Omit<Chosen, 'path'>>(HERE, 'bots.import.look', { path }))
       }
       setChosen(file)
-      if (!file.full) {
+      if (!file.encrypted) {
         await look(file)
       }
     })
@@ -159,7 +159,7 @@ export function BotImportFileDialog(): React.JSX.Element {
     }
     if (preview) {
       void bringIn()
-    } else if (chosen?.full) {
+    } else if (chosen?.encrypted) {
       void during(() => look(chosen))
     } else {
       void choose()
@@ -188,7 +188,10 @@ export function BotImportFileDialog(): React.JSX.Element {
                     'bots.importFile.previewDescription',
                     'Its automations and Look Around arrive paused.'
                   )
-                : t('bots.importFile.description', 'A file made with Export in a bot’s settings.')}
+                : t(
+                    'bots.importFile.description',
+                    'Only import a file you made yourself. It can hold tools and scripts that the bot runs.'
+                  )}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -228,7 +231,7 @@ export function BotImportFileDialog(): React.JSX.Element {
                   {t('bots.importFile.another', 'Choose another…')}
                 </Button>
               </div>
-              {chosen.full && (
+              {chosen.encrypted && (
                 <div className="flex flex-col gap-1.5">
                   <Label htmlFor={keyId}>{t('bots.importFile.key', 'Key')}</Label>
                   <Input
@@ -271,11 +274,13 @@ export function BotImportFileDialog(): React.JSX.Element {
             <Button
               type="submit"
               size="sm"
-              disabled={working || (preview ? !name.trim() : chosen?.full === true && !key.trim())}
+              disabled={
+                working || (preview ? !name.trim() : chosen?.encrypted === true && !key.trim())
+              }
             >
               {preview
                 ? t('bots.importFile.run', 'Import')
-                : chosen?.full
+                : chosen?.encrypted
                   ? t('bots.importFile.preview', 'Preview')
                   : t('bots.importFile.choose', 'Choose file…')}
             </Button>
