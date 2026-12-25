@@ -1,7 +1,16 @@
 import type { AgentLaunchIntent } from '../../shared/agent-launch/contracts/agent-launch-intent'
+import { isDefinitiveAgentSessionCreateRefusal } from '../../shared/agent-session/failures/agent-session-definitive-refusal'
 import type { AgentSessionAnyRefusalDetails } from '../../shared/agent-session/failures/agent-session-refusal-details'
 import { AgentLaunchStructuredSessionRefusedError } from './agent-launch-surface-factories'
 import { AgentLaunchSurfaceUnavailableError } from './agent-launch-surface-refusal'
+
+/** The host will never open this chat: the launch may start a terminal agent instead. */
+export function isDefinitiveStructuredRefusal(error: unknown): boolean {
+  return (
+    error instanceof AgentLaunchStructuredSessionRefusedError &&
+    isDefinitiveAgentSessionCreateRefusal(error.code)
+  )
+}
 
 /** A chat create refused before attach in an existing workspace started nothing: report that refusal, not an unknown outcome. */
 export function launchRefusalWithoutEffects(

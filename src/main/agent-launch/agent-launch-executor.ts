@@ -23,7 +23,6 @@ import {
   settledAtCreation,
   settleLaunchPromptDisposal
 } from './agent-launch-prompt-delivery'
-import { isDefinitiveAgentSessionCreateRefusal } from '../../shared/agent-session/failures/agent-session-definitive-refusal'
 import {
   resolveAgentLaunchModeOnHost,
   type AgentLaunchModeSettlement,
@@ -39,7 +38,6 @@ import {
   legacyHostCreateResult
 } from './agent-launch-legacy-host'
 import {
-  AgentLaunchStructuredSessionRefusedError,
   assertTerminalLaunchAdmissible,
   terminalLaunchInputs,
   type AgentLaunchStructuredSurface,
@@ -52,7 +50,10 @@ import {
 } from './agent-launch-created-workspace'
 
 import { opening, type AgentLaunchOpening } from './agent-launch-opening'
-import { launchRefusalWithoutEffects } from './agent-launch-create-refusal'
+import {
+  isDefinitiveStructuredRefusal,
+  launchRefusalWithoutEffects
+} from './agent-launch-create-refusal'
 
 export type { AgentLaunchExecution } from './agent-launch-execution'
 
@@ -173,11 +174,7 @@ export async function openAgentLaunch(
     try {
       created = await createSurface(execution, placed, settled)
     } catch (error) {
-      if (
-        settled.mode !== 'structured' ||
-        !(error instanceof AgentLaunchStructuredSessionRefusedError) ||
-        !isDefinitiveAgentSessionCreateRefusal(error.code)
-      ) {
+      if (settled.mode !== 'structured' || !isDefinitiveStructuredRefusal(error)) {
         throw launchRefusalWithoutEffects(error, intent.target.kind)
       }
       // The create's own refusal says why; a terminal would start a fresh conversation or drop
