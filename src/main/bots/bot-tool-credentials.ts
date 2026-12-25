@@ -3,7 +3,6 @@
 // folder and id, so the bot's agent only ever gets Orca's relay address and its own token.
 import { BotFailureError } from '../../shared/bots/bot-failure-copy'
 import { createHash, randomBytes } from 'node:crypto'
-import { orcaHomeDir } from '../../shared/app-profiles/app-profile-homes'
 import { readFileSync, rmSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { writeSecureFile } from '../../shared/secure-storage/secure-file'
@@ -22,6 +21,7 @@ import {
   BotToolOAuthRecordSchema,
   type BotToolOAuthRecord
 } from './tool-oauth/bot-tool-oauth-record'
+import { orcaUserDir } from '../credentials/orca-user-directory'
 
 export type { BotToolOAuthRecord }
 
@@ -50,7 +50,7 @@ export function useBotToolCredentialsRoot(root: string | null): void {
   rootOverride = root
 }
 
-const credentialsRoot = (): string => rootOverride ?? join(orcaHomeDir(), 'bot-tool-credentials')
+const credentialsRoot = (): string => rootOverride ?? join(orcaUserDir(), 'bot-tool-credentials')
 
 export const botToolCredentialsPath = (folder: string): string =>
   join(

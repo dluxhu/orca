@@ -41,7 +41,9 @@ vi.mock('electron', () => ({
 vi.mock('../i18n/main-i18n', () => ({ translateMain: (_key: string, text: string) => text }))
 vi.mock('../startup/main-process-state', () => ({ mainProcessState: {} }))
 vi.mock('./app-profile', () => ({ getAppProfile: () => profile.current }))
-vi.mock('../ipc/ui', () => ({ isTrustedUIRenderer: () => false }))
+vi.mock('../ipc/renderer-requests/main-renderer-sender-trust', () => ({
+  isFullTrustRendererSender: () => false
+}))
 vi.mock('./profile-manager-window', () => ({
   isProfileManagerRenderer: () => isManager.current,
   openApp: vi.fn(),

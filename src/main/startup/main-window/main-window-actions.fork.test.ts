@@ -9,6 +9,7 @@ const h = vi.hoisted(() => ({
 }))
 vi.mock('electron', () => ({
   app: { focus: vi.fn(), isReady: () => true, quit: vi.fn() },
+  BrowserWindow: class {},
   clipboard: { writeText: vi.fn() },
   dialog: { showMessageBox: vi.fn() }
 }))
@@ -20,14 +21,13 @@ vi.mock('../quit/quit-and-stop-all-sessions-prompt', () => ({
   confirmQuitAndStopAllSessions: h.confirm,
   explainStopAllSessionsUnavailable: vi.fn(async () => false)
 }))
-vi.mock('../../daemon/providers/lifecycle/daemon-provider-state', () => ({
-  getDaemonProvider: () => ({})
-}))
 vi.mock('../../ipc/pty/ipc/pty-management', () => ({
+  canStopAllSessions: async () => true,
   confirmNoDaemonSessionsRemain: async () => true
 }))
 
 import { mainProcessState } from '../main-process-state'
+import { mainWindow, registerAppWindow } from '../../window/app-window-registry'
 import { registerUpdaterService } from '../../updater/updater-service-slot'
 import {
   consumeQuitAndStopAllSessionsRequest,
@@ -49,7 +49,8 @@ function fakeWindow(): BrowserWindow {
     focus: vi.fn(),
     restore: vi.fn(),
     close: vi.fn(),
-    webContents: { id: 7, send: vi.fn(), isDestroyed: () => false }
+    once: vi.fn(),
+    webContents: { id: 7, send: vi.fn(), once: vi.fn(), isDestroyed: () => false }
   } as unknown as BrowserWindow
 }
 
@@ -59,7 +60,6 @@ describe("Quit Completely... in a profile's serve (fork)", () => {
     vi.stubEnv('ORCA_ORCAD_SIDECAR', '')
     vi.stubEnv('ORCA_E2E_HEADLESS', '')
     mainProcessState.isServeMode = true
-    mainProcessState.mainWindow = null
     h.profileServe = false
     h.confirm.mockClear()
     h.quitServe.mockClear()
@@ -75,7 +75,6 @@ describe("Quit Completely... in a profile's serve (fork)", () => {
   afterEach(() => {
     vi.unstubAllEnvs()
     mainProcessState.isServeMode = false
-    mainProcessState.mainWindow = null
   })
 
   it('shows only in a profile serve, next to Quit, which keeps closing only the windows', () => {
@@ -92,15 +91,15 @@ describe("Quit Completely... in a profile's serve (fork)", () => {
     h.confirm.mockResolvedValueOnce(true)
     const window = fakeWindow()
     setMainWindowOpener(() => {
-      mainProcessState.mainWindow = window
+      registerAppWindow(window, { kind: 'main', restore: 'none' })
       return window
     })
     quitAndStopAllSessionsFromUserCommand()
-    expect(mainProcessState.mainWindow).toBe(window)
-    expect(h.confirm).toHaveBeenCalledWith(expect.any(Function), true)
+    expect(mainWindow()).toBe(window)
     await vi.waitFor(() =>
       expect(window.webContents.send).toHaveBeenCalledWith('ui:quitAndStopAllSessions')
     )
+    expect(h.confirm).toHaveBeenCalledWith(expect.any(Function), true)
     expect(consumeQuitAndStopAllSessionsRequest(7)).toBe(true)
     expect(await quitAfterRendererStoppedAllSessions(7)).toBe(true)
     expect(h.quitServe).toHaveBeenCalledTimes(1)

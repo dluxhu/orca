@@ -271,10 +271,6 @@ const ALLOWED: Allowed[] = [
       "compares only: a profile's own Codex home is never ~/.codex, so it keeps its CODEX_HOME"
   },
   {
-    file: 'src/main/bots/bot-home.ts',
-    reason: "the default profile's bots folder; a profile keeps its bots in its userData"
-  },
-  {
     file: 'src/main/rate-limits/providers/copilot/copilot-cli-config.ts',
     line: "join(homedir(), '.copilot', 'config.json')",
     reason: 'the lines before read COPILOT_HOME, which a profile sets'
@@ -329,7 +325,95 @@ const ALLOWED: Allowed[] = [
     file: 'src/main/qwen-code/qwen-config-dir.ts',
     line: "join(cliHome, '.qwen')",
     reason: 'cliHome is QWEN_CLI_HOME'
-  }
+  },
+  {
+    file: 'src/main/claude/structured/launch/claude-config-dir-pin.ts',
+    reason: "the CLI's own default, to compare with"
+  },
+  {
+    file: 'src/main/bots/profile-state-root.ts',
+    reason: "the default profile's folders; a profile keeps its own data"
+  },
+  {
+    file: 'src/main/agent-cli-update/agent-cli-auto-update-admission.ts',
+    reason: 'runs only when CLAUDE_CONFIG_DIR is unset; a profile sets it'
+  },
+  {
+    file: 'src/main/agent-cli-update/agent-cli-updater-environment.ts',
+    line: 'userHome || homedir()',
+    reason: "reads the profile's variable first"
+  },
+  {
+    file: 'src/main/agent-hooks/installation/commands/managed-hook-command-ownership.ts',
+    reason: 'hook commands; a profile installs no managed hooks'
+  },
+  {
+    file: 'src/main/ai-vault/discovery/session-scanner-agent-sources.ts',
+    line: 'qoderUserConfigDir(',
+    reason: "reads the profile's variable first"
+  },
+  {
+    file: 'src/main/ai-vault/discovery/session-scanner-agent-sources.ts',
+    line: "join(homedir(), '.codebuddy')",
+    reason: "reads the profile's variable first"
+  },
+  {
+    file: 'src/main/bots/bot-tools-claude-check.ts',
+    line: "join(defaultHome, '.claude')",
+    reason: "reads the profile's variable first"
+  },
+  {
+    file: 'src/main/claude-accounts/profiles/setup/claude-profile-copied-address.ts',
+    reason: "a managed account's own home, and a comparison with the user's"
+  },
+  {
+    file: 'src/main/claude-accounts/profiles/setup/claude-profile-provisioning.ts',
+    line: 'const privatePaths',
+    reason: 'compares only: a file that is never linked'
+  },
+  {
+    file: 'src/main/orcad/instance-lock/orcad-lock-ended-pid-namespace.ts',
+    reason: WSL
+  },
+  {
+    file: 'src/main/qoder/hook-service.ts',
+    line: 'qoderUserConfigDir(',
+    reason: "reads the profile's variable first"
+  },
+  {
+    file: 'src/main/settings-file/settings-file-path.ts',
+    reason: "the installed app's file; a profile keeps its own in its userData"
+  },
+  {
+    file: 'src/main/skills/discovery/skill-discovery-sources.ts',
+    line: '? pathApi.join(home',
+    reason: WSL
+  },
+  {
+    file: 'src/main/skills/providers/skill-provider-runtime-roots.ts',
+    line: ': join(homeDir,',
+    reason: "reads the profile's variable first"
+  },
+  {
+    file: 'src/shared/agent-hook-listener/configuration/orca-root-trace-read.ts',
+    reason: 'looks for any Orca data folder on this computer'
+  },
+  {
+    file: 'src/shared/agent-hook-listener/providers/grok/grok-session-paths.ts',
+    reason: "reads the profile's variable first"
+  },
+  { file: 'src/main/antigravity/agy-login-copy-slot.ts', reason: ANTIGRAVITY },
+  { file: 'src/main/antigravity/agy-session-model-discovery.ts', reason: ANTIGRAVITY },
+  { file: 'src/main/antigravity/agy-stranded-login.ts', reason: ANTIGRAVITY },
+  { file: 'src/main/antigravity/agy-unified-flag-watch.ts', reason: ANTIGRAVITY },
+  { file: 'src/main/antigravity/antigravity-acp-launch-spec.ts', reason: ANTIGRAVITY },
+  { file: 'src/main/antigravity/antigravity-chat-user-hooks.ts', reason: ANTIGRAVITY },
+  { file: 'src/main/antigravity/antigravity-plugin-bin.ts', reason: ANTIGRAVITY },
+  { file: 'src/main/antigravity/antigravity-session-slot-lookup.ts', reason: ANTIGRAVITY },
+  { file: 'src/main/antigravity/native-credential-slot.ts', reason: ANTIGRAVITY },
+  { file: 'src/main/antigravity/native-linux-file-fallback.ts', reason: ANTIGRAVITY },
+  { file: 'src/main/antigravity/profiles/antigravity-profile-paths.ts', reason: ANTIGRAVITY },
+  { file: 'src/main/antigravity/profiles/antigravity-profile-setup.ts', reason: ANTIGRAVITY }
 ]
 
 function productionFiles(dir: string): string[] {

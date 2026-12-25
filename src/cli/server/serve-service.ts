@@ -20,6 +20,7 @@ import {
   resolveServeServiceManager,
   type ServeServiceSpec
 } from '../runtime/serve/supervision/serve-service-unit'
+import { resolveSystemdServeUnitDirectory } from '../../shared/remote-runtime/serve-supervisor/systemd-serve-unit-directory'
 import { resolveServiceCommand, resolveServicePath } from '../runtime/app-launch/serve-app-launcher'
 import {
   removeServeServiceUnit,
@@ -63,7 +64,7 @@ function resolveServeServiceBind(raw: string | null | undefined): string | null 
 }
 
 /** Build the platform service unit after validating all serve network options. */
-function serviceSpec(
+async function serviceSpec(
   deps: ServeServiceDeps,
   options: {
     command: string
@@ -73,13 +74,18 @@ function serviceSpec(
     allowPublic?: boolean
     refusePublic?: boolean
   }
-): ServeServiceSpec {
+): Promise<ServeServiceSpec> {
   const userDataPath = resolveLaunchUserDataPath(deps.env)
   // Fork patch (app profiles): the saved serve settings, where no flag of this install says else.
   const saved = savedServeFlags(userDataPath, deps.env, deps.homeDir)
+  const systemdUnitDir =
+    deps.platform === 'linux'
+      ? await resolveSystemdServeUnitDirectory(deps.homeDir, deps.env.XDG_RUNTIME_DIR, deps.run)
+      : ''
   return renderServeService({
     platform: deps.platform,
     homeDir: deps.homeDir,
+    systemdUnitDir,
     command: options.command,
     userDataPath,
     env: appProfileServiceEnv(userDataPath, deps.env),
@@ -132,7 +138,7 @@ export async function installServeService(
   deps: ServeServiceDeps = defaultServeServiceDeps()
 ): Promise<Record<string, unknown>> {
   requireManager(deps.platform)
-  const spec = serviceSpec(deps, {
+  const spec = await serviceSpec(deps, {
     ...options,
     command: resolveServiceCommand(options.command, deps)
   })
@@ -191,7 +197,7 @@ export async function readServeServiceStatus(
   deps: ServeServiceDeps = defaultServeServiceDeps()
 ): Promise<ServeServiceStatus> {
   requireManager(deps.platform)
-  const spec = serviceSpec(deps, { command: 'orca' })
+  const spec = await serviceSpec(deps, { command: 'orca' })
   const base = {
     installed: existsSync(spec.unitPath),
     manager: spec.manager,
@@ -252,7 +258,7 @@ export async function uninstallServeService(
   options: { keepRunning?: boolean } = {}
 ): Promise<Record<string, unknown>> {
   requireManager(deps.platform)
-  const spec = serviceSpec(deps, { command: 'orca' })
+  const spec = await serviceSpec(deps, { command: 'orca' })
   if (options.keepRunning) {
     if (spec.manager !== 'launchd') {
       throw new RuntimeClientError('invalid_argument', '--keep-running is available on macOS only.')
