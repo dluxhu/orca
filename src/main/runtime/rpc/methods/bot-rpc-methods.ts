@@ -26,6 +26,7 @@ import { BOT_OFFER_ANSWER_METHOD } from './bots-offer-answer'
 import { BOT_TEMPLATE_METHODS } from './bots-templates'
 import { BOT_IMPORT_METHODS } from './bots-import'
 import { BOT_MOVE_METHODS } from './bots-move'
+import { BOT_MIGRATION_METHODS } from './bots-migration'
 import { BOT_SHARE_METHODS } from './bots-share'
 import { BOT_TEAM_SHARES_METHODS } from './bots-team-shares'
 import { BOT_SHARE_PHONE_METHODS } from './bots-share-phone'
@@ -71,6 +72,7 @@ export const BOT_RPC_METHODS = [
   ...BOT_TEMPLATE_METHODS,
   ...BOT_IMPORT_METHODS,
   ...BOT_MOVE_METHODS,
+  ...BOT_MIGRATION_METHODS,
   ...BOT_SHARE_METHODS,
   ...BOT_TEAM_SHARES_METHODS,
   ...BOT_SHARE_PHONE_METHODS,
