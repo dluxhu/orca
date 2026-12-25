@@ -3,10 +3,8 @@ import { translate } from '@/i18n/i18n'
 import { useAppStore } from '@/store/index'
 import { openOrchestrationDispatch } from '@/lib/agent-session/open/open-agent-message-sender'
 import { showChatOpenUnavailable } from '@/lib/agent-session/open/chat-open-failure-toast'
-import {
-  structuredSessionOpenFeedbackText,
-  type StructuredSessionOpenFeedback
-} from '@/lib/agent-session/open/structured-session-open-feedback-text'
+import { structuredSessionOpenFeedbackText } from '@/lib/agent-session/open/structured-session-open-feedback-text'
+import type { StructuredSessionOpenFeedback } from '@/lib/agent-session/open/activate-ai-vault-structured-session'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import type { SentAgentMention } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 
