@@ -10,10 +10,15 @@ vi.mock('@/lib/syntax-highlighting/oniguruma', async () => ({
   loadOniguruma: (await import('@/lib/syntax-highlighting/oniguruma-test-harness'))
     .loadNodeOniguruma
 }))
-vi.mock('@/store/index', () => ({
-  useAppStore: (selector: (state: { settings: { theme: string } }) => unknown) =>
-    selector({ settings: { theme: 'light' } })
-}))
+vi.mock('@/store/index', () => {
+  const state = { settings: { theme: 'light' } }
+  return {
+    useAppStore: Object.assign((select: (from: typeof state) => unknown) => select(state), {
+      getState: () => state,
+      subscribe: () => () => {}
+    })
+  }
+})
 
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { TranslationScopeProvider } from '@/i18n/translation-scope-provider'

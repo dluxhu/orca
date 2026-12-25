@@ -12,6 +12,7 @@ import type { NativeChatMessage } from '../../../../../shared/native-chat/native
 import { unified } from 'unified'
 import remarkParse from 'remark-parse'
 import remarkGfm from 'remark-gfm'
+import { withoutListMarkers } from './native-chat-quote-highlight'
 import { getCodeFenceLanguageLabel } from '../markdown/code/code-fence-language-label'
 
 const EDGE = 80
@@ -121,7 +122,9 @@ function quoteAuthorInContext(
     if (message.id === messageId) {
       const text = message.blocks.map((block) => (block.type === 'text' ? block.text : '')).join('')
       const tree: MarkdownNode = markdown.parse(text)
-      const holdsQuote = bare(drawnText(tree)).includes(bare(quote))
+      const drawn = bare(drawnText(tree))
+      const holdsQuote =
+        drawn.includes(bare(quote)) || drawn.includes(bare(withoutListMarkers(quote)))
       return holdsQuote ? (message.role === 'assistant' ? 'reply' : 'user') : null
     }
   }
