@@ -194,9 +194,6 @@ export function BotItemActivityList({
   const waitKey = botItemWaitEntryKey(item, entries)
   const waitEntry = waitKey === null ? undefined : entries.find((entry) => entry.key === waitKey)
   const liveAskId = botItemLiveAskKey(entries)
-  const latestBotCommentKey =
-    entries.findLast((entry) => entry.kind === 'comment' && entry.event.actor.kind === 'bot')
-      ?.key ?? null
   // The waiting entry shows last, as its card.
   const shown = entries.filter((entry) => entry.kind === 'comment' || entry.key !== waitKey)
   const askId = item.waitingAsk ?? item.question?.eventId
@@ -264,7 +261,6 @@ export function BotItemActivityList({
           onJump={jump}
           liveAskId={liveAskId}
           quickReplies={quickReplies}
-          latest={entry.key === latestBotCommentKey}
           grows={entry.event.id === grownId}
         />
       )
