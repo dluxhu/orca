@@ -1,4 +1,5 @@
 // The refresh of a profile app after an Orca update: docs/fork/profiles-design.md, section 7.
+import { errorMessage } from '../../shared/errors/error-message'
 import {
   lstatSync,
   mkdtempSync,
@@ -237,7 +238,7 @@ function rebuild(
   } catch (error) {
     throw new RuntimeClientError(
       'profile_refresh_failed',
-      `Orca could not update the profile app ${appPath}: ${error instanceof Error ? error.message : String(error)}`
+      `Orca could not update the profile app ${appPath}: ${errorMessage(error)}`
     )
   } finally {
     rmSync(staging, { recursive: true, force: true })
