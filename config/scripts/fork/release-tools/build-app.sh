@@ -47,6 +47,10 @@ NOTARY_PROFILE=${NOTARY_PROFILE:-notarytool}
 # Before the build: a profile that does not authenticate would fail it after half an hour.
 /usr/bin/timeout 60 xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null 2>&1 ||
   { echo "FAILED: the notary profile $NOTARY_PROFILE does not authenticate (or no network)"; echo "result: FAIL"; exit 1; }
+# Installing Rust is not this script's job: rustup would fetch the pinned toolchain by itself.
+export RUSTUP_AUTO_INSTALL=0
+(cd native && cargo --version) >/dev/null 2>&1 ||
+  { echo "FAILED: the Rust toolchain of native/rust-toolchain.toml is not installed"; echo "result: FAIL"; exit 1; }
 same() { [ -n "$REL" ] && git diff --quiet "$REL_COMMIT" HEAD -- "native/$1" config/scripts/native-build/macos; }
 R=
 if [ -n "$REL" ]; then

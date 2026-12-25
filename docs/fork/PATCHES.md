@@ -228,7 +228,11 @@ bin folder>` puts that Node first in `PATH`.
 4. Build, notarize and check the app in the release worktree, on an Apple Silicon Mac with Node 24,
    pnpm, the fork's Developer ID Application certificate in the login keychain (team
    `FORK_IDENTITY.macTeamId`) and a notarytool keychain profile named `notarytool` (another name:
-   `NOTARY_PROFILE=<name>`; check it with `xcrun notarytool history --keychain-profile notarytool`):
+   `NOTARY_PROFILE=<name>`; check it with `xcrun notarytool history --keychain-profile notarytool`)
+   and the Rust toolchain that `native/rust-toolchain.toml` pins (the script stops without it; it
+   does not install it). Before the build, compare upstream's `config/electron-builder.config.cjs`
+   and `.github/workflows/release-mac-build.yml` with the last base: a new packaging step or
+   `Info.plist` key can also change the Profile Manager and the profile apps:
 
    ```sh
    gh release download v<base> -R stablyai/orca -p 'Orca-<base>-arm64-mac.zip' -D <dir>
@@ -240,6 +244,8 @@ bin folder>` puts that Node first in `PATH`.
    - The Swift helpers. A helper whose sources are the same as in the last fork release is
      taken from that app (upstream's helpers have no fork identity); else it is built. The
      Computer Use, socket-owner and Menu Bar helpers are always built.
+   - Upstream's bundled Bun runtime (`ORCA_BUNDLED_BUN_AOT_RUNTIME`) is left out: the app runs on
+     its Node runtime without it, as in all earlier fork releases.
    - `pnpm install` (also in `mobile/`: `build:desktop` builds the phone page),
      `build:desktop`, `ensure:electron-runtime`, the orcad template: common files and
      darwin-arm64 from this worktree, the other targets' native slots grafted from upstream's
