@@ -1,5 +1,5 @@
 import { memo, useContext, useEffect, useRef, useState } from 'react'
-import { ChevronRight, Package, RotateCcw } from 'lucide-react'
+import { Package, RotateCcw } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import {
@@ -27,9 +27,13 @@ import {
 } from './NativeChatPickerParts'
 import { NativeChatMentionChatList } from './NativeChatMentionChatList'
 import { cn } from '@/lib/class-names'
+import { NativeChatMentionChatsButton } from './NativeChatMentionChatsButton'
 import { NativeChatMentionLabel } from './NativeChatMentionLabel'
 import { nativeChatMentionSessionCount, nativeChatMentionSessionOf } from './native-chat-mentions'
-import { localizeSlashCommandDescription } from './native-chat-slash-command-descriptions'
+import {
+  localizeBuiltinSkillDescription,
+  localizeSlashCommandDescription
+} from './native-chat-slash-command-descriptions'
 import { nativeChatPickerEmptyText } from './native-chat-picker-empty-text'
 
 export const NativeChatPickerMenu = memo(function NativeChatPickerMenu({
@@ -174,12 +178,13 @@ function PickerOption({
 }): React.JSX.Element {
   const t = useTranslate()
   const annotation = getPickerAnnotation(item, t)
+  // Pass `t` into description lookups so React Compiler invalidates this memo block on UI language switch.
   const description =
     item.kind === 'command'
-      ? localizeSlashCommandDescription(item.name, item.description)
+      ? localizeSlashCommandDescription(item.name, item.description, t)
       : item.unavailableReason
         ? localizeSkillUnavailableReason(item.unavailableReason, t)
-        : item.description
+        : localizeBuiltinSkillDescription(item.name, item.description, t)
   const unavailable = item.kind === 'skill' && Boolean(item.unavailableReason)
   return (
     <PickerOptionButton
@@ -195,9 +200,16 @@ function PickerOption({
       ) : null}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-baseline gap-1.5">
-          <span className="min-w-0 truncate font-mono text-chat-code font-medium">
-            {item.token}
+          <span
+            className={`min-w-0 truncate text-chat-code font-medium${item.kind === 'skill' && item.displayName ? '' : ' font-mono'}`}
+          >
+            {item.kind === 'skill' && item.displayName ? item.displayName : item.token}
           </span>
+          {item.kind === 'skill' && item.displayName ? (
+            <span className="min-w-0 truncate font-mono text-2xs text-muted-foreground">
+              {item.token}
+            </span>
+          ) : null}
           {item.argumentHint ? (
             <span className="min-w-0 truncate font-mono text-2xs text-muted-foreground">
               {item.argumentHint}
@@ -314,7 +326,7 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
   // Paused bots are listed in the Bots group too, so they keep its heading when no other bot matches.
   const pausedListed = grouped && (room?.unavailable.length ?? 0) > 0
   const headed = grouped || agentCount > 0
-  const sessions = nativeChatMentionSessionCount(files, listed, mention.sessions)
+  const filesFrom = listed + nativeChatMentionSessionCount(files, listed, mention.sessions)
   const option = (path: string, index: number) => {
     const session = nativeChatMentionSessionOf(mention.sessions, path)
     const member = room ? memberOf(path) : undefined
@@ -356,20 +368,10 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
     return (
       <div key={path} className="group/bot-row relative">
         {row}
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-hidden
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={() => chats.drill.enter(opens)}
-          className={cn(
-            'absolute top-1/2 right-2 h-6 -translate-y-1/2 items-center gap-0.5 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-background/60 hover:text-foreground',
-            selected ? 'flex' : 'hidden group-hover/bot-row:flex'
-          )}
-        >
-          {t('components.native-chat.composer.botChats', 'Chats')}
-          <ChevronRight aria-hidden className="size-3" />
-        </button>
+        <NativeChatMentionChatsButton
+          selected={selected}
+          onEnter={() => chats.drill.enter(opens)}
+        />
       </div>
     )
   }
@@ -387,15 +389,13 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
       <div className="flex flex-col gap-0.5">
         {files.slice(bots, listed).map((path, index) => option(path, index + bots))}
       </div>
-      {headed && sessions > 0 ? <PickerGroupHeading kind="sessions" /> : null}
+      {headed && filesFrom > listed ? <PickerGroupHeading kind="sessions" /> : null}
       <div className="flex flex-col gap-0.5">
-        {files.slice(listed, listed + sessions).map((path, index) => option(path, index + listed))}
+        {files.slice(listed, filesFrom).map((path, index) => option(path, index + listed))}
       </div>
-      {headed && files.length > listed + sessions ? <PickerGroupHeading kind="files" /> : null}
+      {headed && files.length > filesFrom ? <PickerGroupHeading kind="files" /> : null}
       <div className="flex flex-col gap-0.5">
-        {files
-          .slice(listed + sessions)
-          .map((path, index) => option(path, index + listed + sessions))}
+        {files.slice(filesFrom).map((path, index) => option(path, index + filesFrom))}
       </div>
       {statusText ? (
         <PickerStatus>
