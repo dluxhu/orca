@@ -1,21 +1,19 @@
 import { realpathSync } from 'node:fs'
 import { join } from 'node:path'
-import { agentHomeDirIn } from '../../shared/app-profiles/app-profile-homes'
-import {
-  isPlainObject,
-  readHooksJson
-} from '../agent-hooks/installation/configuration/hooks-json-read'
+import { readHooksJson } from '../agent-hooks/installation/configuration/hooks-json-read'
 import { writeHooksJson } from '../agent-hooks/installation/configuration/hooks-json-write'
+import { qoderUserConfigDir } from './qoder-config-dir'
+import { isPlainRecord } from '../../shared/validation/plain-record'
 
 // permissions.trustDirectories shape shared by Qoder 1.1.64 (written on folder-trust accept) and Qwen Code 1.0.
 export function withTrustDirectory(
   config: Record<string, unknown>,
   workspacePath: string
 ): Record<string, unknown> | null {
-  if (config.permissions !== undefined && !isPlainObject(config.permissions)) {
+  if (config.permissions !== undefined && !isPlainRecord(config.permissions)) {
     return null
   }
-  const permissions = isPlainObject(config.permissions) ? config.permissions : {}
+  const permissions = isPlainRecord(config.permissions) ? config.permissions : {}
   if (permissions.trustDirectories !== undefined && !Array.isArray(permissions.trustDirectories)) {
     return null
   }
@@ -31,9 +29,9 @@ export function withTrustDirectory(
 
 export function markQoderWorkspaceTrusted(
   workspacePath: string,
+  env: Readonly<Record<string, string | undefined>>,
   home: string,
-  configDirName: '.qoder' | '.qoder-cn' = '.qoder',
-  launchQoderConfigDir?: string
+  configDirName: '.qoder' | '.qoder-cn'
 ): void {
   let canonicalPath = workspacePath
   try {
@@ -41,12 +39,7 @@ export function markQoderWorkspaceTrusted(
   } catch {
     // Missing paths retain their supplied spelling.
   }
-  // Qoder reads QODER_CONFIG_DIR: the launch's, else an app profile's, else the one in `home`.
-  const configDir =
-    configDirName === '.qoder'
-      ? launchQoderConfigDir?.trim() || agentHomeDirIn(home, 'QODER_CONFIG_DIR', '.qoder')
-      : join(home, configDirName)
-  const configPath = join(configDir, 'settings.json')
+  const configPath = join(qoderUserConfigDir(env, home, configDirName), 'settings.json')
   const config = readHooksJson(configPath)
   if (!config) {
     return

@@ -58,8 +58,8 @@ vi.mock('@orca/process-host', async (original) => ({
 vi.mock('../../shared/remote-runtime/serve-supervisor/serve-service-unit-removal', () => ({
   runServeServiceManager: async () => ({ code: 113, out: '' })
 }))
-vi.mock('../ipc/ui', () => ({
-  isTrustedUIRenderer: (sender: { trusted?: boolean }) => sender.trusted === true
+vi.mock('../ipc/renderer-requests/main-renderer-sender-trust', () => ({
+  isFullTrustRendererSender: (sender: { trusted?: boolean }) => sender.trusted === true
 }))
 vi.mock('../i18n/main-i18n', () => ({ translateMain: (_key: string, text: string) => text }))
 vi.mock('../startup/main-process-state', () => ({ mainProcessState: {} }))

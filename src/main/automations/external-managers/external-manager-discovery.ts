@@ -8,15 +8,14 @@ import type {
 } from '../../../shared/automations/external/external-automation'
 import { mapOpenClawJobs } from './openclaw-job-records'
 import { isExternalAutomationCommandOnPath } from './external-manager-local-command'
+import { englishTranslate } from '../../../shared/i18n/english-translate'
+import { getRuntimeDesktopSurface } from '../../runtime/construction/runtime-desktop-surface'
+import { isPlainRecord } from '../../../shared/validation/plain-record'
 
 const openClawJobsFile = (): string =>
   join(defaultAgentHomeDir('OPENCLAW_STATE_DIR', '.openclaw'), 'cron', 'jobs.json')
 const PROVIDER_LABELS: Record<ExternalAutomationProvider, string> = {
   openclaw: 'OpenClaw'
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 async function readLocalOpenClawJobs(): Promise<unknown[]> {
@@ -25,7 +24,7 @@ async function readLocalOpenClawJobs(): Promise<unknown[]> {
   }
   const content = await readFile(openClawJobsFile(), 'utf-8')
   const parsed = JSON.parse(content) as unknown
-  return isRecord(parsed) && Array.isArray(parsed.jobs) ? parsed.jobs : []
+  return isPlainRecord(parsed) && Array.isArray(parsed.jobs) ? parsed.jobs : []
 }
 
 export async function listLocalManager(
@@ -43,18 +42,27 @@ export async function listLocalManager(
   }
   const managerId = `${provider}:local`
   const providerLabel = PROVIDER_LABELS[provider]
+  const translate = getRuntimeDesktopSurface().translateNotification ?? englishTranslate
   return {
     id: managerId,
     provider,
-    label: `${providerLabel} on this computer`,
-    targetLabel: 'this computer',
+    label: translate(
+      'automations.externalManagers.onThisComputer',
+      '{{providerLabel}} on this computer',
+      { providerLabel }
+    ),
+    targetLabel: translate('components.native-chat.receipt.thisComputer', 'this computer'),
     target: { type: 'local' },
     status: readError ? 'unavailable' : 'available',
     error:
       readError ??
       (available
         ? null
-        : `${providerLabel} jobs were found, but the ${provider} CLI is not on PATH.`),
+        : translate(
+            'automations.externalManagers.cliNotOnPath',
+            '{{providerLabel}} jobs were found, but the {{provider}} CLI is not on PATH.',
+            { providerLabel, provider }
+          )),
     canManage: !readError && available,
     jobs: mapOpenClawJobs(managerId, jobs)
   }

@@ -1,4 +1,5 @@
 // Fork patch (app profiles): a terminal serve of a profile. See docs/fork/profiles-design.md, section 4.
+import { errorMessage } from '../../shared/errors/error-message'
 import { readAppProfileMarker } from '../../shared/app-profiles/app-profile-paths'
 import { resolveLaunchUserDataPath } from '../runtime/profile/launch-user-data-path'
 import {
@@ -30,7 +31,8 @@ export async function rememberTerminalProfileServe(
   try {
     await installServeService({ ...options, command: null, dryRun: false, start: false }, deps)
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
-    console.warn(`[profiles] This serve did not turn on Restart service at login: ${reason}`)
+    console.warn(
+      `[profiles] This serve did not turn on Restart service at login: ${errorMessage(error)}`
+    )
   }
 }

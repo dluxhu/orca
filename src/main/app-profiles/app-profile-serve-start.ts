@@ -89,11 +89,12 @@ export function startProfileServe(
   const isDefault = profile.id === DEFAULT_APP_ID
   const job = deps.job ?? profileServeJob(profile.userDataPath, homedir(), isDefault)
   const run = deps.launchctl ?? launchctl
-  if (existsSync(job.unitPath)) {
-    // A loaded job starts with kickstart; a job that Stop booted out loads again.
-    if (run(['kickstart', job.target]) || run(['bootstrap', dirname(job.target), job.unitPath])) {
-      return
-    }
+  // A loaded job starts with kickstart; a job that Stop booted out loads again.
+  if (
+    existsSync(job.unitPath) &&
+    (run(['kickstart', job.target]) || run(['bootstrap', dirname(job.target), job.unitPath]))
+  ) {
+    return
   }
   mkdirSync(dirname(job.logPath), { recursive: true })
   const log = openSync(job.logPath, 'a')
