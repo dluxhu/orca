@@ -13,7 +13,7 @@ import {
   type OwnAppProfile
 } from '../../shared/app-profiles/app-profile-rules'
 import { isFullTrustRendererSender } from '../ipc/renderer-requests/main-renderer-sender-trust'
-import { isProfileManagerRenderer } from './profile-manager-window'
+import { isProfileManagerRenderer, showProfileManager } from './profile-manager-window'
 
 /** This app's own profile, as Settings shows it. */
 export function ownAppProfile({ rows, currentId }: AppProfilesState): OwnAppProfile {
@@ -65,6 +65,10 @@ export function registerOwnProfileIpc(
     .whenReady()
     .then(() => syncOpenAtLogin(app.getPath('userData')))
     .catch((error: unknown) => console.warn('[profiles] Open app at login copy:', error))
+  ipcMain.handle(
+    'appProfiles:showManager',
+    fromSettings(async () => showProfileManager())
+  )
   ipcMain.handle(
     'appProfiles:ownProfile',
     fromSettings(async () => ({

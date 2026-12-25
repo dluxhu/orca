@@ -71,6 +71,8 @@ function runWindowShortcutAction(
   switch (action.type) {
     case 'openSettings':
       return openSettingsFromShortcut()
+    case 'openProfileManager':
+      return void window.api.appProfiles?.showManager()
     case 'toggleWorktreePalette':
       return toggleWorktreePaletteFromShortcut()
     case 'toggleFloatingTerminal':
