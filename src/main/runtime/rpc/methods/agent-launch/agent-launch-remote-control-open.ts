@@ -7,7 +7,7 @@ import {
 import type { AgentSessionWireRefusal } from '../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { StructuredAgentSessionAdapter } from '../../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 
-type CreateRefusal = { beforeCommit?: true; refusal: AgentSessionWireRefusal }
+export type CreateRefusal = { beforeCommit?: true; refusal: AgentSessionWireRefusal }
 
 /** Records Remote Control before the chat opens, so its first start connects as a Turn On does. */
 export function turnOnRemoteControlAtOpen(

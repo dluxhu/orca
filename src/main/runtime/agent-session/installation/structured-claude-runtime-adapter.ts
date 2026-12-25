@@ -52,8 +52,10 @@ export type StructuredClaudeRuntimeAdapterDeps = {
   readProcessStartTime?: ClaudeStructuredSessionAdapterDeps['readProcessStartTime']
   onLifecycleEvent: (event: StructuredAgentSessionLifecycleEvent) => void
   onDispatchSettledLate?: ClaudeStructuredSessionAdapterDeps['onDispatchSettledLate']
+  onHeldSendsChanged?: ClaudeStructuredSessionAdapterDeps['onHeldSendsChanged']
   onUserRenamed?: ClaudeStructuredSessionAdapterDeps['onUserRenamed']
   onChildWorkEvidence?: ClaudeStructuredSessionAdapterDeps['onChildWorkEvidence']
+  backgroundCompaction?: ClaudeStructuredSessionAdapterDeps['backgroundCompaction']
   logger?: ClaudeStructuredSessionAdapterDeps['logger']
   remoteControlForNewChats?: ClaudeRemoteControlDeps['remoteControlForNewChats']
 }
@@ -113,6 +115,7 @@ export function createStructuredClaudeRuntimeAdapter(
       ...(deps.atRestDiscovery ? { discovery: deps.atRestDiscovery } : {})
     }),
     resolveLaunch: deps.resolveLaunch,
+    ...(deps.resolveClaudeLaunchEnv ? { resolveLaunchEnv: deps.resolveClaudeLaunchEnv } : {}),
     ...(deps.bindAccountRateLimits ? { bindAccountRateLimits: deps.bindAccountRateLimits } : {}),
     ...(deps.namingInputs
       ? {
@@ -124,8 +127,11 @@ export function createStructuredClaudeRuntimeAdapter(
       const record = store.getRecord(sessionId)
       const currentFence = record?.lease.runtimeFence ?? fence
       const head = record ? agentSessionProviderHandleChainHead(record.providerHandleChain) : null
+      if (!head) {
+        // Only a start's created/adopted link opens a chain; nothing was committed, so there is no resume point to advance.
+        return
+      }
       if (
-        head &&
         agentSessionProviderHandlesEqual(
           head.handle,
           claudeProviderHandle(providerSessionId, leafUuid)
@@ -167,8 +173,10 @@ export function createStructuredClaudeRuntimeAdapter(
       }
     },
     ...(deps.onDispatchSettledLate ? { onDispatchSettledLate: deps.onDispatchSettledLate } : {}),
+    ...(deps.onHeldSendsChanged ? { onHeldSendsChanged: deps.onHeldSendsChanged } : {}),
     ...(deps.onUserRenamed ? { onUserRenamed: deps.onUserRenamed } : {}),
     ...(deps.onChildWorkEvidence ? { onChildWorkEvidence: deps.onChildWorkEvidence } : {}),
+    ...(deps.backgroundCompaction ? { backgroundCompaction: deps.backgroundCompaction } : {}),
     ...(deps.logger ? { logger: deps.logger } : {}),
     ...(deps.remoteControlForNewChats
       ? { remoteControlForNewChats: deps.remoteControlForNewChats }
