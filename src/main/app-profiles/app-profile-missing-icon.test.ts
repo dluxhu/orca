@@ -17,7 +17,7 @@ vi.mock('../tray/system-tray', () => ({ destroySystemTray: h.destroy }))
 vi.mock('../startup/main-process-state', () => ({
   mainProcessState: { store: { getSettings: () => ({ showMenuBarIcon: h.showMenuBarIcon }) } }
 }))
-vi.mock('../startup/main-window/main-window-actions', () => ({ syncMacMenuBarIcon: h.sync }))
+vi.mock('../startup/main-window/main-window-tray-icon', () => ({ syncMacMenuBarIcon: h.sync }))
 // The real refresh, so the test covers it.
 vi.mock('./app-profile', () => ({ getAppProfile: () => h.profile }))
 vi.mock('./app-profile-dock-icon', () => ({
