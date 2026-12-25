@@ -72,7 +72,7 @@ describe('registerAppMenu Profiles menu', () => {
       getProfilesMenuItems: getItems,
       getKeybindings: () => ({ 'app.profileManager': [] })
     })
-    // The house text of an unbound action, as the View menu hints show it.
+    // The house text of an unbound action.
     expect(getItems).toHaveBeenLastCalledWith('Unassigned')
   })
 })
