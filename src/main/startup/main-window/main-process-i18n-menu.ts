@@ -38,6 +38,7 @@ import {
   canMoveFocusedWorkspaceToNewWindow
 } from './main-window-menu-state'
 import { logStartupMilestone } from '../diagnostics/startup-diagnostics'
+import { withProfileQuitCompletely } from '../../app-profiles/app-profile-dock'
 import { getLoadedBrowserHub } from '../../browser/hub/browser-hub-loader'
 
 let windowMenuRegistryWired = false
@@ -111,7 +112,7 @@ export async function initializeMainProcessI18nAndMenu(): Promise<void> {
   wireWindowMenuRegistrySync()
   registerAppMenu({
     appMenuLabel: state.devInstanceIdentity?.name ?? app.name,
-    ...getAppMenuQuitHandlers(),
+    ...withProfileQuitCompletely(getAppMenuQuitHandlers()),
     onCheckForUpdates: (options) => {
       runUserInitiatedUpdateCheck(options)
     },
