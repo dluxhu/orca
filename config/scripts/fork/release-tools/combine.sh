@@ -18,6 +18,11 @@ for b in $order; do
   if git merge-base --is-ancestor "dlux/$b" HEAD; then echo "contained $b"; continue; fi
   if ! git -c core.hooksPath=/dev/null merge -q --no-ff --no-edit -m "Merge dlux/$b" "dlux/$b" >/dev/null 2>&1; then
     left=$(git diff --name-only --diff-filter=U)
+    # A file the branch has as the tag has it is not its change: keep the combined version.
+    for f in $left; do
+      if git diff --quiet "$tag" "dlux/$b" -- "$f"; then git checkout -q --ours -- "$f" && git add -f -- "$f"; fi
+    done
+    left=$(git diff --name-only --diff-filter=U)
     # shellcheck disable=SC2086
     if [ -n "$left" ] && ! grep -lE '^(<<<<<<<|>>>>>>>) ' $left >/dev/null; then git add -- $left; left=; fi
     if [ -z "$left" ]; then git -c core.hooksPath=/dev/null commit -q --no-edit && echo "merged $b (rerere)" && continue; fi
