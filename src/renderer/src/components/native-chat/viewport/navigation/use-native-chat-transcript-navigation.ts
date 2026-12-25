@@ -19,6 +19,8 @@ import {
 import type { NativeChatTranscriptSlot } from '../../conversation/slots/native-chat-transcript-slots'
 import { nativeChatRailJumpStep, useNativeChatHistoryJump } from './use-native-chat-history-jump'
 import { useNativeChatRailJumpLanding } from './use-native-chat-rail-jump-landing'
+import { nativeChatSequenceOfSlot } from './native-chat-slot-sequence'
+import { useNativeChatQuoteJump } from '../../selection-quotes/use-native-chat-quote-jump'
 import { useNativeChatBotLinkJump } from './use-native-chat-bot-link-jump'
 import { useNativeChatMessageReveal } from './use-native-chat-message-reveal'
 import { useNativeChatReadingPosition } from './use-native-chat-reading-position'
@@ -80,7 +82,8 @@ export function useNativeChatNavigation({
   subagentId: string | null
   /** This transcript within its chat tab: session, subagent and conversation. */
   transcriptKey: string
-  session: Pick<NativeChatLiveSession, 'sessionId' | 'readPhase' | 'readCurrent' | 'returnToLive'>
+  session: Pick<NativeChatLiveSession, 'sessionId' | 'readPhase' | 'readCurrent' | 'returnToLive'> &
+    Partial<Pick<NativeChatLiveSession, 'agent'>>
   isVisible: boolean
   loadEarlier: () => Promise<NativeChatOlderPageResult>
   offerManualPaging?: NativeChatOlderHistoryAutoload['offerManualPaging']
@@ -209,20 +212,8 @@ export function useNativeChatNavigation({
     },
     [beginNavigation, issue, nextRequestId, readerLeavesEnd]
   )
-  const sequenceOfSlot = (slot: NativeChatTranscriptSlot | undefined): number | undefined => {
-    if (!slot) {
-      return undefined
-    }
-    const message =
-      slot.kind === 'subagent' ? subagentRows.get(slot.agentId)?.[0]?.message : slot.message
-    if (!message) {
-      return undefined
-    }
-    return (
-      message.journalPosition?.sequence ??
-      journalItems?.find((item) => item.itemId === message.id)?.sequence
-    )
-  }
+  const sequenceOfSlot = (slot: NativeChatTranscriptSlot | undefined): number | undefined =>
+    nativeChatSequenceOfSlot(slot, subagentRows, journalItems)
   const isRestoring = useNativeChatReadingPosition({
     positionKey: transcriptKey,
     isVisible,
@@ -295,6 +286,10 @@ export function useNativeChatNavigation({
     [beginNavigation, issue, nextRequestId, readerLeavesEnd]
   )
   useNativeChatMessageReveal({ slots, scrollRef, subagentId, jumpToMessage })
+  // The chat key that quote sources record (since v1.4.287).
+  const sessionKey = `${session.agent}:${sessionId}`
+  const quoteInput = { slots, scrollRef, request, sessionKey, expandFoldedItem, readerLeavesEnd }
+  const jumpToQuote = useNativeChatQuoteJump({ ...quoteInput, beginNavigation, startHistoryJump })
   useNativeChatRailJumpLanding({
     railJump: request.railJump,
     slots,
@@ -311,6 +306,7 @@ export function useNativeChatNavigation({
     revealDiff,
     revealItem,
     jumpToLatest,
+    jumpToQuote,
     returnToLive,
     pendingRailId: historyJump.pending?.kind === 'rail' ? historyJump.pending.id : null
   }
