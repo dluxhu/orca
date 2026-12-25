@@ -9,7 +9,7 @@ import type { BotFullExportResult } from '../../shared/bots/bot-migration-full'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { botTurns } from './bot-automation-sessions'
 import { botHomeFolder } from './bot-home'
-import { isRewoundCodexChat } from './bot-migration-full-codex'
+import { rewoundCodexThreads } from './bot-migration-full-codex'
 import {
   botFullExportRecordEntries,
   botFullExportRowSchemas,
@@ -132,9 +132,9 @@ export async function exportFullBot(
   }
   const transcripts: Transcripts = []
   const rewound = new Set<string>()
+  const rewoundThreads = bot.agent === 'codex' ? await rewoundCodexThreads() : new Set<string>()
   for (const chat of await readBotMoveTranscripts(runtime, bot)) {
-    const rollout = chat.agent === 'codex' ? chat.files[0]?.sourcePath : undefined
-    if (rollout && (await isRewoundCodexChat(rollout, chat.providerSessionId))) {
+    if (rewoundThreads.has(chat.providerSessionId.toLowerCase())) {
       rewound.add(chat.sessionId)
     } else {
       transcripts.push(chat)

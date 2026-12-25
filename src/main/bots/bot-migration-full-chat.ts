@@ -5,6 +5,7 @@ import { readdir, rm, stat } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import type { Bot } from '../../shared/bot-types'
+import { codexRolloutTwin } from './bot-migration-full-codex'
 import {
   publishBotMoveChat,
   unpublishBotMoveChat,
@@ -105,7 +106,17 @@ export async function bringFullImportChat(
     if (!placements) {
       throw new Error("its conversation has no place for this bot's folder")
     }
+    const anotherVersion = () =>
+      new ConversationAlreadyHere('another version of its conversation is already on this computer')
     for (const { source, destination } of placements) {
+      const carried = join(to.staging, ...source.split('/'))
+      const twin = chat.agent === 'codex' ? await codexRolloutTwin(carried, destination) : 'free'
+      if (twin === 'other') {
+        throw anotherVersion()
+      }
+      if (twin === 'held') {
+        continue
+      }
       const written: BotMoveWrittenChat = {
         agent: chat.agent,
         temp: `${destination}.orca-import-${to.importId}`,
@@ -113,7 +124,7 @@ export async function bringFullImportChat(
       }
       undo.push(() => unpublishBotMoveChat(written))
       await publishBotMoveChat({
-        source: join(to.staging, ...source.split('/')),
+        source: carried,
         written,
         oldHome: to.oldHome,
         newHome: to.home,
@@ -123,9 +134,7 @@ export async function bringFullImportChat(
           throw error
         }
         if (written.folderMade || !(await holdsSameConversation(written))) {
-          throw new ConversationAlreadyHere(
-            'another version of its conversation is already on this computer'
-          )
+          throw anotherVersion()
         }
         // Never this import's, so an undo leaves it.
         await rm(written.temp, { recursive: true, force: true })
