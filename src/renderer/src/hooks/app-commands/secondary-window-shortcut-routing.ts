@@ -55,7 +55,10 @@ import { switchRecentTabFromShortcut } from '../ipc-events/session-tabs/tab-life
 import { openNewWorkspaceFromShortcut } from './new-workspace-command'
 import { toggleQuickOpenFromShortcut } from './quick-open-command'
 
-type RoutedWindowShortcutAction = Exclude<WindowShortcutAction, { type: 'forceReload' | 'zoom' }>
+type RoutedWindowShortcutAction = Exclude<
+  WindowShortcutAction,
+  { type: 'forceReload' | 'zoom' | 'openProfileManager' }
+>
 
 const WINDOW_SHORTCUT_ACTION_IDS: readonly KeybindingActionId[] = [
   ...KEYBINDING_DEFINITIONS.filter(isKeybindingInterceptedByMainProcess).map(({ id }) => id),
@@ -153,7 +156,12 @@ export function createSecondaryWindowShortcutRouter(
     state: ShortcutState
   ): boolean => {
     // Reload stays with the page or browser pane; zoom-ipc-bridge owns keyboard zoom here.
-    if (action.type === 'forceReload' || action.type === 'zoom') {
+    // The app menu's accelerator opens the Profile Manager.
+    if (
+      action.type === 'forceReload' ||
+      action.type === 'zoom' ||
+      action.type === 'openProfileManager'
+    ) {
       return false
     }
     const decision = resolveWindowShortcutDispatch(action, {
