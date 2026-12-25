@@ -107,7 +107,7 @@ it('publishes one verified copy per helper build, from the running app rather th
     join(copy.directory, 'app.noindex', 'Orca Agents.app', 'Contents', 'MacOS', 'Orca Agents')
   )
   expect(await readFile(copy.execPath, 'utf8')).toBe('signed-node')
-  expect(await readFile(copy.entryPath, 'utf8')).toBe('daemon-code')
+  expect(await readFile(copy.requiredPath, 'utf8')).toBe('daemon-code')
   expect(await readdir(copies)).toEqual([`terminal-host-${cdhash}`])
 })
 

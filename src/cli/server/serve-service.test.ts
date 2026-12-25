@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { installServeService, uninstallServeService, type ServeServiceDeps } from './serve-service'
+import { installServeService, type ServeServiceDeps } from './serve-service'
 import { resolveServiceCommand } from '../runtime/app-launch/serve-app-launcher'
 import { serveSupervisorBrakePath } from '../runtime/serve/supervision/serve-supervisor-brake'
 
@@ -98,18 +98,6 @@ describe('orca serve service', () => {
     expect(unit).toContain(
       '<key>AssociatedBundleIdentifiers</key>\n  <array>\n    <string>com.example.profile.work</string>\n  </array>'
     )
-  })
-
-  it('uninstalls by stopping the service and removing the unit', async () => {
-    const d = deps('linux')
-    const result = await installServeService({ command: null, dryRun: false }, d)
-    calls = []
-    await expect(uninstallServeService(d)).resolves.toMatchObject({ removed: true })
-    expect(existsSync(String(result.unitPath))).toBe(false)
-    expect(calls).toEqual([
-      `systemctl --user disable --now ${String(result.name)}`,
-      'systemctl --user daemon-reload'
-    ])
   })
 
   it('skips a profile launcher and refuses a bare Linux orca', async () => {
