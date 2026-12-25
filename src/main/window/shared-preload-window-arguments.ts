@@ -6,10 +6,12 @@ import { BUN_AOT_RUNTIME_ACTIVE_ARGUMENT } from '../../shared/runtime/bun-aot-ru
 import { resolveDesktopBunAotRuntimePath } from '../../shared/runtime/desktop-bun-aot-runtime'
 import { mainProcessState as state } from '../startup/main-process-state'
 import { wslHostsWindowArguments } from '../wsl/host-lifecycle/wsl-host-gate'
+import { appProfileWindowArguments } from '../app-profiles/app-profile-window-arguments'
 
 /** Argv every window on the shared preload needs from birth; the sandboxed renderer can read neither env nor disk. */
 export function sharedPreloadWindowArguments(): string[] {
   return [
+    ...appProfileWindowArguments(),
     ...wslHostsWindowArguments(),
     ...(isDesktopCoreOwnerBackend() && !state.isServeMode ? [BACKEND_OWNER_ARGUMENT] : []),
     ...(resolveDesktopBunAotRuntimePath() !== null ? [BUN_AOT_RUNTIME_ACTIVE_ARGUMENT] : [])
