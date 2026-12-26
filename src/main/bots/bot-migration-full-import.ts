@@ -13,6 +13,7 @@ import {
 import { botLookAround } from '../../shared/bots/bot-look-around'
 import type { BotFullImportReport } from '../../shared/bots/bot-migration-full'
 import { copyPath } from '../../shared/copy-path'
+import { errorMessage } from '../../shared/errors/error-message'
 import type { BotController } from './bot-controller'
 import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from './bot-home'
 import {
@@ -66,7 +67,7 @@ function chatLabel(chat: BotMoveChat): string {
 }
 
 function reasonOf(error: unknown): string {
-  const text = error instanceof Error ? error.message : String(error)
+  const text = errorMessage(error)
   return text === 'bot-move-rows-scope' ? 'The file holds items of another bot.' : text
 }
 

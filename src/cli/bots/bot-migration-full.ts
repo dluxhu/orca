@@ -13,6 +13,7 @@ import {
 } from '../../shared/bots/bot-export-file'
 import type { BotMigrationBundleV1 } from '../../shared/bots/bot-migration-bundle'
 import type { BotFullExportResult, BotFullImportReport } from '../../shared/bots/bot-migration-full'
+import { errorMessage } from '../../shared/errors/error-message'
 import { resolveCallerFilePath } from '../arguments/caller-file-path'
 import { readStdin } from '../arguments/flag-or-stdin-payload'
 import { getOptionalStringFlag, getRequiredStringFlag } from '../arguments/flags'
@@ -253,10 +254,7 @@ function openSealed(bytes: Buffer, key: string): Buffer {
   try {
     return openSealedBotBundle(bytes, key)
   } catch (error) {
-    throw new RuntimeClientError(
-      'invalid_argument',
-      error instanceof Error ? error.message : String(error)
-    )
+    throw new RuntimeClientError('invalid_argument', errorMessage(error))
   }
 }
 
