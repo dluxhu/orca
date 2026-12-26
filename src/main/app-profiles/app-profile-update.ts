@@ -2,23 +2,30 @@
 // the default app installs an update, and only once every profile app is closed. A profile app
 // checks for a newer release and opens the default app, which offers it. See
 // docs/fork/profiles-design.md, section 7.
-import { runProcess } from '@orca/process-host'
+import { runProcess, spawnProcess } from '@orca/process-host'
+import { readFile, realpath } from 'node:fs/promises'
+import { dirname, join, resolve } from 'node:path'
 import { app } from 'electron'
 import {
   hasAppProfiles,
   readAppProfileRegistry,
+  readPlistString,
   UPDATE_CHECK_ARG
 } from '../../shared/app-profiles/app-profile-paths'
 import type { AppProfileReply, AppProfileRow } from '../../shared/app-profiles/app-profile-rules'
+import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
+import { runServeServiceManager } from '../../shared/remote-runtime/serve-supervisor/serve-service-unit-removal'
 import { normalizeTagToVersion } from '../../shared/updater/release-channel'
 import { translateMain } from '../i18n/main-i18n'
 import { showMessageBoxOnMainWindow } from '../startup/main-window/main-window-actions'
+import { quitProcess } from '../startup/quit/process-quit-request'
 import { AUTO_UPDATE_CHECK_INTERVAL_MS } from '../updater/lifecycle/updater-state'
 import { compareVersions } from '../updater/releases/updater-fallback'
 import { fetchLatestStableReleaseTag } from '../updater/releases/updater-latest-stable-release'
 import { loadUpdaterService } from '../updater/updater-service-slot'
 import { getAppProfile } from './app-profile'
-import { DEFAULT_APP_ID } from './app-profile-serve-start'
+import { serveStopTarget } from './app-profile-dock'
+import { DEFAULT_APP_ID, OPEN_WHEN_SERVING_SCRIPT } from './app-profile-serve-start'
 import { readAppProfilesState } from './profile-manager'
 import { profilesRoot } from './profile-manager-cli'
 import { changeProfileServe } from './profile-manager-serve'
@@ -27,6 +34,7 @@ import { changeProfileServe } from './profile-manager-serve'
 const CLOSE_WAIT_MS = 60_000
 const CLOSE_POLL_MS = 1_000
 const FIRST_CHECK_DELAY_MS = 60_000
+const ASK_RESTART_AGAIN_MS = 24 * 60 * 60_000
 
 export type CloseForUpdateResult =
   | { kind: 'closed' }
@@ -118,7 +126,7 @@ export function checkForUpdateIfAsked(argv: readonly string[]): void {
 }
 
 export type ProfileUpdateCheckDeps = {
-  currentVersion: string
+  installedVersion: () => Promise<string>
   latestTag: (currentVersion: string) => Promise<string | null>
   defaultAppPath: () => string | null
   openDefaultApp: (appPath: string) => Promise<void>
@@ -131,13 +139,14 @@ export type ProfileUpdateCheckDeps = {
 export function createProfileUpdateCheck(deps: ProfileUpdateCheckDeps): () => Promise<boolean> {
   let openedFor: string | null = null
   return async () => {
-    const tag = await deps.latestTag(deps.currentVersion)
+    const installed = await deps.installedVersion()
+    const tag = await deps.latestTag(installed)
     const version = tag ? normalizeTagToVersion(tag) : null
     const appPath = deps.defaultAppPath()
     if (!version || !appPath || version === openedFor) {
       return false
     }
-    if (compareVersions(version, deps.currentVersion) <= 0) {
+    if (compareVersions(version, installed) <= 0) {
       return false
     }
     await deps.openDefaultApp(appPath)
@@ -157,6 +166,83 @@ async function openDefaultAppForUpdate(appPath: string): Promise<void> {
   }
 }
 
+/** The Orca on disk. A profile's serve that started before an update still runs the older one. */
+async function installedVersion(): Promise<string> {
+  try {
+    // The link into the default app's Resources.
+    const resources = dirname(await realpath(join(process.resourcesPath, 'app.asar.unpacked')))
+    const plist = await readFile(join(dirname(resources), 'Info.plist'), 'utf8')
+    return readPlistString(plist, 'CFBundleShortVersionString') ?? app.getVersion()
+  } catch {
+    return app.getVersion()
+  }
+}
+
+async function askRestart(installed: string): Promise<boolean> {
+  const { response } = await showMessageBoxOnMainWindow({
+    type: 'question',
+    message: translateMain('profileUpdate.restartTitle', 'Restart to finish the Orca update?'),
+    detail: translateMain(
+      'profileUpdate.restartDetail',
+      'Orca {{installed}} is installed, but this app still runs {{running}}. A restart closes the window and opens it again. Terminals keep running. Chats that are working stop. They continue by themselves if “Resume running agents on restart” is on in Settings.',
+      { installed, running: app.getVersion() }
+    ),
+    buttons: [
+      translateMain('profileUpdate.restartNow', 'Restart Now'),
+      translateMain('profileUpdate.later', 'Later')
+    ],
+    defaultId: 0,
+    cancelId: 1
+  })
+  return response === 0
+}
+
+/**
+ * The serve quits, and its supervisor starts it again: `orca serve` first updates the profile app
+ * (app-profile-serve-refresh.ts). The script then opens the window, however long that takes.
+ */
+function restartServe(supervisor: number): void {
+  const bundle = resolve(dirname(process.execPath), '..', '..')
+  const runtime = getRuntimeMetadataPath(app.getPath('userData'))
+  const own = String(process.pid)
+  spawnProcess({
+    program: '/bin/sh',
+    args: ['-c', OPEN_WHEN_SERVING_SCRIPT, bundle, runtime, own, String(supervisor), 'long'],
+    detached: true,
+    stdio: 'ignore'
+  }).unref()
+  quitProcess()
+}
+
+/** While the installed Orca is newer than this serve, a window that gets the focus offers a restart. */
+function offerRestartAfterUpdate(): void {
+  let askAgainAt = 0
+  app.on('browser-window-focus', () => {
+    if (Date.now() < askAgainAt) {
+      return
+    }
+    // Also while this check runs: the dialog itself moves the focus.
+    askAgainAt = Date.now() + FIRST_CHECK_DELAY_MS
+    void (async () => {
+      const installed = await installedVersion()
+      if (compareVersions(installed, app.getVersion()) <= 0) {
+        return
+      }
+      // Without a supervisor nothing would start the serve again.
+      const supervisor = await serveStopTarget(process.pid, runServeServiceManager)
+      if (supervisor === process.pid) {
+        return
+      }
+      askAgainAt = Infinity
+      if (await askRestart(installed)) {
+        restartServe(supervisor)
+      } else {
+        askAgainAt = Date.now() + ASK_RESTART_AGAIN_MS
+      }
+    })().catch((error: unknown) => console.warn('[profiles] restart after an update:', error))
+  })
+}
+
 let profileCheckStarted = false
 
 /** Starts the profile app's check: a minute after ready, then as often as the default app checks. */
@@ -165,8 +251,9 @@ export function startProfileUpdateCheck(): void {
     return
   }
   profileCheckStarted = true
+  offerRestartAfterUpdate()
   const check = createProfileUpdateCheck({
-    currentVersion: app.getVersion(),
+    installedVersion,
     latestTag: async (current) => (await fetchLatestStableReleaseTag(current)).tag,
     defaultAppPath: () => readAppProfileRegistry(profilesRoot())?.defaultAppPath ?? null,
     openDefaultApp: openDefaultAppForUpdate

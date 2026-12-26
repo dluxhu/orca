@@ -695,6 +695,13 @@ profile (`src/cli/specs/profile-state.ts:6-19`).
     stops its terminals and agents, and stops its serve. The default app waits up to a minute until
     all are stopped, then installs. One that stays open stops the install, and the update card
     names it. The profile apps do not start again after the update.
+  - A profile's serve that started before the update (for example when the default app was replaced
+    by hand) runs the older Orca until it starts again. When its window gets the focus and the
+    installed Orca is newer, the app asks "Restart to finish the Orca update?" with "Restart Now"
+    and "Later"; after "Later" it asks again a day later (`offerRestartAfterUpdate`). Restart Now
+    quits the serve; its supervisor starts it again and updates the profile app first (Refresh,
+    below), and the window opens again. A serve without a supervisor does not ask. The check for a
+    newer release compares with the installed Orca, not with the running one.
 - **Restart rule** (the first plan; the built rule above quits and does not restart) (owner: acceptable; "The Chrome apps quit in that case, too"). A running profile
   must not see the default app's files change under it: a new framework or a new `app.asar` with an
   old main process can crash it. So:

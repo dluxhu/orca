@@ -3659,7 +3659,10 @@
     "closeTitle": "Close the profile apps to update Orca?",
     "closeDetail": "These profile apps run Orca and must close before the update: {{names}}. Each one asks, then stops its terminals and agents.",
     "closeAndUpdate": "Close Them and Update",
-    "later": "Later"
+    "later": "Later",
+    "restartTitle": "Restart to finish the Orca update?",
+    "restartDetail": "Orca {{installed}} is installed, but this app still runs {{running}}. A restart closes the window and opens it again. Terminals keep running. Chats that are working stop. They continue by themselves if “Resume running agents on restart” is on in Settings.",
+    "restartNow": "Restart Now"
   },
   "tray": {
     "openOrca": "Open Orca",

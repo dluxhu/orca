@@ -119,7 +119,7 @@ describe('createProfileUpdateCheck (profile app)', () => {
   function setup(latest: string | null) {
     const openDefaultApp = vi.fn(async () => {})
     const check = createProfileUpdateCheck({
-      currentVersion: '1.4.306-dlux.1',
+      installedVersion: async () => '1.4.306-dlux.1',
       latestTag: async () => latest,
       defaultAppPath: () => '/Applications/Orca @dLux.app',
       openDefaultApp
