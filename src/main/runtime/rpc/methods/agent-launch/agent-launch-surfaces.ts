@@ -10,10 +10,8 @@ import {
 } from '../../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import { createStructuredAgentSessionOperationId } from '../../../../../shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { structuredAgentSessionTabId } from '../../../../../shared/agent-session/view/structured-agent-session-projection'
-import {
-  AgentLaunchStructuredSessionRefusedError,
-  type AgentLaunchSurfaceFactory
-} from '../../../../agent-launch/agent-launch-surface-factories'
+import type { AgentLaunchSurfaceFactory } from '../../../../agent-launch/agent-launch-surface-factories'
+import { answerRefusedCreate } from './agent-launch-refused-create'
 import { getStructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import type { StructuredAgentSessionHost } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { callerTabPerson } from '../../../../bots/team-share/teammate-rules'
@@ -26,7 +24,6 @@ import { createStructuredAgentSessionForWorktree } from '../structured-sessions/
 import { expectCreatorToReadPromptSuggestions } from '../structured-sessions/creation/structured-agent-session-creator-reads'
 import { supportedStructuredSeedOptions } from '../../../agent-session/installation/structured-agent-runtime-metadata'
 import { deliverTerminalAgentLaunchPrompt } from './agent-launch-terminal-prompt'
-import { AgentLaunchSessionAlreadyExistsError } from '../../../../../shared/agent-launch/contracts/agent-launch-session-already-exists'
 import { AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY } from '../../../../../shared/agent-session/lifecycle/operations/agent-session-create-capabilities'
 import { createOrcaSessionId } from '../../../../../shared/agent-session/identity/orca-session-address'
 import {
@@ -39,8 +36,7 @@ import {
   type TerminalSpawnDispatch
 } from '../../../../agent-launch/agent-launch-not-started'
 import { AgentLaunchTabClosedError } from '../../../../../shared/agent-launch/contracts/agent-launch-tab-closed'
-import { isAgentSessionCreateAdmissionRefusal } from '../../../../../shared/agent-session/failures/agent-session-definitive-refusal'
-import type { AgentSessionWireRefusal } from '../../../../../shared/agent-session/failures/agent-session-wire-refusals'
+import { turnOnRemoteControlAtOpen } from './agent-launch-remote-control-open'
 import {
   agentLaunchMovesHostWindow,
   agentLaunchTabViewerRule,
@@ -71,6 +67,8 @@ export function agentLaunchSurfaceFactory(
       tabId,
       withoutPrompt,
       firstMessage,
+      resumeFrom,
+      remoteControl,
       signal
     }) => {
       const sessionId = requested ?? createOrcaSessionId(randomUUID)
@@ -98,6 +96,13 @@ export function agentLaunchSurfaceFactory(
         (withoutPrompt === true &&
           context.clientCapabilities?.includes(AGENT_SESSION_CREATE_MESSAGE_RUNTIME_CAPABILITY) ===
             true)
+      if (remoteControl) {
+        await context.runtime.ensureStructuredAgentSessionHost()
+        turnOnRemoteControlAtOpen(requireInstalledHost().deps.adapter, sessionId, agent)
+      }
+      const activate =
+        !callerPresentsSurface &&
+        (presentation === undefined || (presentation === 'focused' && movesHostWindow))
       const created = await createStructuredAgentSessionForWorktree({
         runtime: context.runtime,
         ensureHost: async () => {
@@ -130,6 +135,7 @@ export function agentLaunchSurfaceFactory(
         ...(tabId ? { tabId } : {}),
         ...(atRest ? { atRest: true as const } : {}),
         ...(firstMessage ? { firstMessage } : {}),
+        ...(resumeFrom ? { resumeFrom } : {}),
         ...(firstMessage && isPersonRpcCaller(context)
           ? {
               beforeFirstMessage: () =>
@@ -137,21 +143,20 @@ export function agentLaunchSurfaceFactory(
             }
           : {}),
         ...(signal ? { signal } : {}),
-        activate:
-          !callerPresentsSurface &&
-          (presentation === undefined || (presentation === 'focused' && movesHostWindow))
+        activate
       })
       if (!created.ok) {
-        // A caller-named session conflict must surface to that caller, never downgrade to terminal.
-        if (requested && created.refusal.code === 'agent_session_conflict') {
-          throw new AgentLaunchSessionAlreadyExistsError()
-        }
-        throw new AgentLaunchStructuredSessionRefusedError(
-          created.refusal.code,
-          created.refusal.message,
-          createRefusedBeforeCommit(created),
-          created.refusal.details
-        )
+        return answerRefusedCreate(context, created, {
+          adapter: () => requireInstalledHost().deps.adapter,
+          sessionId,
+          callerNamedSession: requested !== undefined,
+          resumeFrom,
+          picksOptions: Boolean(chatOptions ?? options),
+          worktreeId,
+          agent,
+          remoteControl,
+          activate
+        })
       }
       return {
         sessionId: created.value.sessionId,
@@ -297,19 +302,6 @@ export function agentLaunchSurfaceFactory(
 function launchWarning(...parts: (string | undefined)[]): { warning?: string } {
   const warning = parts.filter(Boolean).join(' ')
   return warning ? { warning } : {}
-}
-
-/** The create proved it changed nothing: refused before commit, or an attach admission refusal
- *  that carries the attempt proof (the renderer trusts the same proof). */
-function createRefusedBeforeCommit(created: {
-  beforeCommit?: true
-  refusal: AgentSessionWireRefusal
-}): boolean {
-  return (
-    created.beforeCommit === true ||
-    (created.refusal.createAttemptRefusedBeforeCommit === true &&
-      isAgentSessionCreateAdmissionRefusal(created.refusal))
-  )
 }
 
 function requireInstalledHost(): StructuredAgentSessionHost {

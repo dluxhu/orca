@@ -11,6 +11,8 @@ export function passthroughMessage(error: unknown, code: string): string {
   const cause = error instanceof Error ? error.cause : undefined
   return code === 'agent_session_operation_unknown' &&
     cause instanceof AgentLaunchStructuredSessionRefusedError
-    ? `Orca could not confirm the launch outcome. The chat create was refused (${cause.code}).`
+    ? cause.code === code
+      ? 'Orca could not confirm the launch outcome. The chat may have been created.'
+      : `Orca could not confirm the launch outcome. The chat create was refused (${cause.code}).`
     : code
 }
