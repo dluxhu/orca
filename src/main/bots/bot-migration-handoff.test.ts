@@ -56,6 +56,7 @@ function makeMinimal512Png(): Buffer {
 }
 
 function makeBot(overrides: Partial<Bot> = {}): Bot {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the tests read only the fields set here.
   return {
     id: 'bot_src_handoff_1',
     name: 'Atlas',
@@ -89,6 +90,7 @@ function makeJournalItem(
   body: AgentJournalRenderItem['body'],
   observedAt = 1_700_000_000_000 + sequence * 1000
 ): AgentJournalRenderItem {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the tests read only the fields set here.
   return {
     itemId: `item_${sequence}`,
     sequence,
