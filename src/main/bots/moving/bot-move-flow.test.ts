@@ -83,6 +83,8 @@ function world() {
       log.push('unpacked')
     },
     forgetFiles: async () => {},
+    inboxReceived: async () => 0,
+    receiveChunk: async () => 0,
     undoUnpack: async () => {
       log.push('undone')
     },

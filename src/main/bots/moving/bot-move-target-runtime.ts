@@ -5,12 +5,14 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { copyPath } from '../../../shared/copy-path'
-import * as z from 'zod'
-import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
-import { BotMoveRecordSchema, BotMoveStateSchema } from './bot-move-target-schemas'
+import {
+  BotMoveItemRowsSchema,
+  BotMoveRecordSchema,
+  BotMoveRowsSchema,
+  BotMoveStateSchema
+} from './bot-move-target-schemas'
 import type { Bot } from '../../../shared/bot-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { claudeProjectsHostDirs } from '../../ai-vault/discovery/session-scanner-roots'
 import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from '../bot-home'
 import { closeBotSession, runtimeBotChats, startBotSession } from '../bot-chat-session'
 import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
@@ -25,25 +27,25 @@ import { botMoveNewRowIds } from './bot-move-row-ids'
 import { readBotMovePackage } from './bot-move-package-read'
 import { BotMovePackageError } from './bot-move-package'
 import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable-file-write'
+import { BotMoveChatsSchema } from './bot-move-chats'
+import { publishBotMoveChat, unpublishBotMoveChat } from './bot-move-chat-publish'
+import { noteBotMoveChatJournal } from './bot-move-chat-journal-runtime'
+import { botMoveInboxReceived, receiveBotMoveChunk } from './bot-move-orca-carry'
 import {
-  BotMoveChatsSchema,
-  botMoveChatDestination,
-  botMoveGrokSessionPath,
-  botMoveTranscriptPath,
-  publishBotMoveChat,
-  unpublishBotMoveChat
-} from './bot-move-chats'
-import { resolveGrokSessionsDir } from '../../../shared/agent-hook-listener/providers/grok/grok-session-paths'
+  botMoveChatPlacements,
+  botMoveChatRootsHere,
+  layKimiIndexLine
+} from './bot-move-chat-placements'
 import { resetBotMoveHome } from './bot-move-home'
 import { writeBotMoveNumbersNote } from './bot-move-numbers-note'
+import {
+  layBotMoveRegistrations,
+  readBotMoveRegistrations,
+  readJson,
+  undoBotMoveRegistrations
+} from './bot-move-target-registrations'
 import { BotMoveHeldMailSchema, botMoveFolder, botMoveRowSchemas } from './bot-move-source-runtime'
 import { botMoveStartedTurn } from './bot-move-texts'
-
-/** Rows as a package carries them, read back on the new computer. */
-export const BotMoveRowsSchema = lazyZodSchema(() => z.array(z.record(z.string(), z.unknown())))
-export const BotMoveItemRowsSchema = lazyZodSchema(() =>
-  z.object({ items: BotMoveRowsSchema, links: BotMoveRowsSchema, events: BotMoveRowsSchema })
-)
 
 /** The new bot's note on its move: renumbered items, what to update, the mail held for it. */
 export const BOT_MOVE_NOTE_FILE = 'MOVED.md'
@@ -77,10 +79,6 @@ async function inboxPackage(moveId: string): Promise<string> {
   return join(inbox, names[0]!)
 }
 
-async function readJson<T>(path: string, schema: z.ZodType<T>): Promise<T> {
-  return schema.parse(JSON.parse(await readFile(path, 'utf8')))
-}
-
 /** Takes back what an unpack did, in the order it did it backwards; each step is safe to repeat. */
 async function undoUnpack(
   runtime: OrcaRuntimeService,
@@ -96,6 +94,7 @@ async function undoUnpack(
   if (done.workIds.length > 0) {
     await runtime.botWork.moveStore().dropMoveRows(done.workIds)
   }
+  await undoBotMoveRegistrations(runtime, bot, done)
   for (const sessionId of done.chats) {
     await closeBotSession(runtime, sessionId, 'bot-move-undone').catch(() => undefined)
   }
@@ -158,6 +157,7 @@ async function unpack(
     const held = await readJson(join(staging, 'mail', 'held.json'), BotMoveHeldMailSchema)
     const work = await readJson(join(staging, 'rows', 'work.json'), BotMoveRowsSchema)
     const items = await readJson(join(staging, 'rows', 'items.json'), BotMoveItemRowsSchema)
+    const registrations = await readBotMoveRegistrations(staging)
     await record({ homeCopied: true })
     await copyPath(join(staging, 'home'), home, { recursive: true, force: true }).catch(
       (error: NodeJS.ErrnoException) => {
@@ -168,40 +168,42 @@ async function unpack(
     )
     const ids: Record<string, string> = { [moveRecord.botId]: bot.id }
     let homeChat: string | null = null
-    const roots = {
-      claudeProjects: claudeProjectsHostDirs()[0]!,
-      grokSessions: resolveGrokSessionsDir()
-    }
+    const roots = botMoveChatRootsHere()
     // A chat on another agent than the bot's can't be adopted as the bot's: it starts fresh.
     for (const chat of carried.chats.filter((entry) => entry.agent === bot.agent)) {
-      const destination = botMoveChatDestination(chat, home, roots)
-      if (!destination) {
+      const placements = await botMoveChatPlacements(runtime, chat, home, roots)
+      if (!placements) {
         continue
       }
-      const temp = `${destination}.orca-move-${state.moveId}`
-      const entry: BotMoveUnpacking['written'][number] = { agent: chat.agent, temp, destination }
-      // Listed before anything is made: the temp name is this move's alone, so undo may always
-      // remove it; the destination only by what the move records it made there.
-      await record({ written: [...done.written, entry] })
-      await publishBotMoveChat({
-        source: join(
-          staging,
-          ...(chat.agent === 'claude'
-            ? botMoveTranscriptPath(chat)
-            : botMoveGrokSessionPath(chat)
-          ).split('/')
-        ),
-        written: entry,
-        oldHome: carried.oldHome,
-        newHome: home,
-        owned: () => record({ written: [...done.written] })
-      })
+      for (const { source, destination } of placements) {
+        const temp = `${destination}.orca-move-${state.moveId}`
+        const entry: BotMoveUnpacking['written'][number] = { agent: chat.agent, temp, destination }
+        // Listed before anything is made: the temp name is this move's alone, so undo may always
+        // remove it; the destination only by what the move records it made there.
+        await record({ written: [...done.written, entry] })
+        await publishBotMoveChat({
+          source: join(staging, ...source.split('/')),
+          written: entry,
+          oldHome: carried.oldHome,
+          newHome: home,
+          owned: () => record({ written: [...done.written] })
+        })
+      }
+      await layKimiIndexLine(chat, home, roots)
       const sessionId = randomUUID()
       await record({ chats: [...done.chats, sessionId] })
       await startBotSession(runtime, bot, {
         sessionId,
         actsFor: { actsFor: [...OWNER_ACTS_FOR] },
         resumeFrom: { providerSessionId: chat.providerSessionId }
+      })
+      await noteBotMoveChatJournal(runtime, {
+        staging,
+        oldSessionId: chat.sessionId,
+        sessionId,
+        source: state.sourceName,
+        home,
+        moveId: state.moveId
       })
       ids[chat.sessionId] = sessionId
       if (chat.home) {
@@ -238,6 +240,13 @@ async function unpack(
       source: state.sourceName,
       at: new Date(),
       numbers
+    })
+    await layBotMoveRegistrations(runtime, registrations, {
+      bot,
+      moveId: state.moveId,
+      chatIds: ids,
+      done,
+      record
     })
     // Kept in the home, so the first turn's facts and the held mail survive a turn that can't start.
     await writeFile(
@@ -296,6 +305,8 @@ export function botMoveTargetDeps(runtime: OrcaRuntimeService): BotMoveTargetDep
       await forgetUnpackLeftovers(moveId)
     },
     undoUnpack: (bot, unpacking) => undoUnpack(runtime, bot, unpacking),
+    inboxReceived: (moveId, total) => botMoveInboxReceived(botMoveInbox(moveId), total),
+    receiveChunk: (moveId, piece) => receiveBotMoveChunk(botMoveInbox(moveId), piece),
     started: async (bot, state) => {
       await rm(botMoveInbox(state.moveId), { recursive: true, force: true }).catch(
         (error: unknown) => console.warn('[bots] a moved bot’s inbox stayed behind:', error)
