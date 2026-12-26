@@ -100,6 +100,7 @@ export function createTerminalLinkTestDoubles(): TerminalLinkTestDoubles {
     }
   )
   const storeState: TerminalLinkStoreState = {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
     settings: undefined as TerminalLinkStoreSettings | undefined,
     activeWorktreeId: null,
     setActiveWorktree: setActiveWorktreeMock,
@@ -109,6 +110,7 @@ export function createTerminalLinkTestDoubles(): TerminalLinkTestDoubles {
     revealInExplorer: revealInExplorerMock,
     setPendingEditorReveal: setPendingEditorRevealMock,
     setMarkdownViewMode: setMarkdownViewModeMock,
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
     activeFileIdByWorktree: {} as Record<string, string | null>,
     openFiles: [],
     unifiedTabsByWorktree: {},
