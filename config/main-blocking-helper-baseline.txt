@@ -67,9 +67,11 @@
 3 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready: the runtime pid and the LaunchAgent check
 5 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start; +2 the default app's serve start (item 82), one runtime file read (Tech Lead sign-off, 2026-12-05)
 2 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed and the missing-icon check, once when the store loads at ready
+8 src/main/app-profiles/app-profile-update.ts # app profiles (fork): the update check and the restart of each profile, a user action or once every 24 hours
 1 src/main/app-profiles/app-profile-window-arguments.ts # app profiles (fork): getAppProfile, memoized before ready
 12 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile and isProfileManagerApp read Info.plist and the marker once, memoized, before ready
 6 src/main/app-profiles/profile-manager-app.ts # app profiles (fork): the Profile Manager app's start, before ready: getAppProfile and the Info.plist read, memoized
+1 src/main/app-profiles/profile-manager-argv.ts # app profiles (fork): the update check that an argument asks for, once at start
 3 src/main/app-profiles/profile-manager-cli.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child
 1 src/main/app-profiles/profile-manager-icon.ts # app profiles (fork): runCli runs the CLI as an async child; its env reads getAppProfile, memoized before ready
 1 src/main/app-profiles/profile-manager-serve.ts # app profiles (fork): Start in background, a user action, runs startProfileServe (one launchctl or one spawn)
@@ -1314,6 +1316,7 @@
 1 src/main/updater/lifecycle/updater-check-state.ts
 1 src/main/updater/lifecycle/updater-download-install.ts
 5 src/main/updater/lifecycle/updater-install-execution.ts
+1 src/main/updater/lifecycle/updater-install-support.ts # app profiles (fork): whether profiles exist, once per update
 2 src/main/updater/lifecycle/updater-remote-status.ts
 4 src/main/updater/lifecycle/updater-setup.ts
 1 src/main/updater/lifecycle/updater-state.ts # app profiles (fork): getAppProfile, memoized before ready (a profile has no updater)
@@ -1325,6 +1328,7 @@
 2 src/main/updater/linux-package/linux-package-update-recovery.ts
 4 src/main/updater/linux-package/linux-update-package-type.ts
 1 src/main/updater/linux-package/updater-package-recovery.ts
+1 src/main/updater/mac-install/updater-mac-install-preflight.ts # app profiles (fork): closes the profiles that run, once before an install
 8 src/main/updater/serve-update-handoff.ts
 1 src/main/updater/update-install-exit-watchdog.ts
 3 src/main/updater/updater-events.ts
@@ -1446,7 +1450,7 @@
 1 src/shared/agent-launch/plugins/opencode/opencode-startup-prompt-install.ts
 3 src/shared/agent-launch/plugins/opencode/opencode-tui-config-registration.ts
 9 src/shared/agent-launch/plugins/opencode/opencode-tui-plugin-install.ts
-4 src/shared/app-profiles/app-profile-paths.ts # app profiles (fork): marker reads at start; the registry and app id reads run only in the CLI
+7 src/shared/app-profiles/app-profile-paths.ts # app profiles (fork): marker reads at start; the registry and app id reads run only in the CLI
 4 src/shared/plugins/declarative/testing/orca-testing.ts
 7 src/shared/remote-runtime/e2ee/node/remote-runtime-e2ee-v2-host-latch.ts
 4 src/shared/remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-doctor.ts
