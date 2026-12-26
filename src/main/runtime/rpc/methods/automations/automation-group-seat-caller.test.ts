@@ -452,6 +452,7 @@ describe('group room seat automation caller authorization', () => {
     const abandonedHook = vi.fn()
     const webhooks: AutomationWebhooks = {
       advertised: () => true,
+      local: () => false,
       signedOut: () => false,
       settle: async () => {
         mintCounter += 1
