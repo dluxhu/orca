@@ -20,6 +20,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({
   failSwap: false,
   /** Runs right after the first rename of the swap: the live bundle to <app>.pre-refresh. */
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   duringSwap: null as (() => void) | null
 }))
 vi.mock('node:fs', async (original) => {

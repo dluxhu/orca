@@ -76,6 +76,7 @@ describe('app profile homes', () => {
       orcaHomeDir(),
       orcaHomeDir(homedir()),
       defaultClaudeJsonPath(),
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Object.keys types the keys as string; these are the keys of the list.
       ...(Object.keys(APP_PROFILE_AGENT_HOME_VARIABLES) as AppProfileAgentHomeVariable[]).flatMap(
         (variable) => [
           defaultAgentHomeDir(variable, '.agent'),

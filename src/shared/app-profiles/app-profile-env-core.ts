@@ -72,11 +72,13 @@ export function earlyAppProfileUserData(
   }
   const markerId = (dir: string): string | null => {
     try {
-      const id = (
-        JSON.parse(io.readFileSync(`${dir}/orca-app-profile.json`, 'utf8')) as {
-          id?: unknown
-        }
-      ).id
+      const id =
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the one field read stays unknown and is checked below.
+        (
+          JSON.parse(io.readFileSync(`${dir}/orca-app-profile.json`, 'utf8')) as {
+            id?: unknown
+          }
+        ).id
       return typeof id === 'string' && id ? id : null
     } catch {
       return null

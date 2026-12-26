@@ -70,6 +70,7 @@ export function ensureAppProfileMarker(userDataPath: string, id: string): void {
 
 export function readAppProfileRegistry(root: string): AppProfileRegistry | null {
   try {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Orca writes this file; a missing or broken one is caught.
     return JSON.parse(readFileSync(join(root, APP_PROFILES_REGISTRY), 'utf8')) as AppProfileRegistry
   } catch {
     return null
