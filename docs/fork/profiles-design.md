@@ -37,9 +37,10 @@ link to the nightly app, and stable profiles under "Orca Profiles".
   necessary.
 - Each profile gets a separate bundle id, so it gets separate notifications, a separate Dock icon
   and separate Dock badges.
-- The thin bundle does not change when the default app updates with the same Electron version. Its
+- The thin bundle does not change when the default app updates with the same runtime parts. Its
   ad-hoc signature, and the TCC and Keychain grants that depend on it, stay. After an Electron
-  upgrade, Orca rebuilds the thin bundle, and each grant is asked for once more.
+  upgrade, Orca rebuilds the thin bundle. Its Keychain key moves to the new build without a prompt
+  (section 7, "The Keychain handoff"); macOS can ask for each TCC permission once more.
 - Supporting evidence: another Electron app on the owner's Mac already runs a second profile made
   the same way (a thin copy with links and its own data folder). It finds all its parts and runs.
 - **Complete isolation** (owner): each profile has its own data, cookies, Keychain key, `~/.orca`
@@ -282,10 +283,10 @@ Developer ID"). The fork's release steps build without `ORCA_MAC_RELEASE` (`docs
 machine, and signs ad hoc when there is none (the same rule for the Computer Use helper:
 `:828-832`). Users do not have the key. The thin bundle does not need it.
 
-| Grant                                                                                    | What macOS stores for an ad-hoc app                                                                        | Thin bundle (T)                                                                       | Clone (a)           |
-| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------- |
-| TCC (Accessibility, Screen Recording, Automation, Files and Folders, Camera, Microphone) | the cdhash of the main executable. The code directory includes the hashes of `Info.plist` and of the seal. | kept at updates with the same Electron version; asked again after an Electron upgrade | lost at each update |
-| Keychain item ("Always Allow")                                                           | the cdhash                                                                                                 | as TCC                                                                                | lost at each update |
+| Grant                                                                                    | What macOS stores for an ad-hoc app                                                                        | Thin bundle (T)                                                                         | Clone (a)           |
+| ---------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------- |
+| TCC (Accessibility, Screen Recording, Automation, Files and Folders, Camera, Microphone) | the cdhash of the main executable. The code directory includes the hashes of `Info.plist` and of the seal. | kept at updates with the same runtime parts (section 7); asked again after a rebuild    | lost at each update |
+| Keychain item ("Always Allow")                                                           | the cdhash of the build that made the item                                                                 | kept: after a rebuild the new build makes the item again, with the same key (section 7) | lost at each update |
 
 - **Quarantine and notarization.** Orca writes the bundle itself, so it gets no
   `com.apple.quarantine`. Gatekeeper does not check it, and it needs no notarization.
@@ -427,6 +428,13 @@ in place of the defaults.
     runtime file, then opens the app again (`open -n … --args --orca-profile-serve-started`), and
     that start hands its window request to the serve. When no serve holds the profile by then, that
     start says so and does not start another one.
+  - A serve that holds the profile but has not written its runtime file still starts, or macOS asks
+    it for the Keychain password. A start then does not ask for the single-instance lock
+    (`waitingServePid`): the request would hang, and Chromium kills an unresponsive holder after 20
+    seconds, with the open prompt. The shell waits instead. After 30 s the app says "the server is
+    still starting", and a shell then waits for as long as that serve lives. When it ends, the shell
+    opens the app as if it was just clicked. A second `orca serve` of the profile also leaves such a
+    serve alone: it exits with code 3, so its supervisor tries again.
   - So the app has no server of its own and no second port: the desktop port ladder (6768 to 6799)
     is only the default app's.
   - A Node `orcad` serve holds the profile lock, and the app refuses it ("Orca could not start",
@@ -695,41 +703,39 @@ profile (`src/cli/specs/profile-state.ts:6-19`).
     service runs opens its window in that service (section 4).
   - `autoInstallOnAppQuit` (`src/main/updater/lifecycle/updater-setup.ts:156` (fork)) stays off while
     a profile runs, so a quit of the default app alone does not install it.
-- **When the thin bundle must change** (plan; see Refresh for what is built). A `templateKey`: a hash of
-  - the Electron version;
-  - the release cdhashes of the copied executables: `orca-notification-status` (profile variant),
-    `orca-keyboard-layout`, `orca-process-footprint`;
-  - the default app's top-level `Resources` names;
-  - the `Info.plist` keys that the profile copies;
-  - the imports of the main executable (`nm -u`).
+- **When the thin bundle must change.** When the template key changes: `templateKeyOf` in
+  `app-profile-bundle.ts`, a hash of the parts of the default app that a profile copies or links:
+  - the code of each executable in `MacOS`, of the profile's notification helper, of the Electron
+    framework and of each Electron helper app: the hashes of the code pages in the signature. Not
+    the cdhash: it also covers the `Info.plist` and the signing times of nested code, so it is
+    different in each release of the same code;
+  - the `Info.plist` and the entitlements of the app and of each helper app, without the keys that
+    name the release (`CFBundleShortVersionString`, `CFBundleVersion`, `ElectronAsarIntegrity`);
+  - the names in `Frameworks` and `Resources`.
 
-  After an update, if the key is different, the next start of the profile rebuilds its bundle (new
-  copies, links and plist keys, sign again). This changes the cdhash, so TCC and the Keychain ask
-  once more.
-  - An Orca update with the same Electron version and the same small executables: no rebuild.
-  - An Electron upgrade: the helper copies and the main executable must match the framework, so a
-    rebuild and one more set of prompts.
+  So an Orca release with the same Electron and the same small executables needs no rebuild. The
+  profile app's own `Info.plist` then keeps an older version number, which only Finder shows: the
+  loader sets the version from the default app's `app.asar`, and `app.getVersion()` gives it to the
+  update check, the About panel and the diagnostics. An Electron upgrade needs a rebuild.
 
 - **Refresh (built, 2026-11-25).** A profile app copies the runtime at create, so after an Orca
   update it can run an old Electron runtime with the new `app.asar`. Its `Info.plist` records the
-  template key of its copies (`OrcaProfileTemplateKey`, `templateKeyOf` in `app-profile-bundle.ts`):
-  a hash of the Electron framework version, the cdhash of each executable in `MacOS` and of the
-  profile's notification helper, and the names in `Frameworks` and `Resources`. A new signature of
-  the same code keeps the cdhash. At start, before the server check, the profile app compares the
-  key of the default app with its own (`refreshOutdatedProfileApp`, `app-profile-refresh.ts`).
+  template key of its copies (`OrcaProfileTemplateKey`). At start, before the server check, the
+  profile app compares the key of the default app with its own (`refreshOutdatedProfileApp`,
+  `app-profile-refresh.ts`).
   `<userData>/profile-runtime-check.txt` keeps the default app version and the key of the last
   check. A start with the same version and key, whose `MacOS/<executable>` and
   `Frameworks/<CFBundleName> Helper (Renderer).app` exist, reads no executables. The file changes
   only after a check or a refresh that worked.
-  - Same key: no work and no new signature, so the Keychain does not ask again.
+  - Same key: no work and no new signature.
   - Another key: the app builds a fresh bundle next to it from the default app, with the steps of
     create (`buildProfileBundle`: the copied runtime, the helpers in the profile's name, links for
     every `Resources` entry, the profile keys and the template key, an ad hoc signature). Nothing
     comes from the old bundle, so no Finder data of it (Finder information, the `Icon` file) can
     block the signature. Then the live bundle moves to `<Name>.app.pre-refresh` and the new one
-    takes its place; a failed second rename moves the live bundle back. The data stays. The app
-    then starts the new bundle with `open -n` after its own process exits: `app.relaunch()` uses
-    the helper path of the old `CFBundleName`. The new signature makes the Keychain ask once more.
+    takes its place; a failed second rename moves the live bundle back. The data stays. The
+    new build then takes over the Keychain key (below), and the start goes on as any start: the
+    profile's serve job restarts from the new bundle, and the window opens in it (section 4).
   - Leftovers (`settlePreRefresh`): the profile id in the `Info.plist` of each
     `*.app.pre-refresh` finds the profile's previous bundles, not their path, so a Finder rename
     of the app does not bring an old bundle back. The started profile app removes them. When no
@@ -739,32 +745,66 @@ profile (`src/cli/specs/profile-state.ts:6-19`).
     leftover whose `Info.plist` cannot be read as XML is no profile's. Rename and remove delete the
     profile's leftovers; this is cleanup only, so a failure there does not stop them.
   - A failure leaves the bundle as it was: the app shows the error and starts with the old runtime.
-  - **A serve start only checks (2026-11-28).** A profile that runs only as a background server
-    (`orca --profile <id> serve`, or its LaunchAgent) does not rebuild its bundle: the new
-    signature makes macOS ask once for the profile's Keychain item (`orca-<id> Safe Storage`), and
-    a headless server would wait on that prompt. The start of an Electron serve runs the same check
-    with `checkOnly` (`noteOutdatedServingProfileApp`): no rebuild, no leftover cleanup, no exit, so
-    a LaunchAgent cannot loop. A due refresh (another template key, a missing copy, or the
-    `app.asar` link layout of older releases) writes one line to the serve log (the LaunchAgent's
-    log file) and leaves the check file as it was. The same key writes the check file, so the
-    next serve start reads no executables. The `orcad` runtime of serve does not run the profile's
-    bundle and checks nothing.
-  - **To update a server-only profile** (owner, 2026-11-30): open the profile app once (Finder or
-    the Dock). Its start refreshes the bundle, restarts the profile's own serve job from it
-    (`launchctl kickstart -k`), and opens the window in the restarted serve (section 4). macOS asks
-    once for the Keychain item at that serve start, where a person can answer it ("Always Allow").
-    Without a loaded job the start goes on as any start: the window opens in a running serve, or a
-    new serve starts from the new bundle. A serve started by hand keeps the old bundle until it
-    starts again.
-  - Not built: an `orca profiles refresh <id>` command. It would rebuild without a person at the
-    screen, and the next serve start would then wait on the Keychain prompt.
+  - **A server-only profile (2026-12-26).** `orca --profile <id> serve`, or its LaunchAgent, runs
+    the same refresh before it starts the Electron server from the bundle
+    (`app-profile-serve-refresh.ts`, called in `serveWithElectron`). Nobody may be at the screen to
+    answer macOS, so when the new build does not get the Keychain key (`refused` or `unanswered`
+    below), the previous build goes back in place and the next start tries again. A failed refresh
+    writes one line to the serve log, and the server starts from the old bundle. The Electron server
+    itself changes no bundle, as it runs from it: it only logs a refresh that is still due
+    (`noteOutdatedServingProfileApp`). A server that runs during an update keeps its bundle until it
+    starts again. The `orcad` runtime of serve does not run the profile's bundle and checks nothing.
+  - One refresh of a profile runs at a time: it holds `<userData>/profile-keychain.lock`
+    (`O_EXLOCK`, which the kernel drops when the process ends). A second start with a refresh to do
+    waits, then finds nothing to do; after 15 seconds it goes on with the bundle that is there. The
+    Electron server waits up to 60 seconds, then exits, and its supervisor tries again.
+- **The Keychain handoff (built, 2026-12-26; `native/macos-keychain-handoff`,
+  `app-profile-keychain-handoff.ts`).** An ad hoc signed app has no team: macOS knows it only by
+  the hash of that one build. The Keychain item of the profile (`orca-<id> Safe Storage`) trusts the
+  build that made it, so each rebuild was a new program for macOS, which asked for the login
+  password. Only the build that makes an item gets it without a prompt, so the new build makes the
+  item again, with the same key:
+  1. The refresh writes `<userData>/profile-keychain-handoff`, swaps the bundles, and starts the
+     new build as Node (`ELECTRON_RUN_AS_NODE`) with the addon's `take`. That starts the previous
+     build (`<Name>.app.pre-refresh`), which can read the key, with `give`.
+  2. `give` writes the key into the pipe that it inherited. The key is only in the native memory of
+     the two processes and in that pipe: not in JavaScript, arguments, the environment, a log or a
+     file. `give` works only in a `.pre-refresh` bundle, for a profile app in the same folder, into
+     a pipe, and only for the item of its own profile. The addon runs in the profile app like any
+     code of the same user.
+  3. `take` adds the temporary item `orca-<id> Safe Storage (update)`, reads it back and compares
+     the key, deletes the real item, adds it again, reads it back and compares, and deletes the
+     temporary item. So a copy of the key that a build can read exists after every step.
+  4. The file of step 1 goes. While it is there, the next start finishes the handoff first, and the
+     previous bundle stays.
+
+  Keychain UI is off in both processes, so the handoff itself never shows a prompt. Results:
+  - `done`, and `none` (the profile has no item).
+  - `refused`: no build reads the key without a prompt, for example with the previous bundle gone.
+    The Keychain does not change, the file of step 1 goes, and macOS asks once, as before.
+  - `unanswered`: the previous build did not answer in 15 seconds. The file and the previous bundle
+    stay, and the next start tries again.
+  - `later`: the keychain is locked, or `take` crashed twice. As `unanswered`, but nobody knows whose
+    the real item is, so the previous build never goes back in place.
+  - `blocked`: only the temporary item is there and it cannot become the real one now. The profile
+    does not start, as Electron would make a new key that opens none of the saved logins. The app
+    says so; a server exits with code 3, so its supervisor waits and tries again without counting a
+    crash.
+
+  The Electron server holds the lock shared from before ready until it has read its key
+  (`holdProfileKeychain`), so it never looks for the item while a handoff makes it again. A server
+  process that is older than the swap stops, and its supervisor starts it again from the new build.
+  `native/macos-keychain-handoff/prove-handoff.ts` proves this with real Electron and signatures in
+  a scratch `HOME`: a stop after each step, starts at the same time, a locked keychain, a
+  previous build that does not answer, and a server that runs on across an update.
+
 - **Menu-bar name** (owner, 2026-11-25). macOS shows `CFBundleName` in bold in the menu bar, and
   Electron finds its helpers as `Frameworks/<CFBundleName> Helper*.app`. So create and refresh
   (`copyAppRuntime`) set `CFBundleName` to the profile name, and copy each helper app as
   `<profile name> Helper (…).app`, with its executable and `Info.plist` renamed, signed again ad hoc
   with its own entitlements. A profile name has at most 200 bytes, so that
   `<name> Helper (Renderer).app` fits in a file name.
-  - A rename in the Profile Manager or in Finder does not sign again (no Keychain prompt): the Dock
+  - A rename in the Profile Manager or in Finder does not sign again: the Dock
     and the window show the new name at once. The bold menu-bar name follows at the next refresh:
     a refresh also runs when `CFBundleName` differs from the app's file name.
   - Accepted (owner, 2026-11-25): the helpers lose the default app's signature, so macOS can ask
@@ -932,7 +972,8 @@ settings, the TCC grants and the Keychain access, and the userData must move.
 3. Move the userData folder (with its `orca-home`) to the Trash, unless the user selects "Keep data".
 4. Remove the registry entry.
 5. Unregister the app from Launch Services (`lsregister -u`), and run `tccutil reset All <bundleId>`.
-   Its Keychain item "orca-<id> Safe Storage" stays with "Keep data", else Orca deletes it.
+   Its Keychain item "orca-<id> Safe Storage" stays with "Keep data", else Orca deletes it, and
+   the temporary item of a stopped handoff (section 7).
 6. If the profile handled `orca:` URLs, set the mode to `ask`.
 
 ## 10. Decisions and remaining unknowns

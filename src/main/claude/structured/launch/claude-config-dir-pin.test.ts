@@ -47,6 +47,7 @@ describe('claudeConfigDirEnvPatch in a profile', () => {
 
   it("gives the structured chat's spawn env the profile's folder", () => {
     const launchEnv = claudeChildEnv(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
       {
         command: 'claude',
         prefixArgs: [],

@@ -38,6 +38,7 @@ const native = frame?.nativeTitleBarOptions('win32', false, false).titleBarOverl
 const overlay = native && !drawn
 let options = native
 window.api = {
+  app: { getIdentity: async () => ({ isDev: true }) },
   ui: {
     hasNativeTitleBarOverlay: Boolean(overlay),
     getZoomLevel: () => zoom,
