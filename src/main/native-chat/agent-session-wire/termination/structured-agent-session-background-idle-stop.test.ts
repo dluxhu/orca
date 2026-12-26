@@ -19,7 +19,7 @@ let rig: RestTestRig
 afterEach(() => rig.dispose())
 
 async function idleBackgroundChat(
-  homeChats: { chatSessionId: string }[] = [],
+  homeChats: Parameters<typeof nativeChatBackgroundIdleStopMs>[1] = [],
   allChatsMs: number | null = 30 * MINUTE
 ) {
   rig = await createRestTestRig({
@@ -64,6 +64,26 @@ it('stops a finished background chat after its window and resumes it on the next
 
 it("keeps a Home Chat's agent to the general window", async () => {
   await idleBackgroundChat([{ chatSessionId: SESSION }])
+  await idleFor(20)
+  expect(running()).toBeDefined()
+})
+
+it("keeps a teammate's Home Chat to the general window", async () => {
+  await idleBackgroundChat([
+    {
+      chatSessionId: 'owner-home',
+      shares: [
+        {
+          kind: 'account',
+          shareId: 'share-1',
+          accountId: 'teammate-1',
+          email: 'teammate@example.com',
+          addedAt: 0,
+          homeSessionId: SESSION
+        }
+      ]
+    }
+  ])
   await idleFor(20)
   expect(running()).toBeDefined()
 })
