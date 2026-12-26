@@ -57,10 +57,12 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
 const field = (label: string): HTMLInputElement => screen.getByLabelText(label) as HTMLInputElement
 const type = (label: string, value: string): void => {
   fireEvent.change(field(label), { target: { value } })
 }
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
 const rowOf = (name: string): HTMLElement => screen.getByText(name).closest('li') as HTMLElement
 /** Opens the "…" menu of a row. Radix opens it on pointerdown. */
 const openMore = (name: string): void => {
@@ -81,6 +83,7 @@ describe('ProfileManager', () => {
     let loaded: (state: AppProfilesState) => void = () => {}
     getState.mockReturnValueOnce(new Promise((resolve) => (loaded = resolve)))
     render(<ProfileManager />)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
     const button = screen.getByRole('button', { name: 'New profile' }) as HTMLButtonElement
     expect(button.disabled).toBe(true)
     await act(async () => loaded(appState))
@@ -191,6 +194,7 @@ describe('ProfileManager', () => {
     type('Profile id', 'Work')
     expect(screen.getByRole('alert').textContent).toContain('exists')
     expect(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
       (screen.getByRole('button', { name: 'Create profile' }) as HTMLButtonElement).disabled
     ).toBe(true)
   })
