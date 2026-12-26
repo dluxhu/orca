@@ -11,7 +11,7 @@ import { startOrcadBrowserProvider } from '../browser-providers/orcad-browser-st
 import { BackendServiceLifetime } from '../../backend/service-composition'
 import type { BackendServiceCleanup } from '../../backend/service-composition'
 import type { OrcadManagedStopInstance } from '../../../shared/remote-runtime/orcad-lifecycle/orcad-stop-request'
-import { acquireOrcadInstanceLock } from '../instance-lock/orcad-instance-lock'
+import { acquireOrcadServerLock } from '../instance-lock/orcad-lock-holder-socket'
 import {
   markOrcadRunFailed,
   orcadRunFailed,
@@ -259,7 +259,7 @@ export async function startOrcadWithHost<T extends object>(
   runQuitHandlers: () => void | Promise<void>,
   checkpoint: () => Promise<void> = async () => {}
 ): Promise<T & { stop(): Promise<void>; instance: OrcadManagedStopInstance }> {
-  const instanceLock = acquireOrcadInstanceLock(userDataPath, {
+  const instanceLock = await acquireOrcadServerLock(userDataPath, {
     // Yield the data root to the process that took its lock; supervisors stand by on this code.
     onExclusivityLost: () => {
       console.error('[orcad] Stopping so only one runtime writes this data root.')
