@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { getAppEnvironment, hasAppEnvironment } from '../../shared/app-lifecycle/app-environment'
 import { normalizeRuntimePathForComparison } from '../../shared/file-access/cross-platform-path'
+import { isAppProfileHomeValue, orcaHomeDir } from '../../shared/app-profiles/app-profile-homes'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
 
 export type ProfileStatePaths = {
@@ -67,5 +68,12 @@ export function connectorStateFolder(
   const resolved = paths
     ? { ...paths, userData: userDataPath ?? join(paths.home, '.orca') }
     : resolveProfileStatePaths(userDataPath)
-  return join(profileStateRoot(resolved), connector)
+  // Fork patch: an app profile's connectors stay in its orca-home, where earlier releases put them.
+  const orcaHome = orcaHomeDir()
+  return join(
+    isAppProfileHomeValue(orcaHome) && dirname(orcaHome) === resolved.userData
+      ? orcaHome
+      : profileStateRoot(resolved),
+    connector
+  )
 }
