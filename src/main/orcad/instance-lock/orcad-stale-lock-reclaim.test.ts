@@ -10,6 +10,7 @@ import {
   reclaimStaleOrcadInstanceLock,
   type OrcadStaleLockReclaimHooks
 } from './orcad-stale-lock-reclaim'
+import { endedContainerLockNonce } from './orcad-lock-holder-socket'
 
 const roots: string[] = []
 const servers: Server[] = []
@@ -243,6 +244,9 @@ describe.skipIf(process.platform !== 'linux')('reclaim tool on a replaced contai
     expect(existsSync(join(root, socketName))).toBe(true)
   }
 
+  const nonceForNormalStart = (root: string) =>
+    endedContainerLockNonce(root, { bootId: 'boot-1', linuxPidNs: '[222]' })
+
   const reclaim = (root: string, hooks = replacement()) =>
     reclaimStaleOrcadInstanceLock(root, { yes: true, hintRuntime: null }, hooks)
 
@@ -251,6 +255,7 @@ describe.skipIf(process.platform !== 'linux')('reclaim tool on a replaced contai
     async (hostname) => {
       const root = containerRoot()
       leaveSocketOfKilledProcess(root)
+      expect(await nonceForNormalStart(root)).toBe('stale-holder')
       expect(await reclaim(root, replacement(hostname))).toMatchObject({ status: 'reclaimed' })
       expect(existsSync(join(root, ORCAD_LOCK_FILE_NAME))).toBe(false)
     }
@@ -278,6 +283,7 @@ describe.skipIf(process.platform !== 'linux')('reclaim tool on a replaced contai
     ]
   ])('keeps the lock when %s', async (_why, arrange) => {
     const root = await arrange()
+    expect(await nonceForNormalStart(root)).toBeNull()
     expect(await reclaim(root)).toMatchObject({
       status: 'refused',
       message: expect.stringContaining('cannot be verified from here')

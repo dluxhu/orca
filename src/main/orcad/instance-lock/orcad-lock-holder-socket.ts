@@ -1,9 +1,21 @@
 // A same-boot holder in another PID namespace (a container) is invisible in /proc, but shares this kernel.
 import { lstat, statfs } from 'node:fs/promises'
 import { basename, join } from 'node:path'
-import type { OrcadLockRecord } from './orcad-instance-lock-record'
+import {
+  acquireOrcadInstanceLock,
+  ORCAD_LOCK_FILE_NAME,
+  type OrcadInstanceLockHooks
+} from './orcad-instance-lock'
+import type { OrcadInstanceLock } from './orcad-instance-lock-hold'
+import { readBoundedLockFileAsync } from './orcad-instance-lock-reclaim'
+import { parseOrcadInstanceLockRecord, type OrcadLockRecord } from './orcad-instance-lock-record'
 import { filesystemTypeIsLocalDisk } from './orcad-data-root-locality'
-import type { OrcadEndpointProbe } from './orcad-endpoint-probe'
+import { probeOrcadEndpoint, type OrcadEndpointProbe } from './orcad-endpoint-probe'
+import {
+  currentOrcadPeerMachine,
+  isSameBootForeignLinuxPidNamespace,
+  type OrcadPeerMachine
+} from './orcad-lock-holder-locality'
 import { readRuntimeMetadataAsync } from '../../runtime/rpc/server/runtime-metadata'
 import { RUNTIME_SOCKET_NAME_REGEX } from '../../runtime/rpc/server/runtime-rpc-socket-metadata'
 
@@ -47,4 +59,31 @@ export async function orcadLockHolderSocketIsDead(
   } catch {
     return false
   }
+}
+
+/** Nonce of the lock a killed container left; null when its holder is not proven dead. */
+export async function endedContainerLockNonce(
+  dataRoot: string,
+  self: OrcadPeerMachine = currentOrcadPeerMachine()
+): Promise<string | null> {
+  const holder = parseOrcadInstanceLockRecord(
+    (await readBoundedLockFileAsync(join(dataRoot, ORCAD_LOCK_FILE_NAME))) ?? ''
+  )
+  return holder &&
+    isSameBootForeignLinuxPidNamespace(holder, self) &&
+    (await orcadLockHolderSocketIsDead(dataRoot, holder, probeOrcadEndpoint))
+    ? holder.nonce
+    : null
+}
+
+/** A killed container never releases its lock, so its replacement takes over that one record. */
+export async function acquireOrcadServerLock(
+  dataRoot: string,
+  hooks: OrcadInstanceLockHooks
+): Promise<OrcadInstanceLock> {
+  const endedNonce = await endedContainerLockNonce(dataRoot)
+  return acquireOrcadInstanceLock(dataRoot, {
+    ...hooks,
+    reclaimConfirmed: (record, role) => role === 'holder' && record.nonce === endedNonce
+  })
 }
