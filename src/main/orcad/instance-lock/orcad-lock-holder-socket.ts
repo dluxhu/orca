@@ -9,7 +9,7 @@ import {
 import type { OrcadInstanceLock } from './orcad-instance-lock-hold'
 import { readBoundedLockFileAsync } from './orcad-instance-lock-reclaim'
 import { parseOrcadInstanceLockRecord, type OrcadLockRecord } from './orcad-instance-lock-record'
-import { filesystemTypeIsLocalDisk } from './orcad-data-root-locality'
+import { filesystemTypeIsLocalDisk, orcadDataRootId } from './orcad-data-root-locality'
 import { probeOrcadEndpoint, type OrcadEndpointProbe } from './orcad-endpoint-probe'
 import {
   currentOrcadPeerMachine,
@@ -71,6 +71,9 @@ export async function endedContainerLockNonce(
   )
   return holder &&
     isSameBootForeignLinuxPidNamespace(holder, self) &&
+    // Through another layer of the same folder a live listener reads as gone.
+    !!holder.dataRootId &&
+    holder.dataRootId === orcadDataRootId(dataRoot) &&
     (await orcadLockHolderSocketIsDead(dataRoot, holder, probeOrcadEndpoint))
     ? holder.nonce
     : null

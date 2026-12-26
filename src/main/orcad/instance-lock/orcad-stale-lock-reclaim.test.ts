@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
 import { spawn, spawnSync } from 'node:child_process'
 import { once } from 'node:events'
 import { createConnection, createServer, type Server } from 'node:net'
@@ -12,7 +12,8 @@ import {
   type OrcadStaleLockReclaimHooks
 } from './orcad-stale-lock-reclaim'
 import { probeOrcadEndpoint } from './orcad-endpoint-probe'
-import { endedContainerLockNonce } from './orcad-lock-holder-socket'
+import { acquireOrcadServerLock, endedContainerLockNonce } from './orcad-lock-holder-socket'
+import { currentOrcadPeerMachine } from './orcad-lock-holder-locality'
 
 const roots: string[] = []
 const servers: Server[] = []
@@ -221,9 +222,17 @@ describe.skipIf(process.platform !== 'linux')('reclaim tool on a replaced contai
   })
   const socketName = `o-${HOLDER_PID}-rt.sock`
 
-  function containerRoot({ startedAfterLockMs = 1_000 } = {}): string {
+  function containerRoot({
+    startedAfterLockMs = 1_000,
+    ...overrides
+  }: Partial<OrcadLockRecord> & { startedAfterLockMs?: number } = {}): string {
     const root = makeRoot()
-    const holder = holderRecord({ linuxPidNs: '[111]' })
+    const { dev, ino } = statSync(root, { bigint: true })
+    const holder = holderRecord({
+      linuxPidNs: '[111]',
+      dataRootId: `${dev}:${ino}`,
+      ...overrides
+    })
     writeLock(root, holder)
     writeFileSync(
       join(root, 'orca-runtime.json'),
@@ -291,6 +300,21 @@ describe.skipIf(process.platform !== 'linux')('reclaim tool on a replaced contai
       message: expect.stringContaining('cannot be verified from here')
     })
     expect(existsSync(join(root, ORCAD_LOCK_FILE_NAME))).toBe(true)
+  })
+
+  it('takes over a killed container’s lock on a normal start, but not one from another mount', async () => {
+    const killed = { ...currentOrcadPeerMachine(), linuxPidNs: '[111]', identity: 'me' }
+    const root = containerRoot(killed)
+    leaveSocketOfKilledProcess(root)
+    const lock = await acquireOrcadServerLock(root, { identity: () => 'me' })
+    expect(readOrcadInstanceLockRecord(lock.path)?.pid).toBe(process.pid)
+    lock.release()
+
+    const otherMount = containerRoot({ ...killed, dataRootId: '1:2' })
+    leaveSocketOfKilledProcess(otherMount)
+    await expect(acquireOrcadServerLock(otherMount, { identity: () => 'me' })).rejects.toThrow(
+      'cannot check from here'
+    )
   })
 
   it('keeps the lock of a holder too busy to accept connections', async () => {
