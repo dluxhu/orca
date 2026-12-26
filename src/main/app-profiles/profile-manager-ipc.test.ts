@@ -7,9 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => ({
   handlers: new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>(),
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   windows: [] as { webContents: object }[],
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   execFileCalls: [] as { file: string; args: string[]; options: Record<string, unknown> }[],
   stdout: '{"ok":true,"result":{}}',
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   profile: null as null | { id: string; userDataPath: string },
   reveal: vi.fn()
 }))
@@ -142,6 +145,7 @@ describe('Profile Manager IPC', () => {
       '--json'
     ])
     expect(call.options.shell).toBeUndefined()
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test makes this call with these arguments.
     expect((call.options.env as Record<string, string>).ELECTRON_RUN_AS_NODE).toBe('1')
   })
 

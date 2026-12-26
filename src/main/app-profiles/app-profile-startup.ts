@@ -82,6 +82,7 @@ export function applyAppProfileSettingsSeed(
     }
     const known = new Set(Object.keys(getDefaultSettings(homedir())))
     const updates = Object.fromEntries(Object.entries(seed).filter(([key]) => known.has(key)))
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the seed holds settings copied from another profile; unknown keys are dropped above.
     store.updateSettings(updates as Partial<GlobalSettings>)
   } catch (error) {
     console.warn('[profiles] the copied settings do not apply:', error)

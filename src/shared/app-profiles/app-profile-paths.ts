@@ -106,6 +106,7 @@ export function appProfilesAppsDir(env: NodeJS.ProcessEnv = process.env, home = 
 /** The profile id in the text of a marker, or null. */
 export function parseAppProfileMarker(text: string): string | null {
   try {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the one field read stays unknown and is checked below.
     const id = (JSON.parse(text) as { id?: unknown }).id
     return typeof id === 'string' && id.length > 0 ? id : null
   } catch {
@@ -158,6 +159,7 @@ export function savedServeFlags(
     return {}
   }
   // profiles.json is a user file: only the known fields of the right type; serve validates values.
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: checked to be an object above; its fields stay unknown.
   const { bind, pairingAddress, refusePublic, pairing } = saved as Record<string, unknown>
   return {
     ...(typeof bind === 'string' && bind ? { bind } : {}),

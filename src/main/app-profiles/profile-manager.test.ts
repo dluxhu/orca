@@ -14,8 +14,10 @@ const { handlers, rows, isManager, profile, appOn, launchctl, managerApp, showMa
     appOn: vi.fn(),
     launchctl: vi.fn(async (_program: string, _args: string[]) => ({ code: 113, out: '' })),
     handlers: new Map<string, (event: unknown, ...args: unknown[]) => Promise<unknown>>(),
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
     rows: { current: [] as AppProfileRow[] },
     isManager: { current: true },
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
     profile: { current: null as { id: string; userDataPath: string } | null }
   }))
 
@@ -287,8 +289,10 @@ describe('profilesMenuItems', () => {
       return found
     }
     showManager.mockClear()
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test passes a function here.
     ;(item('New profile…').click as () => void)()
     expect(showManager).toHaveBeenCalledWith({ startNew: true })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test passes a function here.
     ;(item('Profile Manager…').click as () => void)()
     expect(showManager).toHaveBeenLastCalledWith()
     expect(item('Profile Manager…').accelerator).toBe('CommandOrControl+Shift+P')
@@ -364,6 +368,7 @@ describe('Profiles > Profile Manager…', () => {
 describe('Profiles folder watch', () => {
   it('logs a watch error and does not throw', async () => {
     const watcher = Object.assign(new EventEmitter(), { unref: vi.fn(), close: vi.fn() })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
     vi.mocked(watch).mockReturnValueOnce(watcher as unknown as ReturnType<typeof watch>)
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const rebuild = vi.fn()
