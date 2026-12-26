@@ -82,6 +82,7 @@ export function installTerminalLinkTestEnvironment(doubles: TerminalLinkTestDoub
       }
     })
     vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback): number => {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test only hands this handle back to cancelAnimationFrame.
       return setTimeout(() => callback(0), 0) as unknown as number
     })
     vi.stubGlobal('cancelAnimationFrame', (handle: number): void => {
