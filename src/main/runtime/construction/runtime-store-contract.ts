@@ -282,6 +282,7 @@ export type RuntimeStore = {
     botFollowUps?: GlobalSettings['botFollowUps']
     nativeChatAutoContinueAfterUsageLimit?: GlobalSettings['nativeChatAutoContinueAfterUsageLimit']
     nativeChatIdleStopMinutes?: GlobalSettings['nativeChatIdleStopMinutes']
+    nativeChatBackgroundIdleStopMinutes?: GlobalSettings['nativeChatBackgroundIdleStopMinutes']
     nativeChatIdleCompaction?: GlobalSettings['nativeChatIdleCompaction']
     nativeChatBackgroundCompaction?: GlobalSettings['nativeChatBackgroundCompaction']
     nativeChatClaudeArtifactTool?: GlobalSettings['nativeChatClaudeArtifactTool']
@@ -296,10 +297,7 @@ export type RuntimeStore = {
     commitMessageAi?: GlobalSettings['commitMessageAi']
   } & NativeChatPromptSuggestionSettingsSlice &
     Pick<GlobalSettings, 'nativeChatCiResultLines' | 'nativeChatLinkBareGitHubReferences'>
-  updateSettings?: (
-    updates: Partial<GlobalSettings>,
-    options?: { notifyListeners?: boolean; originWebContentsId?: number }
-  ) => unknown
+  updateSettings?: (...args: Parameters<Store['updateSettings']>) => unknown
   updateSettingsAndFlush?: Store['updateSettingsAndFlush']
   isWritesFrozen?: Store['isWritesFrozen']
   onSettingsChanged?: Store['onSettingsChanged']
