@@ -20,7 +20,7 @@ import { basename } from '@/lib/path'
 import type { BotFullImportReport } from '../../../../../shared/bots/bot-migration-full'
 import type { BotMigrationImportReport } from '../../../../../shared/bots/bot-migration-report'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
-import { openCreatedBot } from '../bot-create-open'
+import { openCreatedBot } from '../create/bot-create-open'
 import {
   botFileErrorText,
   fullContents,
