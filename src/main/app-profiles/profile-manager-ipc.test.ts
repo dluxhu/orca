@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   windows: [] as { webContents: object }[],
   execFileCalls: [] as { file: string; args: string[]; options: Record<string, unknown> }[],
   stdout: '{"ok":true,"result":{}}',
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   dialogArgs: [] as unknown[][],
   profile: null as null | { id: string; userDataPath: string },
   reveal: vi.fn()

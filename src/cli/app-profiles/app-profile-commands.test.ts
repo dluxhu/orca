@@ -4,8 +4,11 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 const created = vi.hoisted(() => ({
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   options: [] as unknown[],
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   used: [] as unknown[],
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   setIcon: [] as unknown[]
 }))
 vi.mock('./app-profile-icon', async (original) => ({

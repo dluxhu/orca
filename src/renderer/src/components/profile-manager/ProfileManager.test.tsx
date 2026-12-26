@@ -124,6 +124,7 @@ describe('ProfileManager', () => {
     render(<ProfileManager />)
     await clickNew()
     const styles = within(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
       document.querySelector('[aria-labelledby="profile-icon-style"]') as HTMLElement
     ).getAllByRole('radio')
     expect(styles).toHaveLength(ICON_STYLES.length)
@@ -230,6 +231,7 @@ describe('ProfileManager', () => {
     render(<ProfileManager />)
     await clickNew()
     expect(field('Badge character').value).toBe('2')
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
     const preview = (await screen.findByAltText('Preview of the icon')) as HTMLImageElement
     expect(preview.src).toBe('data:image/png;base64,UE5H')
     expect(iconPreview).toHaveBeenLastCalledWith(
@@ -460,9 +462,11 @@ describe('ProfileManager', () => {
         name: 'Blue'
       })
     )
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
     const preview = (await screen.findByAltText('Preview of the icon')) as HTMLImageElement
     expect(preview.src).toBe('data:image/png;base64,TkVX')
     await act(async () => late({ ok: true, result: { png: 'T0xE' } }))
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
     expect((screen.getByAltText('Preview of the icon') as HTMLImageElement).src).toBe(
       'data:image/png;base64,TkVX'
     )
