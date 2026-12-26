@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const h = vi.hoisted(() => ({
   isManager: false,
   defaultApp: '',
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   opened: [] as string[][],
   // show() of a ready window, or a focus of the one window.
   shown: 0,
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   windows: [] as {
     loadFile: ReturnType<typeof vi.fn>
     webContents: { send: ReturnType<typeof vi.fn>; isLoadingMainFrame: ReturnType<typeof vi.fn> }
@@ -93,6 +95,7 @@ describe('New profile…', () => {
     expect(h.windows).toHaveLength(1)
     const [window] = h.windows
     // Created hidden; it shows when it is ready.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mock window keeps the options it was made with.
     expect((window as unknown as { options: { show: boolean } }).options.show).toBe(false)
     expect(h.shown).toBe(0)
     window.ready?.()
@@ -100,6 +103,7 @@ describe('New profile…', () => {
     h.shown = 0
     // From the app path, also when the bundler puts the module into a chunk.
     expect(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the mock window keeps the options it was made with.
       (window as unknown as { options: { webPreferences: { preload: string } } }).options
         .webPreferences.preload
     ).toBe('/App/app.asar/out/preload/index.js')

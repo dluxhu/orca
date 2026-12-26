@@ -90,6 +90,7 @@ function managerRendererSource(): { source: string; files: Set<string> } {
   const queue = [join(rendererRoot, 'profile-manager.tsx')]
   let source = ''
   while (queue.length > 0) {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the loop runs only while the queue has an item.
     const file = queue.pop() as string
     if (seen.has(file)) {
       continue
@@ -139,8 +140,10 @@ describe('runProfileManagerApp', () => {
     await h.ready
     await Promise.resolve()
     expect(h.openWindow).toHaveBeenCalledWith({ startNew: false })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test makes this call with these arguments.
     const rebuild = h.startMenu.mock.calls[0][0] as () => void
     rebuild()
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test makes this call with these arguments.
     const menus = h.setMenu.mock.calls[0][0] as {
       label?: string
       role?: string
@@ -160,6 +163,7 @@ describe('runProfileManagerApp', () => {
       'Quit Orca @dLux Profile Manager'
     ])
     expect(h.app.setName).toHaveBeenCalledWith('Orca Profile Manager')
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test makes this call with these arguments.
     const on = new Map(h.app.on.mock.calls as [string, (...args: unknown[]) => void][])
     // A second start focuses the window of the first one, and passes on "New profile…".
     on.get('second-instance')?.({}, ['/x/Orca Profile Manager', '--new-profile'])
@@ -172,6 +176,7 @@ describe('runProfileManagerApp', () => {
 
   it('answers every sync channel that the Manager renderer can call', () => {
     expect(runProfileManagerApp()).toBe(true)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test makes this call with these arguments.
     const registered = new Set(h.ipcOn.mock.calls.map(([channel]) => channel as string))
     const { source, files } = managerRendererSource()
     // Only `@/components/ui/dialog` imports reach this module, so the walk follows the alias.
@@ -183,6 +188,7 @@ describe('runProfileManagerApp', () => {
     expect(used).toEqual(expect.arrayContaining(['settings:get-sync']))
     expect(used.filter((channel) => !registered.has(channel))).toEqual([])
     const reply = (channel: string): unknown => {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
       const event = { returnValue: undefined as unknown }
       h.ipcOn.mock.calls.find(([name]) => name === channel)?.[1](event)
       return event.returnValue
@@ -199,6 +205,7 @@ describe('runProfileManagerApp', () => {
     expect(h.startMenu).not.toHaveBeenCalled()
     // No window events keep the app or open another window during the check.
     expect(h.app.on).not.toHaveBeenCalled()
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test makes this call with these arguments.
     const [open, done] = h.runSmoke.mock.calls[0] as [() => unknown, (l: string, c: number) => void]
     open()
     expect(h.openWindow).toHaveBeenCalledWith({ hidden: true })

@@ -2,6 +2,7 @@
 // set, the app shows no window, waits until the page shows its heading, prints one result line and
 // exits: 0 when the page renders, 1 when it does not.
 import type { BrowserWindow } from 'electron'
+import { errorMessage } from '../../shared/errors/error-message'
 
 export const PROFILE_MANAGER_SMOKE_ENV = 'ORCA_PROFILE_MANAGER_SMOKE'
 const PAGE = /\/out\/renderer\/profile-manager\.html(#.*)?$/
@@ -72,7 +73,5 @@ export function runProfileManagerSmoke(
       const problem = await profileManagerSmoke(window)
       finish(problem ? `fail ${problem}` : `ok ${window.webContents.getURL()}`, problem ? 1 : 0)
     })
-    .catch((error: unknown) =>
-      finish(`fail ${error instanceof Error ? error.message : String(error)}`, 1)
-    )
+    .catch((error: unknown) => finish(`fail ${errorMessage(error)}`, 1))
 }
