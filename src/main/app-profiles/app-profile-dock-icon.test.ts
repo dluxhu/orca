@@ -6,6 +6,7 @@ import { largestIcnsPng, writeIcns } from '../../cli/app-profiles/app-profile-ic
 
 const h = vi.hoisted(() => ({
   userData: '',
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   profile: null as { id: string } | null,
   createFromBuffer: vi.fn(),
   createFromPath: vi.fn()

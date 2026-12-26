@@ -57,6 +57,7 @@ const bundleIcon = (appPath: string): string =>
   )
 
 // The real icon takes seconds to render; its own tests cover it.
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stands in for the icon maker; create reads only these fields of its result.
 const makeIcon = ((
   _app: string,
   source: { kind: string; text?: string },
@@ -472,6 +473,7 @@ describe.skipIf(process.platform !== 'darwin')('setAppProfileIcon', () => {
     const work = createAppProfile({ name: 'Work', defaultAppPath: app, env: env(), run, makeIcon })
     const badge = join(work.userDataPath, 'profile-icon-badge.png')
     // The source can be the kept badge itself: its bytes are read before the write.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stands in for the icon maker; create reads only these fields of its result.
     const imageIcon = ((_app: string, source: { path: string }) => ({
       icns: Buffer.from('icns image'),
       icon: { kind: 'image', style: 'ref-match' },
@@ -510,8 +512,10 @@ describe.skipIf(process.platform !== 'darwin')('setAppProfileIcon', () => {
 
   it('refuses when the app starts while the icon is made', () => {
     const work = createAppProfile({ name: 'Work', defaultAppPath: app, env: env(), run, makeIcon })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: stands in for the icon maker with the same arguments.
     const starting = ((...args: unknown[]) => {
       writeFileSync(getRuntimeMetadataPath(work.userDataPath), JSON.stringify({ pid: process.pid }))
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: passes the arguments on unchanged.
       return (makeIcon as (...a: unknown[]) => unknown)(...args)
     }) as never
     expect(() =>

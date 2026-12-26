@@ -241,6 +241,7 @@ export function runProfilesCreate(argv: string[]): void {
   try {
     icon = appProfileIconSourceFromFlags((flag) => values.get(flag))
   } catch (error) {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: appProfileIconSourceFromFlags throws only Errors.
     throw new RuntimeClientError('invalid_argument', (error as Error).message)
   }
   const known = [

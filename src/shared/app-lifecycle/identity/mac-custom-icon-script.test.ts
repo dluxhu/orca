@@ -16,6 +16,7 @@ describe.skipIf(process.platform !== 'darwin')('MAC_DOCK_ICON_SCRIPT', () => {
     mkdirSync(bundle)
     const icon = join(dir, 'ícon.icns')
     const img = { width: 16, height: 16, channels: 4, data: new Uint8Array(16 * 16 * 4).fill(200) }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the writer reads only these fields of an image.
     writeFileSync(icon, writeIcns(img as never))
     execFileSync(
       '/usr/bin/osascript',

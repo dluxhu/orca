@@ -37,6 +37,7 @@ export type SetAppProfileIconOptions = {
 // shortcut: a live runtime pid also refuses when only the serve service runs; use the state of `orca profiles list` when it merges.
 function runs(userDataPath: string, isAlive: (pid: number) => boolean): boolean {
   try {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the one field read stays unknown and is checked below.
     const { pid } = JSON.parse(readFileSync(getRuntimeMetadataPath(userDataPath), 'utf8')) as {
       pid?: unknown
     }
