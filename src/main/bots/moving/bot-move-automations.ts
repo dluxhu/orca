@@ -22,7 +22,7 @@ export const BotMoveAutomationSchema = lazyZodSchema(() =>
     /** With runsIn 'chat': the old chat's id, which the unpack maps to its moved chat. */
     chatSessionId: z.string().max(200).optional(),
     resultsTo: z.union([
-      z.enum(['chat', 'none', 'thread']),
+      z.enum(['chat', 'none', 'thread', 'owner']),
       z.object({ channel: z.string(), ...ResultPlaceSchema }),
       z.object({ linearIssue: z.string(), ...ResultPlaceSchema })
     ]),
