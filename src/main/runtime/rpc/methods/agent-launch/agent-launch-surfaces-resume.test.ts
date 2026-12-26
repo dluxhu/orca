@@ -15,7 +15,7 @@ const { createMock, host } = vi.hoisted(() => ({
     })),
     deps: {
       adapter: { turnOnRemoteControlAtOpen: vi.fn(() => true) },
-      store: { getRecord: () => ({ lease: { runtimeFence: 23 } }) }
+      store: { getRecord: vi.fn((): unknown => null) }
     }
   }
 }))
@@ -29,6 +29,10 @@ vi.mock(
   () => ({ getStructuredAgentSessionHost: () => host })
 )
 
+import {
+  agentSessionLeaseFixture,
+  agentSessionRecordFixture
+} from '../../../../../shared/agent-session/lifecycle/records/agent-session-record.test-fixture'
 import { agentLaunchSurfaceFactory } from './agent-launch-surfaces'
 
 function factory(presentation?: 'background') {
@@ -59,6 +63,11 @@ function heldElsewhere(code: string, workspaceId = 'wt-1', beforeCommit = true) 
     },
     beforeCommit
   })
+  host.deps.store.getRecord.mockReturnValue(
+    agentSessionRecordFixture(
+      agentSessionLeaseFixture({ claimStatus: 'released', ownerProcess: null, runtimeFence: 23 })
+    )
+  )
   host.revealSession.mockClear()
   host.sessionAgent.mockClear().mockReturnValue('claude')
   host.deps.adapter.turnOnRemoteControlAtOpen.mockClear()
@@ -67,7 +76,7 @@ function heldElsewhere(code: string, workspaceId = 'wt-1', beforeCommit = true) 
 const RESUME = {
   worktreeId: 'wt-1',
   agent: 'claude',
-  resumeFrom: { providerSessionId: 'claude-session-1' }
+  resumeFrom: { providerSessionId: 'provider-session-alpha-1' }
 } as const
 
 describe('agent launch chat surface', () => {
@@ -75,7 +84,7 @@ describe('agent launch chat surface', () => {
     createMock.mockResolvedValue({ ok: true, value: { sessionId: 'claude_1', fence: 1 } })
     await factory().surfaces.createStructuredSession(RESUME)
     expect(createMock.mock.calls[0]?.[0]).toMatchObject({
-      resumeFrom: { providerSessionId: 'claude-session-1' }
+      resumeFrom: { providerSessionId: 'provider-session-alpha-1' }
     })
   })
 

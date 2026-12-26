@@ -150,7 +150,7 @@ export function agentLaunchSurfaceFactory(
           adapter: () => requireInstalledHost().deps.adapter,
           sessionId,
           callerNamedSession: requested !== undefined,
-          resumes: resumeFrom !== undefined,
+          resumeFrom,
           worktreeId,
           agent,
           remoteControl,

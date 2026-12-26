@@ -22,7 +22,7 @@ export async function answerRefusedCreate(
     adapter: () => StructuredAgentSessionAdapter
     sessionId: string
     callerNamedSession: boolean
-    resumes: boolean
+    resumeFrom?: { providerSessionId: string }
     worktreeId: string
     agent: StructuredAgentId
     remoteControl?: true
@@ -34,8 +34,12 @@ export async function answerRefusedCreate(
   if (launch.remoteControl) {
     forgetRemoteControlAtOpen(launch.adapter(), created, launch.sessionId, launch.agent)
   }
-  const holder = launch.resumes
-    ? await openReleasedHolder(context, refusal, { ...launch, beforeCommit })
+  const holder = launch.resumeFrom
+    ? await openReleasedHolder(context, refusal, {
+        ...launch,
+        beforeCommit,
+        providerSessionId: launch.resumeFrom.providerSessionId
+      })
     : null
   if (holder) {
     return holder
