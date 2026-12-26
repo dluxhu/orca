@@ -166,6 +166,7 @@ export async function readBotMovePackage(input: {
   }
   await mkdir(dirname(input.destinationDirectory), { recursive: true })
   await mkdir(input.destinationDirectory, { mode: 0o700 }).catch((error: unknown) => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a failed mkdir throws an errno error; any other value has no code.
     throw (error as NodeJS.ErrnoException).code === 'EEXIST'
       ? new BotMovePackageError('bot-move-package-destination-exists')
       : error

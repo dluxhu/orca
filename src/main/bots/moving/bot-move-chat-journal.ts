@@ -89,6 +89,12 @@ export function botMoveJournalLine(body: AgentJournalItemBody): string | null {
       }
       return null
     }
+    case 'approval':
+    case 'diff':
+    case 'question':
+    case 'status':
+    case 'tool-call':
+    case 'turn':
     default:
       return null
   }

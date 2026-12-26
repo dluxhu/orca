@@ -90,6 +90,7 @@ async function kimiIndexLine(
     try {
       const value: unknown = JSON.parse(line)
       if (value && typeof value === 'object' && !Array.isArray(value)) {
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: checked to be a plain object above; its fields stay unknown.
         const record = value as Record<string, unknown>
         if (record.sessionId === sessionId) {
           found = record

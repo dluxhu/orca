@@ -30,6 +30,7 @@ afterEach(async () => {
   await rm(folder, { recursive: true, force: true })
 })
 
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the carry reads only these fields of a bot.
 const bot = { id: 'b1', move: { id: 'm1', role: 'old', peer: 'host-b' } } as unknown as Bot
 
 /** The new computer's side, answering as `bots.move.peer` does; `failOn` drops that call. */
@@ -40,6 +41,7 @@ function peer(failOn?: number) {
     if (calls === failOn) {
       throw new Error('pairing dropped')
     }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test sends the peer params here.
     const params = raw as BotMovePeerParams
     const total = bytes.length
     if (params.action === 'received') {
@@ -96,6 +98,7 @@ describe('carrying a package over the Orca connection', () => {
     ).rejects.toThrow('Pack first')
     await expect(
       carryBotMoveOverOrca(
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the carry reads only these fields of a bot.
         { bot: () => ({ ...bot, move: { ...bot.move, role: 'moving' } }) as Bot, callPeer: peer() },
         { botId: 'b1' },
         async () => null
