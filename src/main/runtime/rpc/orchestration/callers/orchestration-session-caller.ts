@@ -36,6 +36,7 @@ import {
   BOT_ITEM_READ_METHOD_NAMES,
   BOT_ITEM_WRITE_METHOD_NAMES
 } from '../../../../../shared/bots/bot-items'
+import { BOT_MIGRATION_METHOD_NAMES } from '../../../../../shared/bots/bot-migration-full'
 import { CONNECTOR_POST_METHOD_NAMES } from '../../../../../shared/connector-action-contract'
 import type { RpcRequest } from '../../core'
 import { BACKGROUND_WAKE_SENDER } from '../../../../../shared/orchestration/mailbox/background-wake-sender'
@@ -71,7 +72,8 @@ const SESSION_CALLER_METHODS: ReadonlySet<string> = new Set([
   'automation.update',
   ...BOT_ITEM_WRITE_METHOD_NAMES,
   ...BOT_ITEM_READ_METHOD_NAMES,
-  ...CONNECTOR_POST_METHOD_NAMES
+  ...CONNECTOR_POST_METHOD_NAMES,
+  ...BOT_MIGRATION_METHOD_NAMES
 ])
 
 /** Detect session evidence or a declared session caller synchronously so terminal calls avoid another async hop. */
