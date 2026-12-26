@@ -19,11 +19,16 @@ const MAX_TEXT = 500
 // The note shows the newest lines; a longer chat names how many earlier ones it leaves out.
 const MAX_NOTE_LINES = 300
 
+const MAX_JOURNAL_LINES = 20_000
+const MAX_JOURNAL_UPLOADS = 10_000
+
 export const BotMoveChatJournalSchema = lazyZodSchema(() =>
   z.object({
-    entries: z.array(z.object({ at: z.number(), text: z.string().max(2000) })).max(20_000),
+    entries: z
+      .array(z.object({ at: z.number(), text: z.string().max(2000) }))
+      .max(MAX_JOURNAL_LINES),
     /** Upload ids the chat's messages name; their files are in the package's home. */
-    uploads: z.array(z.string().regex(/^[0-9a-f-]{36}$/)).max(10_000)
+    uploads: z.array(z.string().regex(/^[0-9a-f-]{36}$/)).max(MAX_JOURNAL_UPLOADS)
   })
 )
 export type BotMoveChatJournal = z.infer<typeof BotMoveChatJournalSchema>
@@ -89,7 +94,12 @@ export function botMoveJournalLine(body: AgentJournalItemBody): string | null {
       }
       return null
     }
-    default:
+    case 'approval':
+    case 'diff':
+    case 'question':
+    case 'status':
+    case 'tool-call':
+    case 'turn':
       return null
   }
 }
@@ -110,7 +120,11 @@ export function botMoveChatJournal(
       agentSessionAttachmentReferences(uploadRoot, item.body).forEach((id) => uploads.add(id))
     }
   }
-  return { entries, uploads: [...uploads] }
+  // The newest, as many as the new computer reads.
+  return {
+    entries: entries.slice(-MAX_JOURNAL_LINES),
+    uploads: [...uploads].slice(-MAX_JOURNAL_UPLOADS)
+  }
 }
 
 /** The note the new chat shows: what Orca knew of the chat on the old computer. */

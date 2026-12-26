@@ -13,6 +13,7 @@ import { BotTidyUpSection } from '../../settings/bots/BotTidyUpSection'
 import { BotToolsSection } from '../../settings/bots/BotToolsSection'
 import { botFolderDisplay } from '../bot-presentation'
 import { BotMoveSection } from './BotMoveSection'
+import { BotExportSection } from '../bot-files/BotExportSection'
 import { BotComputerPage } from './BotComputerPage'
 import { BotMemoryTopicFiles } from './BotMemoryTopicFiles'
 import type { BotSettingsPlace } from './bot-settings-place'
@@ -60,6 +61,7 @@ export function BotSettingsSubpage({
         <>
           <BotComputerPage bot={bot} folderPath={home?.folderPath ?? null} />
           <BotMoveSection bot={bot} />
+          <BotExportSection key={bot.id} bot={bot} />
         </>
       )
     case 'look-around':

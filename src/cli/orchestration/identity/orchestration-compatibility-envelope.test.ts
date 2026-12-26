@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BOT_MIGRATION_METHOD_NAMES } from '../../../shared/bots/bot-migration-full'
 import {
   ORCHESTRATION_COMPATIBILITY_HOST_ID_ENV,
   ORCHESTRATION_COMPATIBILITY_HOST_INCARNATION_ENV,
@@ -8,7 +9,27 @@ import { OrchestrationRequestEvidence } from './orchestration-compatibility-enve
 
 const CHAT = '55555555-5555-4555-8555-555555555555'
 
-describe('the session a connector call names', () => {
+describe('the session a connector or bot export call names', () => {
+  it('is sent with a bot chat’s reply, reaction and action, so the host can verify the chat', () => {
+    const evidence = new OrchestrationRequestEvidence({ ORCA_AGENT_SESSION_ID: CHAT })
+    for (const method of [
+      'connector.act',
+      'connector.reply',
+      'connector.react',
+      ...BOT_MIGRATION_METHOD_NAMES
+    ]) {
+      expect(
+        evidence.envelopeFor(method, { remote: false, mutation: true, requestId: undefined })
+          .orchestrationCompatibilityEvidence?.agentSessionId
+      ).toBe(CHAT)
+      // A session id names a chat only on its own host.
+      expect(
+        evidence.envelopeFor(method, { remote: true, mutation: true, requestId: undefined })
+          .orchestrationCompatibilityEvidence
+      ).toBeUndefined()
+    }
+  })
+
   it('sends same-host terminal identity on browser commands without leaking secrets or WSL stamps', () => {
     const opts = { remote: false, mutation: false, requestId: undefined }
     const local = new OrchestrationRequestEvidence({

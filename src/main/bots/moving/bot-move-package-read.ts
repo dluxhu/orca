@@ -10,6 +10,8 @@ import { PassThrough } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { createGunzip } from 'node:zlib'
 import {
+  BOT_MOVE_OPEN_PACKAGE_DIGEST_BYTES,
+  BOT_MOVE_OPEN_PACKAGE_MAGIC,
   BOT_MOVE_PACKAGE_HEADER,
   BOT_MOVE_PACKAGE_IV_BYTES,
   BOT_MOVE_PACKAGE_MAGIC,
@@ -118,18 +120,19 @@ function insideFolder(folder: string, path: string): string {
   return target
 }
 
-/** Checks the sealed file against the SHA-256 from the move record, opens it with the key, and
+/** Checks the file against the SHA-256 from the move record, opens it with the key if it is sealed, and
  *  unpacks every file into a new `destinationDirectory`, each checked against the manifest. Anything
  *  wrong removes the folder and throws; nothing outside it is written. */
 export async function readBotMovePackage(input: {
   packagePath: string
   sha256: string
-  key: string
+  /** Absent for a package that is not sealed. */
+  key?: string
   destinationDirectory: string
   /** The row schema versions this build runs; a package from another one is refused. */
   rowSchemas: Record<string, number>
 }): Promise<BotMovePackageManifest> {
-  const key = botMovePackageKeyBytes(input.key)
+  const key = input.key === undefined ? null : botMovePackageKeyBytes(input.key)
   const { size } = await stat(input.packagePath).catch((error: unknown) => {
     throw isFileMissing(error) ? new BotMovePackageError('bot-move-package-missing') : error
   })
@@ -139,23 +142,27 @@ export async function readBotMovePackage(input: {
   if ((await sha256OfFile(input.packagePath)) !== input.sha256) {
     throw new BotMovePackageError('bot-move-package-digest-mismatch')
   }
-  if (size < MAGIC.length + IV_BYTES + TAG_BYTES) {
+  const magic = key ? MAGIC : BOT_MOVE_OPEN_PACKAGE_MAGIC
+  const head = Buffer.alloc(magic.length + (key ? IV_BYTES : 0))
+  const tag = Buffer.alloc(key ? TAG_BYTES : BOT_MOVE_OPEN_PACKAGE_DIGEST_BYTES)
+  if (size <= head.length + tag.length) {
     throw new BotMovePackageError('bot-move-package-unreadable')
   }
-  const head = Buffer.alloc(MAGIC.length + IV_BYTES)
-  const tag = Buffer.alloc(TAG_BYTES)
   const handle = await open(input.packagePath, 'r')
   try {
     await handle.read(head, 0, head.length, 0)
-    await handle.read(tag, 0, TAG_BYTES, size - TAG_BYTES)
+    await handle.read(tag, 0, tag.length, size - tag.length)
   } finally {
     await handle.close()
   }
-  if (!head.subarray(0, MAGIC.length).equals(MAGIC)) {
+  if (
+    !head.subarray(0, magic.length).equals(magic) ||
+    (!key && (await sha256OfFile(input.packagePath, size - tag.length)) !== tag.toString('hex'))
+  ) {
     throw new BotMovePackageError('bot-move-package-unreadable')
   }
-  const decipher = createDecipheriv('aes-256-gcm', key, head.subarray(MAGIC.length))
-  decipher.setAuthTag(tag)
+  const decipher = key && createDecipheriv('aes-256-gcm', key, head.subarray(magic.length))
+  decipher?.setAuthTag(tag)
   const plain = new PassThrough()
   // Every stage's failure (a wrong key, a forged tag, bad gzip) ends up as one unreadable package.
   const failed = (error: unknown): never => {
@@ -174,8 +181,8 @@ export async function readBotMovePackage(input: {
     // Started once its folder exists, so a refused folder leaves no stream open. pipeline tears every
     // stage down together, whichever fails or is abandoned first.
     pipeline(
-      createReadStream(input.packagePath, { start: head.length, end: size - TAG_BYTES - 1 }),
-      decipher,
+      createReadStream(input.packagePath, { start: head.length, end: size - tag.length - 1 }),
+      decipher ?? new PassThrough(),
       createGunzip(),
       plain
     ).catch((error: unknown) =>
