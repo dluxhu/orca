@@ -147,8 +147,8 @@ describe('app profile homes', () => {
       defaultCodexHomeDir(),
       getClaudePluginMetadataPaths(resolveClaudeConfigDir(homedir(), installRoots.claude))
         .installedPlugins,
-      ...(['copilot', 'kiro', 'cline', 'codebuddy', 'openclaw', 'gemini'] as const).map(
-        (agent) => AI_VAULT_AGENT_SOURCES[agent]!.rootDirs({}, [])[0]
+      ...(['copilot', 'kiro', 'cline', 'codebuddy', 'openclaw', 'gemini'] as const).flatMap(
+        (agent) => AI_VAULT_AGENT_SOURCES[agent]!.rootDirs({}, [])
       ),
       ...['home-codex', 'codex-plugin-cache', 'home-qoder', 'home-copilot', 'home-gemini'].map(
         skillRoot
@@ -176,6 +176,19 @@ describe('app profile homes', () => {
     expect((await readClaudeOwnerTools(null)).inherited).toEqual([{ name: 'user' }])
     applyAppProfileHomes(work, process.env)
     expect((await readClaudeOwnerTools(null)).inherited).toEqual([{ name: 'work' }])
+  })
+
+  it("read the diff panel choice of the profile's own Claude folder", async () => {
+    const { readClaudeDiffPanelPreference } =
+      await import('../../main/claude/configuration/claude-diff-panel-auto-open')
+    const claude = join(work, 'orca-home', 'agents', 'claude')
+    mkdirSync(claude, { recursive: true })
+    writeFileSync(join(home, '.claude.json'), JSON.stringify({ diffSidebarOpen: true }))
+    writeFileSync(join(claude, '.claude.json'), JSON.stringify({ diffSidebarOpen: false }))
+    const read = () => readClaudeDiffPanelPreference({ configDirEnv: undefined })
+    expect(await read()).toBe(true)
+    applyAppProfileHomes(work, process.env)
+    expect(await read()).toBe(false)
   })
 
   it('write workspace trust into the profile folders, not the user home', async () => {
