@@ -20,9 +20,11 @@ afterEach(() => rig.dispose())
 
 async function idleBackgroundChat(
   homeChats: Parameters<typeof nativeChatBackgroundIdleStopMs>[1] = [],
-  allChatsMs: number | null = 30 * MINUTE
+  allChatsMs: number | null = 30 * MINUTE,
+  hostDeps: Parameters<typeof createRestTestRig>[0] = {}
 ) {
   rig = await createRestTestRig({
+    ...hostDeps,
     idleSweep: {
       intervalMs: 3_600_000,
       idleMs: () => allChatsMs,
@@ -86,6 +88,15 @@ it("keeps a teammate's Home Chat to the general window", async () => {
   ])
   await idleFor(20)
   expect(running()).toBeDefined()
+})
+
+it('keeps a chat in a tab of a teammate to the general window', async () => {
+  await idleBackgroundChat([], 30 * MINUTE, { teammateListsChat: () => true })
+  await idleFor(20)
+  expect(running()).toBeDefined()
+
+  await idleFor(31)
+  await expect.poll(running).toBeUndefined()
 })
 
 it('releases a finished background chat early only when the general window allows it', async () => {
