@@ -13,7 +13,7 @@ import { ConversationAlreadyHere } from './bot-migration-full-chat'
 import { withKimiFolderHere } from './bot-migration-full-check'
 import { codexThreadIsElsewhere } from './bot-migration-full-codex'
 import type { BotFullImportDeps } from './bot-migration-full-import'
-import { requireStructuredHost } from './bot-structured-host'
+import { requireStructuredHost } from './hosts/bot-structured-host'
 import { noteBotMoveChatJournal } from './moving/bot-move-chat-journal-runtime'
 import {
   botMoveChatPlacements,

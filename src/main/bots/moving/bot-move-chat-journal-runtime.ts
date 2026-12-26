@@ -12,7 +12,7 @@ import {
 } from '../../native-chat/agent-session-attachments/agent-session-attachment-references'
 import { getStructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-registry'
 import { writeStructuredAgentSessionOrcaNote } from '../../native-chat/agent-session-wire/structured-agent-session-orca-note'
-import { requireStructuredHost } from '../bot-structured-host'
+import { requireStructuredHost } from '../hosts/bot-structured-host'
 import { botMovePackageRoleOf, type BotMovePackageEntry } from './bot-move-package'
 import {
   BOT_MOVE_ATTACHMENTS_FOLDER,
