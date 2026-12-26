@@ -1,4 +1,3 @@
-/* eslint-disable max-lines -- Why (fork patch, app profiles): the profile start must sit inside this one ordered preflight, after the userData choice and before the single-instance lock; upstream's file is at the limit. */
 import { installElectronNativeServices } from '../host/electron-native-services'
 import { captureBackendBootstrap } from '../backend-desktop/backend-supervisor'
 import { app } from 'electron'
