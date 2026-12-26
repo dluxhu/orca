@@ -337,6 +337,7 @@ describe.skipIf(process.platform !== 'darwin')('createAppProfile from a profile 
 
 describe('nextAppProfilePort', () => {
   it('skips the ports of other profiles', () => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the caller reads only the port.
     const profile = (port: number) => ({ port }) as never
     expect(nextAppProfilePort([])).toBe(6800)
     expect(nextAppProfilePort([profile(6800), profile(6864)])).toBe(6832)

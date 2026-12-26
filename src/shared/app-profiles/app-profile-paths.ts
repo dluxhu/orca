@@ -48,11 +48,13 @@ export function appProfilesAppsDir(env: NodeJS.ProcessEnv = process.env, home = 
 /** The profile id in a userData folder, or null when the folder is not a profile's. */
 export function readAppProfileMarker(userDataPath: string): string | null {
   try {
-    const id = (
-      JSON.parse(readFileSync(join(userDataPath, APP_PROFILE_MARKER), 'utf8')) as {
-        id?: unknown
-      }
-    ).id
+    const id =
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the one field read stays unknown and is checked below.
+      (
+        JSON.parse(readFileSync(join(userDataPath, APP_PROFILE_MARKER), 'utf8')) as {
+          id?: unknown
+        }
+      ).id
     return typeof id === 'string' && id.length > 0 ? id : null
   } catch {
     return null
