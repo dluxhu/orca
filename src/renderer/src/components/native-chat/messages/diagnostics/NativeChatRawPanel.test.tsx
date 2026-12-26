@@ -218,6 +218,7 @@ describe('Space in the panel', () => {
         preventDefault: vi.fn(),
         stopPropagation: vi.fn()
       },
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
       composer as NativeChatComposerHandle,
       null
     )
