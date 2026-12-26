@@ -1,5 +1,13 @@
 import { execFileSync } from 'node:child_process'
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  symlinkSync,
+  utimesSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -24,7 +32,7 @@ const h = vi.hoisted(() => {
     release: vi.fn(),
     exit: vi.fn(),
     showErrorBox: vi.fn(),
-    runSync: vi.fn((_spec: { program: string; args: string[] }) => ({ code: 0 })),
+    runSync: vi.fn((_spec: { program: string; args: string[] }) => ({ code: 0, stdout: '' })),
     spawn: vi.fn((_spec: { program: string; args: string[]; detached?: boolean }) => ({
       unref: () => {}
     }))
@@ -38,7 +46,7 @@ vi.mock('electron', () => ({
     on: h.on,
     whenReady: h.whenReady
   },
-  dialog: { showErrorBox: h.showErrorBox }
+  dialog: { showErrorBox: h.showErrorBox, showMessageBoxSync: vi.fn() }
 }))
 vi.mock('@orca/process-host', () => ({ runProcessSync: h.runSync, spawnProcess: h.spawn }))
 vi.mock('../../cli/app-profiles/app-profile-create', () => ({
@@ -53,7 +61,8 @@ import {
   SERVE_STARTED_ARG,
   openProfileInServe,
   profileServeJob,
-  startProfileServe
+  startProfileServe,
+  waitingServePid
 } from './app-profile-serve-start'
 
 const profile = { id: 'work', userDataPath: '/data/work' }
@@ -71,7 +80,7 @@ beforeEach(() => {
   }
   h.lock.mockReturnValue(true)
   h.whenReady.mockImplementation(() => Promise.resolve())
-  h.runSync.mockReturnValue({ code: 0 })
+  h.runSync.mockReturnValue({ code: 0, stdout: '' })
 })
 
 describe('profileServeJob', () => {
@@ -196,6 +205,24 @@ describe('openProfileInServe', () => {
     expect(spec.args).toEqual(['-n', expect.any(String), '--args', 'orca://open?x=1'])
   })
 
+  it('asks a serve that does not answer yet for nothing: Chromium would kill it after 20 s', async () => {
+    const userDataPath = join(dir, 'waiting')
+    mkdirSync(userDataPath)
+    symlinkSync('host-4321', join(userDataPath, 'SingletonLock'))
+    h.runSync.mockReturnValue({ code: 0, stdout: `${process.execPath}\n` })
+    const start = vi.fn()
+    process.argv.push(SERVE_STARTED_ARG)
+    try {
+      expect(openProfileInServe({ id: 'work', userDataPath }, false, { start })).toBe(true)
+      await vi.waitFor(() => expect(h.exit).toHaveBeenCalledWith(0))
+    } finally {
+      process.argv.pop()
+    }
+    expect(h.lock).not.toHaveBeenCalled()
+    expect(start).not.toHaveBeenCalled()
+    expect(h.spawn.mock.calls[0][0].args[5]).toBe('4321')
+  })
+
   it('starts the serve when none runs, then opens the app once it serves, with the cold start links and files', async () => {
     const start = vi.fn()
     h.events.push(['open-url', 'orca://open?x=1'], ['open-file', '/notes/a.md'])
@@ -264,16 +291,38 @@ describe('OPEN_WHEN_SERVING_SCRIPT', () => {
     ])
     execFileSync('/bin/sh', [
       '-c',
-      OPEN_WHEN_SERVING_SCRIPT.replace('/usr/bin/open', open),
+      // The time limit is over at once: `long` holds the wait.
+      OPEN_WHEN_SERVING_SCRIPT.replace('/usr/bin/open', open).replace('-lt 150', '-lt 1'),
       '/A/Work.app',
       runtime,
       '1',
+      String(process.pid),
+      'long',
       'orca://open?x=1'
     ])
     expect(readFileSync(log, 'utf8').trim().split('\n')).toEqual([
       `open -n /A/Work.app --args ${SERVE_STARTED_ARG} orca://open?x=1`,
       `{"version":1, "pid": ${process.pid}}`
     ])
+  })
+})
+
+describe('waitingServePid', () => {
+  it('trusts neither a pid that another app uses now, nor a runtime file from before the lock', () => {
+    const userDataPath = join(dir, 'stale')
+    mkdirSync(userDataPath)
+    const runtime = join(userDataPath, 'orca-runtime.json')
+    // Left by a crash; its pid is alive, as another program.
+    writeFileSync(runtime, `{"pid": ${process.pid}}`)
+    utimesSync(runtime, 1, 1)
+    symlinkSync('host-4321', join(userDataPath, 'SingletonLock'))
+    h.runSync.mockReturnValue({ code: 0, stdout: `${process.execPath}\n` })
+    expect(waitingServePid(userDataPath)).toBe('4321')
+    h.runSync.mockReturnValue({ code: 0, stdout: '/Apps/Home.app/Contents/MacOS/Orca\n' })
+    expect(waitingServePid(userDataPath)).toBe('')
+    h.runSync.mockReturnValue({ code: 0, stdout: `${process.execPath}\n` })
+    utimesSync(runtime, new Date(), new Date(Date.now() + 1000))
+    expect(waitingServePid(userDataPath)).toBe('')
   })
 })
 

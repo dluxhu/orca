@@ -428,6 +428,13 @@ in place of the defaults.
     runtime file, then opens the app again (`open -n … --args --orca-profile-serve-started`), and
     that start hands its window request to the serve. When no serve holds the profile by then, that
     start says so and does not start another one.
+  - A serve that holds the profile but has not written its runtime file still starts, or macOS asks
+    it for the Keychain password. A start then does not ask for the single-instance lock
+    (`waitingServePid`): the request would hang, and Chromium kills an unresponsive holder after 20
+    seconds, with the open prompt. The shell waits instead. After 30 s the app says "the server is
+    still starting", and a shell then waits for as long as that serve lives. When it ends, the shell
+    opens the app as if it was just clicked. A second `orca serve` of the profile also leaves such a
+    serve alone: it exits with code 3, so its supervisor tries again.
   - So the app has no server of its own and no second port: the desktop port ladder (6768 to 6799)
     is only the default app's.
   - A Node `orcad` serve holds the profile lock, and the app refuses it ("Orca could not start",
@@ -954,7 +961,8 @@ settings, the TCC grants and the Keychain access, and the userData must move.
 3. Move the userData folder (with its `orca-home`) to the Trash, unless the user selects "Keep data".
 4. Remove the registry entry.
 5. Unregister the app from Launch Services (`lsregister -u`), and run `tccutil reset All <bundleId>`.
-   Its Keychain item "orca-<id> Safe Storage" stays with "Keep data", else Orca deletes it.
+   Its Keychain item "orca-<id> Safe Storage" stays with "Keep data", else Orca deletes it, and
+   the temporary item of a stopped handoff (section 7).
 6. If the profile handled `orca:` URLs, set the mode to `ask`.
 
 ## 10. Decisions and remaining unknowns

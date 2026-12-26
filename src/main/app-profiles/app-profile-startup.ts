@@ -9,6 +9,7 @@ import {
   APP_SERVE_FILE,
   ensureAppProfileMarker
 } from '../../shared/app-profiles/app-profile-paths'
+import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../shared/app-lifecycle/launch/single-instance-exit-code'
 import { SERVE_LAUNCHD_LABEL_PREFIX } from '../../shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
 import { isBackgroundLaunch } from '../window/activation/foreground-activation-policy'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
@@ -23,7 +24,8 @@ import {
   APP_STARTED_SERVE_ENV,
   DEFAULT_APP_ID,
   openProfileInServe,
-  profileServeJob
+  profileServeJob,
+  waitingServePid
 } from './app-profile-serve-start'
 import { markProfileServe } from './app-profile-dock'
 
@@ -99,6 +101,12 @@ export function applyAppProfileSettingsSeed(
 export function endsProfileStart(profile: AppProfile | null, serveMode: boolean): boolean {
   if (!profile) {
     return endsDefaultAppStart(serveMode)
+  }
+  if (serveMode && waitingServePid(profile.userDataPath) !== '') {
+    // The supervisor waits and tries again, and does not count this exit as a crash.
+    console.error('[profile] The server does not start: another one of this profile still starts.')
+    app.exit(SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE)
+    return true
   }
   // A running server keeps its mapped runtime while the bundle changes.
   const refreshed = prepareProfileApp(profile.userDataPath, serveMode)

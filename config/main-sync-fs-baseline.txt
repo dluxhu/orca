@@ -22,7 +22,7 @@
 2 src/main/amp/managed-plugin-install-status.ts
 3 src/main/antigravity/native-file-credentials.ts
 4 src/main/app-profiles/app-profile-refresh.ts # app profiles (fork): the lock of the one-shot profile start before ready, where nothing can await: 3 closes and one stat of the bundle
-4 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready, where nothing can await: the runtime pid, the LaunchAgent check, the serve log
+8 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready, where nothing can await: the runtime pid, the LaunchAgent check, the serve log, +4 the lock and the runtime file of a serve that waits
 2 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one seed read and removal at the first ready
 7 src/main/app-profiles/app-profile.ts # app profiles (fork): one Info.plist read and the data-folder checks, memoized, before userData is set
 1 src/main/app-profiles/profile-manager.ts # app profiles (fork): one mkdir of the profiles folder when the Profiles menu starts
