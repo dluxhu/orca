@@ -30,5 +30,20 @@ export const BotFullImportParams = lazyZodSchema(() =>
 
 /** `bots.import` for a bundle over one request's size: the command puts it in a file here. */
 export const BotImportFileParams = lazyZodSchema(() =>
-  BotMigrationImportParams.omit({ bundle: true }).extend({ path: HostFilePath() })
+  BotMigrationImportParams.omit({ bundle: true }).extend({
+    path: HostFilePath(),
+    /** For an encrypted file only. */
+    key: z.string().trim().min(1).max(200).optional()
+  })
 )
+
+/** The basics bundle, written where the owner's window says. */
+export const BotExportFileParams = lazyZodSchema(() =>
+  z.strictObject({
+    bot: z.string().trim().min(1).max(200),
+    path: HostFilePath(),
+    encrypt: z.boolean()
+  })
+)
+
+export const BotImportLookParams = lazyZodSchema(() => z.strictObject({ path: HostFilePath() }))

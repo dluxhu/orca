@@ -127,7 +127,9 @@ export async function importBotMigrationBundle(
   const noHandoff = options.noHandoff === true
 
   if (options.dryRun) {
-    return buildMigrationDryRunReport(bundle, name, agent, enableAutomations, noHandoff)
+    const here = await findReimportTargetBot(deps, name, bundle.exportedAt, bundle.bot.name)
+    const report = buildMigrationDryRunReport(bundle, name, agent, enableAutomations, noHandoff)
+    return here ? { ...report, reimported: true } : report
   }
 
   const skipped: BotMigrationSkippedEntry[] = []

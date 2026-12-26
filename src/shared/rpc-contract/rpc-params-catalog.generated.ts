@@ -297,9 +297,11 @@ import {
   BotUpNextSeen
 } from './bots-look-around-params'
 import {
+  BotExportFileParams,
   BotFullExportParams,
   BotFullImportParams,
-  BotImportFileParams
+  BotImportFileParams,
+  BotImportLookParams
 } from './bots-migration-full-params'
 import { BotMigrationExportParams, BotMigrationImportParams } from './bots-migration-params'
 import {
@@ -1591,6 +1593,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.discord.state': null,
   'bots.discord.unlink': BotDiscordUnlink,
   'bots.export': BotMigrationExportParams,
+  'bots.export.file': BotExportFileParams,
   'bots.export.full': BotFullExportParams,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
   'bots.github.state': null,
@@ -1617,6 +1620,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.import.done': BotImportDoneCard,
   'bots.import.file': BotImportFileParams,
   'bots.import.full': BotFullImportParams,
+  'bots.import.look': BotImportLookParams,
   'bots.import.plan': BotImportPlanCard,
   'bots.import.sources': BotImportSources,
   'bots.items.add': BotItemsAdd,
