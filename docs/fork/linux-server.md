@@ -103,6 +103,26 @@ leaves a lock that no start takes over. Then, by hand:
 
 Never delete the lock while a server may still run: two servers on the same data can lose it.
 
+## Known issues
+
+**A killed container leaves an entry in `.profile-state-access/participants`** (in Orca's data folder,
+`/data/orca`). A later container cannot prove that the killed server ended, so the entry stays.
+
+- Not blocked: the server starts and runs as usual.
+- Blocked, until the entry is gone: the commands that need the data for themselves while the server is
+  stopped. These are `orca profile state rollback` (every form, also `--repair`) and
+  `orca agent hooks on|off`. They stop with "Profile state is in use or its owner is unverifiable" and
+  name the entry. They change nothing.
+
+The way out by hand:
+
+1. Stop every container that uses this data, and check with `docker ps` that none runs.
+2. Delete everything inside `/data/orca/.profile-state-access/participants`, but keep the folder.
+3. Run the command again, then start one container.
+
+If the container is killed during such a command, `.profile-state-access/maintenance` can stay, and then
+no server starts. Do step 1, delete that `maintenance` folder, and start one container.
+
 ## Back up the volume
 
 Stop the container so the data is consistent, then archive the volume:
