@@ -225,6 +225,7 @@ it('opens the mentioned chat on the chat host when its chip is clicked', async (
 
 it("opens a mention on another host through this window's environment of that name", async () => {
   useAppStore.setState({
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
     runtimeEnvironments: [{ id: 'env-box', name: 'box' }] as never
   })
   bubble(sentText('Lead on Box (box)', 'box'), undefined, LOCAL_CHAT)
@@ -285,6 +286,7 @@ it('keeps a crew mention a plain chip', () => {
 
 it("says so for a mention from a chat on another host, which names that host's environments", async () => {
   useAppStore.setState({
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
     runtimeEnvironments: [{ id: 'env-box', name: 'box' }] as never
   })
   bubble(sentText('Lead on Box (box)', 'box'), undefined, ENV_A_CHAT)
