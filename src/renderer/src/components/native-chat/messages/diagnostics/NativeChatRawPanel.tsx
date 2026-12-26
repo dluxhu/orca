@@ -244,13 +244,13 @@ const RawEntry = memo(
 export function NativeChatRawPanel({
   items,
   focus,
-  clearing
+  clearing = false
 }: {
   items: readonly AgentJournalRenderItem[]
   /** The reply to mark and scroll to. */
   focus?: { messageId: string }
   /** A /clear hides these rows with the transcript's. */
-  clearing: boolean
+  clearing?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const ordered = items.toSorted(

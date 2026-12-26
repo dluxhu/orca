@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import '@testing-library/jest-dom/vitest'
-import { Profiler } from 'react'
+import { Activity, Profiler } from 'react'
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
@@ -52,7 +52,7 @@ describe('the raw panel', () => {
     expect(region).not.toHaveAttribute('aria-live')
     const entries = within(region).getAllByRole('listitem')
     expect(entries).toHaveLength(2)
-    expect(entries[0]).toHaveTextContent('Sent to agent')
+    expect(entries[0]).toHaveTextContent('Message to agent')
     // Claude skips empty text blocks and joins the rest with one newline.
     expect(entries[0].querySelector('pre')?.textContent).toBe(
       '> the quoted line\n\nmy answer\nsecond block'
@@ -434,6 +434,28 @@ describe('the {} link under a reply', () => {
     link.focus()
     fireEvent.click(link)
     expect(document.activeElement).toBe(screen.getByRole('region', { name: 'Raw messages' }))
+  })
+
+  it('leaves focus where it is when the chat is shown again', () => {
+    const chat = (mode: 'visible' | 'hidden') => (
+      <>
+        <button type="button">elsewhere</button>
+        <Activity mode={mode}>
+          <Transcript tabId="link-refocus" />
+        </Activity>
+      </>
+    )
+    const view = render(chat('visible'))
+    fireEvent.click(
+      within(screen.getByRole('region', { name: 'reply-2' })).getByRole('button', {
+        name: REPLY_LINK
+      })
+    )
+    view.rerender(chat('hidden'))
+    const elsewhere = screen.getByRole('button', { name: 'elsewhere' })
+    elsewhere.focus()
+    view.rerender(chat('visible'))
+    expect(document.activeElement).toBe(elsewhere)
   })
 
   it('does not draw the links again on a journal update', () => {
