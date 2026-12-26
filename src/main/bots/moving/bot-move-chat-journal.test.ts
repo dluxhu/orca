@@ -18,6 +18,7 @@ function item(body: unknown, at: number): AgentJournalRenderItem {
     revision: 1,
     sequence: at,
     observedAt: at,
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
     body: body as AgentJournalItemBody
   }
 }

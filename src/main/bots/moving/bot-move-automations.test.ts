@@ -8,6 +8,7 @@ import {
 import { BotMoveStateSchema } from './bot-move-target-schemas'
 
 function automation(fields: Partial<Automation>): Automation {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
   return {
     name: 'Digest',
     prompt: 'Sum up the day',
@@ -33,7 +34,9 @@ describe('a moved bot’s automations', () => {
             letBotReact: false
           }
         }),
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
         automation({ name: 'On PR', on: [{ source: 'github', event: 'pr_opened' }] as never }),
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
         automation({ name: 'Wait', once: { by: 1 } as never }),
         automation({ name: 'Other bot', bot: { botId: 'b2', runsIn: 'new', resultsTo: 'chat' } })
       ],

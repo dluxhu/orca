@@ -134,6 +134,7 @@ function insert(db: SyncDatabase, table: string, row: BotMoveRow, columns: Set<s
   } catch (error) {
     // SQLITE_CONSTRAINT_UNIQUE or _PRIMARYKEY: the rows are already here (an import repeated
     // without its drop). Any other constraint keeps its own error.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: reads one optional field; anything else counts as 0.
     if ([2067, 1555].includes((error as { errcode?: number } | null)?.errcode ?? 0)) {
       throw new Error('bot-move-rows-conflict')
     }
