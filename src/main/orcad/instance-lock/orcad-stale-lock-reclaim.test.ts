@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
-import { createServer, type Server } from 'node:net'
+import { spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { createConnection, createServer, type Server } from 'node:net'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ORCAD_LOCK_FILE_NAME } from './orcad-instance-lock'
@@ -10,6 +11,7 @@ import {
   reclaimStaleOrcadInstanceLock,
   type OrcadStaleLockReclaimHooks
 } from './orcad-stale-lock-reclaim'
+import { probeOrcadEndpoint } from './orcad-endpoint-probe'
 import { endedContainerLockNonce } from './orcad-lock-holder-socket'
 
 const roots: string[] = []
@@ -289,5 +291,29 @@ describe.skipIf(process.platform !== 'linux')('reclaim tool on a replaced contai
       message: expect.stringContaining('cannot be verified from here')
     })
     expect(existsSync(join(root, ORCAD_LOCK_FILE_NAME))).toBe(true)
+  })
+
+  it('keeps the lock of a holder too busy to accept connections', async () => {
+    const root = containerRoot()
+    const socket = join(root, socketName)
+    const listenThenHang =
+      "require('node:net').createServer().listen({ path: process.argv[1], backlog: 1 }, () => { require('node:fs').writeSync(1, 'up'); for (;;); })"
+    const holder = spawn(process.execPath, ['-e', listenThenHang, socket])
+    try {
+      await once(holder.stdout, 'data')
+      expect(await probeOrcadEndpoint(socket)).toBe('answers')
+      // Fill the accept queue until the kernel turns a connection away.
+      const refusals: (string | undefined)[] = []
+      for (let i = 0; i < 8; i++) {
+        const client = createConnection(socket)
+        client.on('error', (error: NodeJS.ErrnoException) => refusals.push(error.code))
+        await new Promise((resolve) => client.once('connect', resolve).once('error', resolve))
+      }
+      expect(refusals).toContain('EAGAIN')
+      expect(await probeOrcadEndpoint(socket)).toBe('unknown')
+      expect(await nonceForNormalStart(root)).toBeNull()
+    } finally {
+      holder.kill('SIGKILL')
+    }
   })
 })
