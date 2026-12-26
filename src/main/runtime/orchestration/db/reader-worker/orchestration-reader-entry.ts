@@ -28,6 +28,7 @@ import {
 import { readServerOwnedWorkerRows } from '../../../../bots/bot-work-server-owned-worker-rows'
 import { readWorkerDockReasons } from '../../dock/worker-dock-reasons'
 import { readInboxReply } from '../messages/inbox-reply-read'
+import { readLastQuestionToBotAt } from '../bot-requests/last-question-to-bot-read'
 import type { OrchestrationDbConnection } from '../orchestration-db'
 import type {
   OrchestrationReaderRequest,
@@ -126,6 +127,8 @@ function runRead(
       }
     case 'inboxReply':
       return readInboxReply(connection, request.args)
+    case 'lastQuestionToBotAt':
+      return readLastQuestionToBotAt(connection, request.args)
   }
 }
 
