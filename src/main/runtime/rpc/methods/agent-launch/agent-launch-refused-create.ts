@@ -23,6 +23,8 @@ export async function answerRefusedCreate(
     sessionId: string
     callerNamedSession: boolean
     resumeFrom?: { providerSessionId: string }
+    /** The launch names a model or other options, which reopening the holding chat would drop. */
+    picksOptions: boolean
     worktreeId: string
     agent: StructuredAgentId
     remoteControl?: true
@@ -34,13 +36,14 @@ export async function answerRefusedCreate(
   if (launch.remoteControl) {
     forgetRemoteControlAtOpen(launch.adapter(), created, launch.sessionId, launch.agent)
   }
-  const holder = launch.resumeFrom
-    ? await openReleasedHolder(context, refusal, {
-        ...launch,
-        beforeCommit,
-        providerSessionId: launch.resumeFrom.providerSessionId
-      })
-    : null
+  const holder =
+    launch.resumeFrom && !launch.picksOptions
+      ? await openReleasedHolder(context, refusal, {
+          ...launch,
+          beforeCommit,
+          providerSessionId: launch.resumeFrom.providerSessionId
+        })
+      : null
   if (holder) {
     return holder
   }

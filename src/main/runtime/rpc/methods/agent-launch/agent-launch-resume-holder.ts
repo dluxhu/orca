@@ -1,5 +1,8 @@
 import type { RpcContext } from '../../core'
-import type { AgentLaunchStructuredSurface } from '../../../../agent-launch/agent-launch-surface-factories'
+import {
+  AgentLaunchStructuredSessionRefusedError,
+  type AgentLaunchStructuredSurface
+} from '../../../../agent-launch/agent-launch-surface-factories'
 import type { AgentSessionWireRefusal } from '../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { StructuredAgentId } from '../../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { AgentSessionRecord } from '../../../../../shared/agent-session/lifecycle/agent-session-record'
@@ -40,13 +43,21 @@ export async function openReleasedHolder(
   ) {
     return null
   }
+  const revealed = await host.revealSession(owner.sessionId)
+  if (revealed.openRefusal) {
+    // The holding chat cannot be read, so a tab for it would not be the resume.
+    const { code, message, details } = revealed.openRefusal
+    throw new AgentLaunchStructuredSessionRefusedError(code, message, true, details)
+  }
+  if (!stillReleasedHolder(host.deps.store.getRecord(owner.sessionId), launch.providerSessionId)) {
+    return null
+  }
   if (launch.remoteControl) {
     host.deps.adapter.turnOnRemoteControlAtOpen?.({
       sessionId: owner.sessionId,
       agent: launch.agent
     })
   }
-  const revealed = await host.revealSession(owner.sessionId)
   await context.runtime.publishStructuredAgentSessionTab({
     // As a reveal does: the tab is the caller's.
     person: callerTabPerson(context.callerScope),
@@ -62,8 +73,8 @@ export async function openReleasedHolder(
   }
 }
 
-/** Re-read after the create's awaits: a `/clear` starts a new conversation, and another client
- *  may have attached the chat since the refusal. */
+/** Re-read after each await: a `/clear` starts a new conversation, and another client may have
+ *  attached the chat since the refusal. */
 function stillReleasedHolder(
   record: AgentSessionRecord | null,
   providerSessionId: string

@@ -110,6 +110,15 @@ describe('agent launch chat surface', () => {
     })
   })
 
+  it('keeps the refusal when the launch picks a model, which the holding chat would not take', async () => {
+    heldElsewhere('agent_session_ownership_unknown')
+    const error = await factory()
+      .surfaces.createStructuredSession({ ...RESUME, chatOptions: { model: 'opus' } })
+      .catch((caught: unknown) => caught)
+    expect(error).toMatchObject({ code: 'agent_session_ownership_unknown' })
+    expect(host.revealSession).not.toHaveBeenCalled()
+  })
+
   it('keeps the refusal when a chat with a live owner holds the conversation', async () => {
     heldElsewhere('agent_session_conflict')
     const error = await factory()

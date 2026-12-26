@@ -151,6 +151,7 @@ export function agentLaunchSurfaceFactory(
           sessionId,
           callerNamedSession: requested !== undefined,
           resumeFrom,
+          picksOptions: Boolean(chatOptions ?? options),
           worktreeId,
           agent,
           remoteControl,
