@@ -238,6 +238,7 @@ export async function importBotMigrationBundle(
 
     const migratedAutomationsResult = reimported
       ? {
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an empty list.
           migratedAutomations: [] as BotMigrationImportReport['migrated']['automations'],
           bundleAutomationToTargetId: new Map<string, string>()
         }

@@ -25,6 +25,7 @@ afterEach(async () => {
 })
 
 function makeSourceBot(overrides: Partial<Bot> = {}): Bot {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
   return {
     id: 'bot_source_host_id_123',
     name: 'Release Ranger',
@@ -50,6 +51,7 @@ function makeSourceBot(overrides: Partial<Bot> = {}): Bot {
 }
 
 function makeAutomation(overrides: Partial<Automation>): Automation {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
   return {
     id: 'auto_src_1',
     name: 'Daily release check',
@@ -171,6 +173,7 @@ describe('Orca-to-Orca bot export & import', () => {
       makeAutomation({
         id: 'auto_event_slack',
         name: 'Slack alert responder',
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
         on: [{ source: 'slack', event: 'message', place: 'slack:T123:C01234' } as never]
       }),
       makeAutomation({
@@ -575,6 +578,7 @@ describe('Orca-to-Orca bot export & import', () => {
         makeAutomation({
           id: 'auto_owner_dm',
           name: 'Owner DM digest',
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
           bot: { botId: sourceBot.id, runsIn: 'new', resultsTo: 'owner' as never }
         })
       ]

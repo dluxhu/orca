@@ -164,6 +164,7 @@ export const BotMigrationItemSchema = lazyZodSchema(() =>
     title: z.string().min(1).max(200),
     description: z.string().max(20_000).optional(),
     doneMeans: z.string().max(2_000).optional(),
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: z.enum needs a tuple; these are the members of the list.
     status: z.enum(BOT_ITEM_OPEN_STATUSES as ['planned', 'working', 'waiting', 'needs_you']),
     waitNote: z.string().max(200).optional(),
     links: z.array(BotMigrationItemLinkSchema).max(200),
