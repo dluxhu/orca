@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path'
 import { dialog } from 'electron'
 import { refreshAppProfileBundle } from '../../cli/app-profiles/app-profile-bundle-refresh'
 import { defaultAppOf, runTool } from '../../cli/app-profiles/app-profile-create'
+import { errorMessage } from '../../shared/errors/error-message'
 
 /**
  * A serve start: a refresh signs the bundle again, and the new signature makes macOS ask once for
@@ -23,7 +24,7 @@ export function noteOutdatedServingProfileApp(
       return false
     }
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
+    const reason = errorMessage(error)
     log(`[profile] Could not check the profile app ${bundle}: ${reason}`)
     return false
   }
@@ -62,7 +63,7 @@ export function refreshOutdatedProfileApp(
     // The bundle is as it was: the app starts with its old runtime.
     dialog.showErrorBox(
       'Orca could not update this profile app',
-      `${error instanceof Error ? error.message : String(error)}\n\nIt starts with its old version.`
+      `${errorMessage(error)}\n\nIt starts with its old version.`
     )
     return false
   }
