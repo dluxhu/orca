@@ -6,13 +6,18 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { NativeChatPaneHeader } from '../../pane/actions/NativeChatPaneHeader'
 import { MessageRow } from '../rows/NativeChatMessageRow'
+import type { NativeChatViewState } from '../../session/status/native-chat-view-state'
 import type { NativeChatComposerHandle } from '../../composer/native-chat-composer-types'
 import { routeNativeChatRootKeyToInput } from '../../composer/focus/native-chat-root-key-routing'
 import type {
   AgentJournalItemBody,
   AgentJournalRenderItem
 } from '../../../../../../shared/agent-session/journal/agent-session-journal-types'
-import { NativeChatRawFrame, NativeChatRawPanel } from './NativeChatRawPanel'
+import {
+  NativeChatRawDockTranscript,
+  NativeChatRawFrame,
+  NativeChatRawPanel
+} from './NativeChatRawPanel'
 
 afterEach(cleanup)
 
@@ -142,17 +147,34 @@ describe('the fold boundary', () => {
 })
 
 describe('an entry update', () => {
-  it('formats a row again only when its revision changes', () => {
-    const reply = (text: string, revision: number): AgentJournalRenderItem => ({
-      ...item('reply', 1, { kind: 'message', role: 'assistant', blocks: [{ type: 'text', text }] }),
-      revision
-    })
-    const view = render(<NativeChatRawPanel items={[reply('one', 1)]} />)
-    view.rerender(<NativeChatRawPanel items={[reply('same revision', 1)]} />)
-    expect(screen.getByRole('listitem')).toHaveTextContent('one')
-    view.rerender(<NativeChatRawPanel items={[reply('two', 2)]} />)
-    expect(screen.getByRole('listitem')).toHaveTextContent('two')
+  it('shows the longer copy of a revision that the host shortened before', () => {
+    const reply = (text: string): AgentJournalRenderItem =>
+      item('reply', 1, { kind: 'message', role: 'assistant', blocks: [{ type: 'text', text }] })
+    const view = render(<NativeChatRawPanel items={[{ ...reply('one…'), shortened: true }]} />)
+    view.rerender(<NativeChatRawPanel items={[reply('one and two')]} />)
+    expect(screen.getByRole('listitem')).toHaveTextContent('one and two')
+    expect(screen.queryByText('shortened by the host')).toBeNull()
   })
+})
+
+it('hides the rows with the transcript when the host refuses the read', () => {
+  const chat = {
+    contextClear: { rows: [item('row', 1, { kind: 'status', text: 'x' })], clearing: false }
+  }
+  const pane = { tabId: 'refused-chat', groupId: 'group' }
+  const body = (view: NativeChatViewState): React.JSX.Element => (
+    <>
+      <Chat tabId="refused-chat" />
+      <NativeChatRawDockTranscript pane={pane} chat={chat} view={view}>
+        transcript
+      </NativeChatRawDockTranscript>
+    </>
+  )
+  const view = render(body({ kind: 'ready', isWorking: false }))
+  fireEvent.click(screen.getByRole('button', { name: 'Show raw' }))
+  expect(screen.getAllByRole('listitem')).toHaveLength(1)
+  view.rerender(body({ kind: 'error' }))
+  expect(screen.queryAllByRole('listitem')).toHaveLength(0)
 })
 
 function Chat({ tabId }: { tabId: string }): React.JSX.Element {

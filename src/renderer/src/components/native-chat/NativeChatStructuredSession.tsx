@@ -267,7 +267,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
               handOff
             )}
             <NativeChatWorkerAutoCloseBanner pane={activeProps} />
-            <NativeChatRawDockTranscript pane={activeProps} clear={controller.contextClear}>
+            <NativeChatRawDockTranscript pane={activeProps} chat={controller} view={viewState}>
               <NativeChatWorkerChipHost chip={subagents.chip}>
                 <NativeChatContextClearFade
                   clearing={controller.contextClear.clearing && viewState.kind !== 'error'}
