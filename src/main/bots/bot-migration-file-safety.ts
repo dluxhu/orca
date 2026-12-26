@@ -1,4 +1,4 @@
-import { lstat, mkdir, realpath, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, relative } from 'node:path'
 import { BOT_AVATAR_FILE } from '../../shared/bot-avatar'
 import {
@@ -81,6 +81,36 @@ export async function writeContainedHomeFile(
   const path = join(home, ...relPath.split('/'))
   await mkdir(dirname(path), { recursive: true })
   await writeFile(path, content, 'utf8')
+}
+
+/** Like `writeContainedHomeFile`, but what is already there stays: the owner may have edited it. */
+export async function addContainedHomeFile(
+  home: string,
+  relPath: string,
+  content: string
+): Promise<void> {
+  await assertHomeFilesContained(home, [relPath])
+  if (!(await heldHomeFile(join(home, ...relPath.split('/')), Buffer.from(content)))) {
+    await writeContainedHomeFile(home, relPath, content)
+  }
+}
+
+/** What a second import finds where a file goes: the same file, one the owner changed, or a file where
+ *  its folder was; null when the place is free. */
+export async function heldHomeFile(
+  targetPath: string,
+  bytes: Buffer
+): Promise<'same' | 'changed' | 'blocked' | null> {
+  const held = await lstat(targetPath).catch(() => null)
+  if (held) {
+    const here = held.isFile() ? await readFile(targetPath).catch(() => null) : null
+    return here?.equals(bytes) ? 'same' : 'changed'
+  }
+  let folder = dirname(targetPath)
+  while (!(await lstat(folder).catch(() => null)) && folder !== dirname(folder)) {
+    folder = dirname(folder)
+  }
+  return (await stat(folder).catch(() => null))?.isDirectory() ? null : 'blocked'
 }
 
 export function decodeTextFile(bytes: Buffer): string | null {

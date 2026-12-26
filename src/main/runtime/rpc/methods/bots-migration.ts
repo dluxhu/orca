@@ -19,7 +19,7 @@ import { sessionCallerOf } from '../../orchestration/addressing/orchestration-ca
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { readBotChats } from './bots-chats'
 
-function refuseBotChatCaller(context: RpcContext, refusal: string): void {
+export function refuseBotChatCaller(context: RpcContext, refusal: string): void {
   const sessionId = sessionCallerOf(context.orchestrationCaller)?.sessionId
   if (sessionId && botOfCaller(context.runtime, sessionId, context.pairedDeviceId)) {
     throw new InvalidArgumentError(refusal)

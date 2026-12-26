@@ -1,0 +1,97 @@
+// The old bot's chats as a move carries them: Claude's or Droid's transcript, Grok's session folder
+// or Codex's rollouts, found
+// from Orca's own records of the bot's chats, never from a path a client sends.
+import { lstat, readdir } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
+import type { Bot } from '../../../shared/bot-types'
+import { botOfHomeWorkspace } from '../../../shared/bots/bot-homes'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
+import { findBotMoveChatFile } from './bot-move-source-chat-files'
+import { botHomeFolder } from '../bot-home'
+import { isBotOwnChat } from '../bot-own-chat'
+import type { BotMovePackageEntry } from './bot-move-package'
+import { botMoveCodexRolloutPath, readCodexChatRollouts } from './bot-move-codex-chats'
+import {
+  botMoveGrokSessionPath,
+  botMoveTranscriptPath,
+  isBotMoveChatAgent,
+  isBotMoveFolderChat,
+  type BotMoveChat
+} from './bot-move-chats'
+
+/** The bot's own chats on this computer. */
+export function botMoveBotChats(runtime: OrcaRuntimeService, bot: Bot) {
+  const store = readAgentSessionRecordStore()
+  if (!store) {
+    return []
+  }
+  const db = runtime.getOrchestrationDb()
+  return store
+    .listRecords()
+    .filter(
+      (record) =>
+        botOfHomeWorkspace([bot], record.location.workspaceId) !== null &&
+        isBotOwnChat(record, db, store)
+    )
+}
+
+/** Every regular file under `folder`, as package paths under `prefix`; links are never followed. */
+async function folderEntries(folder: string, prefix: string): Promise<BotMovePackageEntry[]> {
+  const entries: BotMovePackageEntry[] = []
+  for (const name of (await readdir(folder)).sort()) {
+    const path = join(folder, name)
+    const info = await lstat(path)
+    if (info.isDirectory()) {
+      entries.push(...(await folderEntries(path, `${prefix}/${name}`)))
+    } else if (info.isFile()) {
+      entries.push({ path: `${prefix}/${name}`, sourcePath: path })
+    }
+  }
+  return entries
+}
+
+/** The bot's own chats on an agent a move carries, each with its files as the package holds them. */
+export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: Bot) {
+  const home = botHomeFolder(bot)
+  const found: (Omit<BotMoveChat, 'home'> & { files: BotMovePackageEntry[] })[] = []
+  for (const record of botMoveBotChats(runtime, bot)) {
+    const nativeId = record.providerHandleChain.at(-1)?.handle.nativeId
+    const agent = record.provider
+    // Another agent's chats start fresh on the new computer, and the new bot adopts only chats on
+    // its own agent.
+    if (!isBotMoveChatAgent(agent) || agent !== bot.agent || !nativeId) {
+      continue
+    }
+    const file = await findBotMoveChatFile(agent, nativeId, home).catch(() => null)
+    if (!file) {
+      continue
+    }
+    const { path, ...ids } = file
+    const chat = { sessionId: record.sessionId, agent, ...ids }
+    if (agent === 'codex') {
+      // A fork whose parent is gone can't be continued: its chat starts fresh, as an unfound one does.
+      const rollouts = await readCodexChatRollouts(path).catch(() => null)
+      if (!rollouts) {
+        continue
+      }
+      found.push({
+        ...chat,
+        codexRollouts: rollouts.map((rollout) => rollout.homePath),
+        files: rollouts.map((rollout) => ({
+          path: botMoveCodexRolloutPath(chat, rollout.homePath),
+          sourcePath: rollout.sourcePath
+        }))
+      })
+      continue
+    }
+    // One transcript, or a session folder (Grok's summary beside its history, Kimi's state).
+    const files = !isBotMoveFolderChat(agent)
+      ? [{ path: botMoveTranscriptPath(chat), sourcePath: path }]
+      : await folderEntries(dirname(path), botMoveGrokSessionPath(chat))
+    if (files.length > 0) {
+      found.push({ ...chat, files })
+    }
+  }
+  return found
+}
