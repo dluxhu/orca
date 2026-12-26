@@ -206,6 +206,8 @@ bin folder>` puts that Node first in `PATH`.
    - Two branches that merged the tag can conflict in a file that neither changed, because each
      merge took the tag's version from another base. `combine.sh` keeps the combined version of a
      file that the branch has as the tag has it.
+     It stops when one side deletes a file that the other changed: `git rm` or `git add` the file,
+     commit, and run it again with `RESUME=1`.
    - The fork CI runs the whole check set on Linux and Windows: push the combined tree as
      `ci/combined-<version>` and open a fork PR to `upstream-stable`, not a draft. It never merges;
      close it and delete the branch after the release. A new push cancels the run.
@@ -583,7 +585,7 @@ and the release helpers in `config/scripts/fork/release-tools/` (see "Steps for 
 tag" and "Release steps"). The graft script refuses an upstream app of another version and a
 file that does not match upstream's manifest. Its test went with upstream's fixture at v1.4.323; the
 build runs the template check for every target. The release helpers' test is
-`config/scripts/fork/release-tools/release.test.sh` (the merge plan and `merge.sh`).
+`config/scripts/fork/release-tools/release.test.sh` (the merge plan, `merge.sh` and `combine.sh`).
 
 The phone page fence (`MOBILE_WEB_APP_BUNDLE_MAX_EAGER_BYTES` in
 `config/scripts/build/mobile-web-app/verify-mobile-web-app-bundle.mjs`) has 32 KiB more for the
