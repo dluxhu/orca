@@ -51,6 +51,7 @@ export type RuntimeClientSettings = Pick<
   | 'agentDefaultEnv'
   | 'agentStatusHooksEnabled'
   | 'claudeSubagentNavigationEnabled'
+  | 'claudeRemoteControlForNewChats'
   | 'terminalCopyTrimsGutter'
   | 'terminalScrollOnUserInput'
   | 'terminalScrollbackRows'
@@ -218,6 +219,7 @@ export type RuntimeClientSettingsUpdate = Pick<
   Partial<GlobalSettings>,
   | 'agentStatusHooksEnabled'
   | 'claudeSubagentNavigationEnabled'
+  | 'claudeRemoteControlForNewChats'
   | 'botsEnabled'
   | 'defaultTuiAgent'
   | 'disabledTuiAgents'
