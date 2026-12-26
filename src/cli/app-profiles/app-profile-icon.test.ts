@@ -269,6 +269,7 @@ describe.skipIf(process.platform !== 'darwin')('AppKit and the whole icon', () =
     try {
       rasterizeWithAppKit('file', path)
     } catch (error) {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test throws only Errors.
       message = (error as Error).message
     }
     expect(message).toContain(`Cannot read the image ${path}`)
