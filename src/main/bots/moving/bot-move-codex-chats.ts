@@ -4,7 +4,7 @@
 // so nothing is rewritten: a fork reads its parent up to a byte offset, which a rewrite would break.
 import { realpath } from 'node:fs/promises'
 import { dirname, join, relative, resolve, sep } from 'node:path'
-import { readHistoryBase } from '../../codex/history/cleanup/codex-rollout-history-base-header'
+import { readRolloutHeader } from '../../codex/history/cleanup/codex-rollout-history-base-header'
 import { codexHistorySources } from '../../native-chat/transcript-history/codex/codex-rollout-history-source'
 import { CODEX_ROLLOUT_HOME_PATH } from './bot-move-chats'
 
@@ -38,9 +38,9 @@ export async function readCodexChatRollouts(
       throw new Error('The Codex conversation’s history lineage is invalid.')
     }
     found.push({ sourcePath: current, homePath })
-    const header = await readHistoryBase(current)
-    if (typeof header === 'string') {
-      throw new Error(`A Codex conversation file is ${header}.`)
+    const header = await readRolloutHeader(current)
+    if (header.kind !== 'settled') {
+      throw new Error('A Codex conversation file is unreadable.')
     }
     current = header.base ? await sources.resolve(header.base) : null
   }

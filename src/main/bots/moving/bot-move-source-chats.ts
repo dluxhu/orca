@@ -70,7 +70,11 @@ export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: B
     const { path, ...ids } = file
     const chat = { sessionId: record.sessionId, agent, ...ids }
     if (agent === 'codex') {
-      const rollouts = await readCodexChatRollouts(path)
+      // A fork whose parent is gone can't be continued: its chat starts fresh, as an unfound one does.
+      const rollouts = await readCodexChatRollouts(path).catch(() => null)
+      if (!rollouts) {
+        continue
+      }
       found.push({
         ...chat,
         codexRollouts: rollouts.map((rollout) => rollout.homePath),

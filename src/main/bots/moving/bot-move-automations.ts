@@ -9,7 +9,7 @@ import type { AutomationBotTarget } from '../../../shared/automation-bot-target'
 import type { Bot } from '../../../shared/bot-types'
 import { BotAgentSetupSchema } from '../../../shared/bots/bot-agent-setup'
 
-const ResultPlaceSchema = { ref: z.string().optional(), label: z.string().optional() }
+const resultPlaceFields = () => ({ ref: z.string().optional(), label: z.string().optional() })
 
 export const BotMoveAutomationSchema = lazyZodSchema(() =>
   z.object({
@@ -22,12 +22,18 @@ export const BotMoveAutomationSchema = lazyZodSchema(() =>
     /** With runsIn 'chat': the old chat's id, which the unpack maps to its moved chat. */
     chatSessionId: z.string().max(200).optional(),
     resultsTo: z.union([
-      z.enum(['chat', 'none', 'thread']),
-      z.object({ channel: z.string(), ...ResultPlaceSchema }),
-      z.object({ linearIssue: z.string(), ...ResultPlaceSchema })
+      z.enum(['chat', 'none', 'thread', 'owner']),
+      z.object({ channel: z.string(), ...resultPlaceFields() }),
+      z.object({ linearIssue: z.string(), ...resultPlaceFields() })
     ]),
     letBotReact: z.boolean().optional(),
-    agentSetup: BotAgentSetupSchema.optional()
+    agentSetup: BotAgentSetupSchema.optional(),
+    /** The condition a run needs: without it the automation would run every time. */
+    precheck: z
+      .object({ command: z.string().max(20_000), timeoutSeconds: z.number().int().positive() })
+      .optional(),
+    extraAgentArgs: z.string().max(20_000).optional(),
+    missedRunGraceMinutes: z.number().int().nonnegative().optional()
   })
 )
 export type BotMoveAutomation = z.infer<typeof BotMoveAutomationSchema>
@@ -62,7 +68,10 @@ export function botMoveAutomations(
       ...(bot.chat ? { chatSessionId: bot.chat.sessionId } : {}),
       resultsTo: bot.resultsTo,
       ...(bot.letBotReact !== undefined ? { letBotReact: bot.letBotReact } : {}),
-      ...(bot.agentSetup ? { agentSetup: bot.agentSetup } : {})
+      ...(bot.agentSetup ? { agentSetup: bot.agentSetup } : {}),
+      ...(automation.precheck ? { precheck: automation.precheck } : {}),
+      ...(automation.extraAgentArgs ? { extraAgentArgs: automation.extraAgentArgs } : {}),
+      missedRunGraceMinutes: automation.missedRunGraceMinutes
     })
   }
   return { carried, eventNames }
@@ -88,6 +97,11 @@ export function botMoveAutomationInput(
     rrule: automation.rrule,
     dtstart: Date.now(),
     ...(automation.timezone ? { timezone: automation.timezone, timezoneExplicit: true } : {}),
+    ...(automation.precheck ? { precheck: automation.precheck } : {}),
+    ...(automation.extraAgentArgs ? { extraAgentArgs: automation.extraAgentArgs } : {}),
+    ...(automation.missedRunGraceMinutes !== undefined
+      ? { missedRunGraceMinutes: automation.missedRunGraceMinutes }
+      : {}),
     enabled: false
   }
 }
