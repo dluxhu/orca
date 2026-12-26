@@ -49,7 +49,8 @@ import {
 import { BOT_ITEM_ACTOR, BOT_ITEM_EVENT_BODY, BotItemEventCard } from './BotItemEventCard'
 import type { BotItemPendingComments } from '../../../../../shared/bots/bot-item-pending-comments'
 import { botItemPendingCommentRow } from '../../../../../shared/bots/bot-item-pending-comment-row'
-import { NATIVE_CHAT_QUOTE_SOURCE_PROPS } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
+import { nativeChatQuoteSourceProps } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
+import { BotItemActivityChips, botItemActivityQuoteSource } from './BotItemActivityChips'
 import { NativeChatMessageTimestamp } from '../../native-chat/messages/rows/NativeChatMessageTimestamp'
 
 type WorkerEntry = Extract<BotItemActivityEntry, { kind: 'worker' }>
@@ -289,84 +290,87 @@ export function BotItemActivityList({
     }
     return <BotItemEventCard bot={bot} item={item} event={entry.event} />
   }
+  const quoteSource = botItemActivityQuoteSource(bot, item.uid)
   // The rail runs through the cards' avatar column.
   return (
     <BotItemOwnFaceProvider bot={bot}>
-      <div
-        ref={list}
-        // Comments and events quote into the item's comment box, as replies do into chat's composer.
-        {...NATIVE_CHAT_QUOTE_SOURCE_PROPS}
-        onPointerDownCapture={keepTouched}
-        onKeyDownCapture={keepTouched}
-        onClickCapture={keepTouched}
-        className="@container/item-activity relative flex flex-col"
-      >
-        {shown.map((entry, index) => {
-          const row = rows[index]!
-          const drawn = isDrawn(row, index)
-          return (
-            <div
-              key={entry.key}
-              {...{ [BOT_ITEM_ACTIVITY_SLOT_ATTRIBUTE]: entry.key }}
-              {...(entry.kind === 'comment'
-                ? { [BOT_ITEM_COMMENT_SLOT_ATTRIBUTE]: entry.event.id }
-                : null)}
-              // Not drawn: the slot itself is the gap, so the reader anchor holds a node that stays.
-              style={drawn ? undefined : { height: gapHeight(row) }}
-              className={cn(rail(index), !drawn && BOT_ITEM_RAIL_GAP)}
-            >
-              {drawn ? activityRow(entry) : null}
-            </div>
-          )
-        })}
-        {wait ? (
-          <div className={rail(shown.length)}>
-            <BotItemWaitCard
-              bot={bot}
-              item={item}
-              event={waitEntry?.kind === 'event' ? waitEntry.event : undefined}
-              text={wait.text}
-              at={wait.at}
-            />
-          </div>
-        ) : null}
-        {/* Last, as sent: never placed by this machine's clock among the host's events. */}
-        {pending?.shown.map((comment, index) => {
-          const row = botItemPendingCommentRow(comment, {
-            entries,
-            shownAnswers: quickReplies?.sent
-          })
-          return (
-            <div key={comment.event.id} className={rail(pendingAt + index)}>
-              <BotItemCommentCard
+      <BotItemActivityChips bot={bot} quoteSource={quoteSource}>
+        <div
+          ref={list}
+          // Comments and events quote into the item's comment box, as replies do into chat's composer.
+          {...nativeChatQuoteSourceProps(quoteSource)}
+          onPointerDownCapture={keepTouched}
+          onKeyDownCapture={keepTouched}
+          onClickCapture={keepTouched}
+          className="@container/item-activity relative flex flex-col"
+        >
+          {shown.map((entry, index) => {
+            const row = rows[index]!
+            const drawn = isDrawn(row, index)
+            return (
+              <div
+                key={entry.key}
+                {...{ [BOT_ITEM_ACTIVITY_SLOT_ATTRIBUTE]: entry.key }}
+                {...(entry.kind === 'comment'
+                  ? { [BOT_ITEM_COMMENT_SLOT_ATTRIBUTE]: entry.event.id }
+                  : null)}
+                // Not drawn: the slot itself is the gap, so the reader anchor holds a node that stays.
+                style={drawn ? undefined : { height: gapHeight(row) }}
+                className={cn(rail(index), !drawn && BOT_ITEM_RAIL_GAP)}
+              >
+                {drawn ? activityRow(entry) : null}
+              </div>
+            )
+          })}
+          {wait ? (
+            <div className={rail(shown.length)}>
+              <BotItemWaitCard
                 bot={bot}
                 item={item}
-                entry={row.entry}
-                notice={row.notice}
-                offline={offline}
-                onRetry={() => pending.retry(comment.event.id)}
-                onDiscard={() => pending.discard(comment.event.id)}
+                event={waitEntry?.kind === 'event' ? waitEntry.event : undefined}
+                text={wait.text}
+                at={wait.at}
               />
             </div>
-          )
-        })}
-        {unanswered ? (
-          <BotItemCommentWaitCard
-            key={unanswered.id}
-            bot={bot}
-            item={item}
-            comment={unanswered}
-            held={unanswered.id !== openedOn}
-            onShown={onWaitShown}
-          />
-        ) : null}
-      </div>
-      {/* Only an empty timeline says so: event and worker rows already show what is going on. */}
-      {shown.length > 0 || wait || pending?.shown.length ? null : (
-        <p className="pt-0.5 text-xs leading-[18px] text-muted-foreground">
-          {t('bots.items.activity.noComments', 'No comments yet.')}
-        </p>
-      )}
+          ) : null}
+          {/* Last, as sent: never placed by this machine's clock among the host's events. */}
+          {pending?.shown.map((comment, index) => {
+            const row = botItemPendingCommentRow(comment, {
+              entries,
+              shownAnswers: quickReplies?.sent
+            })
+            return (
+              <div key={comment.event.id} className={rail(pendingAt + index)}>
+                <BotItemCommentCard
+                  bot={bot}
+                  item={item}
+                  entry={row.entry}
+                  notice={row.notice}
+                  offline={offline}
+                  onRetry={() => pending.retry(comment.event.id)}
+                  onDiscard={() => pending.discard(comment.event.id)}
+                />
+              </div>
+            )
+          })}
+          {unanswered ? (
+            <BotItemCommentWaitCard
+              key={unanswered.id}
+              bot={bot}
+              item={item}
+              comment={unanswered}
+              held={unanswered.id !== openedOn}
+              onShown={onWaitShown}
+            />
+          ) : null}
+        </div>
+        {/* Only an empty timeline says so: event and worker rows already show what is going on. */}
+        {shown.length > 0 || wait || pending?.shown.length ? null : (
+          <p className="pt-0.5 text-xs leading-[18px] text-muted-foreground">
+            {t('bots.items.activity.noComments', 'No comments yet.')}
+          </p>
+        )}
+      </BotItemActivityChips>
     </BotItemOwnFaceProvider>
   )
 }
