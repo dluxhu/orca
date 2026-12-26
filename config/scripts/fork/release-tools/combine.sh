@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Usage: combine.sh <tag> <check worktree>
 # The combined check tree: detaches <check worktree> at <tag>, then merges each branch of the
-# release order (local dlux/* refs; heads.sh shows that they match origin) as a --no-ff merge.
+# release order as a --no-ff merge: local dlux/* refs (heads.sh shows that they match origin), or
+# with REMOTE=origin the fetched ones, as build-release.sh reads them.
 # Run the checks on it (checks.sh). The tree of the release that build-release.sh makes must be
 # the same tree: git diff --quiet <combined> release/<version>.
 # RESUME=1 goes on from the current HEAD after a fixed conflict. A conflict that rerere replays
@@ -9,18 +10,18 @@
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 [ $# -eq 2 ] || { sed -n '2p' "$0" >&2; exit 64; }
-tag=$1
+tag=$1 refs=${REMOTE:+$REMOTE/}dlux
 order=$(release_order) || exit 1
 cd "$2" || exit 1
 [ -z "$(git status --short)" ] || { echo "dirty $2" >&2; exit 1; }
 [ "${RESUME:-}" = 1 ] || git checkout -q --detach "$tag" || exit 1
 for b in $order; do
-  if git merge-base --is-ancestor "dlux/$b" HEAD; then echo "contained $b"; continue; fi
-  if ! git -c core.hooksPath=/dev/null merge -q --no-ff --no-edit -m "Merge dlux/$b" "dlux/$b" >/dev/null 2>&1; then
+  if git merge-base --is-ancestor "$refs/$b" HEAD; then echo "contained $b"; continue; fi
+  if ! git -c core.hooksPath=/dev/null merge -q --no-ff --no-edit -m "Merge dlux/$b" "$refs/$b" >/dev/null 2>&1; then
     left=$(git diff --name-only --diff-filter=U)
     # A file the branch has as the tag has it is not its change: keep the combined version.
     for f in $left; do
-      if git diff --quiet "$tag" "dlux/$b" -- "$f"; then git checkout -q --ours -- "$f" && git add -f -- "$f"; fi
+      if git diff --quiet "$tag" "$refs/$b" -- "$f"; then git checkout -q --ours -- "$f" && git add -f -- "$f"; fi
     done
     left=$(git diff --name-only --diff-filter=U)
     # shellcheck disable=SC2086
