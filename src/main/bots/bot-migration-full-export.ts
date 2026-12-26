@@ -21,7 +21,7 @@ import {
   settingsLeftOut,
   toolsToSignIn
 } from './bot-migration-full-notes'
-import { requireStructuredHost } from './bot-structured-host'
+import { requireStructuredHost } from './hosts/bot-structured-host'
 import { botMoveAutomations, type BotMoveAutomation } from './moving/bot-move-automations'
 import { botMoveChatJournalEntries } from './moving/bot-move-chat-journal-runtime'
 import type { BotMoveChats } from './moving/bot-move-chats'
