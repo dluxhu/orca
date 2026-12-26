@@ -5,6 +5,7 @@ import { readdir, rm, stat } from 'node:fs/promises'
 import { join, relative } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import type { Bot } from '../../shared/bot-types'
+import { errorMessage } from '../../shared/errors/error-message'
 import { codexRolloutTwin } from './bot-migration-full-codex'
 import {
   publishBotMoveChat,
@@ -46,9 +47,7 @@ export type BotImportUndo = () => Promise<unknown>
 export async function takeBackBotImport(undo: BotImportUndo[]): Promise<string[]> {
   const failed: string[] = []
   for (const step of undo.splice(0).toReversed()) {
-    await step().catch((error: unknown) =>
-      failed.push(error instanceof Error ? error.message : String(error))
-    )
+    await step().catch((error: unknown) => failed.push(errorMessage(error)))
   }
   return failed
 }
@@ -158,9 +157,6 @@ export async function bringFullImportChat(
     if (left.length === 0) {
       throw error
     }
-    throw new Error(
-      `${error instanceof Error ? error.message : String(error)} (not taken back: ${left.join('; ')})`,
-      { cause: error }
-    )
+    throw new Error(`${errorMessage(error)} (not taken back: ${left.join('; ')})`, { cause: error })
   }
 }
