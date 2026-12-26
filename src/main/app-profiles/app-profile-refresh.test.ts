@@ -14,7 +14,8 @@ vi.mock('node:child_process', async (original) => ({
 }))
 vi.mock('electron', () => ({
   app: { relaunch: h.relaunch, exit: h.exit },
-  dialog: { showErrorBox: h.showErrorBox }
+  dialog: { showErrorBox: h.showErrorBox },
+  safeStorage: {}
 }))
 vi.mock('../../cli/app-profiles/app-profile-create', () => ({
   defaultAppOf: () => '/Applications/Orca.app',

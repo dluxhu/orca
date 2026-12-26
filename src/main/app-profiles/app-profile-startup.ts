@@ -2,7 +2,7 @@
 import { app } from 'electron'
 import { ensureAppProfileMarker } from '../../shared/app-profiles/app-profile-paths'
 import { getAppProfile, type AppProfile } from './app-profile'
-import { refreshOutdatedProfileApp } from './app-profile-refresh'
+import { prepareProfileApp } from './app-profile-refresh'
 import { addJobAttribution, openProfileInServe, profileServeJob } from './app-profile-serve-start'
 import { markProfileServe } from './app-profile-dock'
 
@@ -33,7 +33,10 @@ export function endsProfileStart(profile: AppProfile | null, serveMode: boolean)
     return false
   }
   // A running server keeps its mapped runtime while the bundle changes.
-  const refreshed = refreshOutdatedProfileApp(profile.userDataPath, serveMode)
+  const refreshed = prepareProfileApp(profile.userDataPath, serveMode)
+  if (refreshed === null) {
+    return true
+  }
   if (serveMode) {
     markProfileServe()
     void addJobAttribution(profileServeJob(profile.userDataPath).unitPath, profile.bundleId).catch(

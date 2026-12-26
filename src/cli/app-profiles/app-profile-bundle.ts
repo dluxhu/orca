@@ -221,40 +221,65 @@ export function signProfileBundle(
   ])
 }
 
-/** The cdhash of a signed executable: it does not change with a new signature of the same code. */
+/**
+ * A hash of the code that a signature covers: its code pages. The cdhash also covers the Info.plist
+ * and the signing times of nested code, so it differs in each release of the same code.
+ */
 function codeHashOf(path: string, run: RunTool): string {
-  const out = run('/bin/sh', ['-c', '/usr/bin/codesign -dvvv "$0" 2>&1 || true', path])
-  return (
-    /CDHash=([0-9a-f]+)/.exec(out)?.[1] ??
-    createHash('sha256').update(readFileSync(path)).digest('hex')
-  )
+  if (!existsSync(path)) {
+    return ''
+  }
+  const out = run('/bin/sh', ['-c', '/usr/bin/codesign -dvvvvvv "$0" 2>&1 || true', path])
+  const pages = out.match(/^ +\d+=[0-9a-f]+$/gm)
+  return createHash('sha256')
+    .update(pages?.join('\n') ?? readFileSync(path))
+    .digest('hex')
+}
+
+/** The Info.plist keys that name the release: app.getVersion() reads the default app's own. */
+const RELEASE_PLIST_KEYS =
+  /^\t<key>(?:CFBundleShortVersionString|CFBundleVersion|ElectronAsarIntegrity)<\/key>\n\t(?:<string>.*|<dict>\n[\s\S]*?\n\t<\/dict>)\n/gm
+
+/** An app's Info.plist without the release, and its entitlements: a profile has copies of both. */
+function appTraitsOf(app: string, run: RunTool): string {
+  const plist = join(app, 'Contents', 'Info.plist')
+  if (!existsSync(plist)) {
+    return ''
+  }
+  // plutil writes one form: sorted keys, indented by level.
+  const xml = run('/usr/bin/plutil', ['-convert', 'xml1', '-o', '-', plist])
+  const entitlements = run('/usr/bin/codesign', ['-d', '--entitlements', '-', '--xml', app])
+  return `${xml.replace(RELEASE_PLIST_KEYS, '')}${entitlements}`
 }
 
 /**
- * A hash of the parts of the default app that a profile copies or links: the Electron version, the
- * code of each executable in MacOS and of the profile's notification helper, and the names in
- * Frameworks and Resources. An update that changes none of them needs no new copies, and so no
- * new signature (which makes the Keychain ask again).
+ * A hash of the parts of the default app that a profile copies or links: the code of each
+ * executable in MacOS, of the profile's notification helper and of Electron, the Info.plist and
+ * entitlements of the app and its helper apps, and the names in Frameworks and Resources. A release
+ * that changes none of them needs no new copies, and so no new signature: the Keychain item stays
+ * with the profile app that made it.
  */
 export function templateKeyOf(defaultApp: string, run: RunTool): string {
   const source = join(defaultApp, 'Contents')
+  const frameworks = join(source, 'Frameworks')
   const hash = createHash('sha256')
-  let electron = ''
-  try {
-    const plist = join(source, 'Frameworks', ELECTRON_FRAMEWORK, 'Resources', 'Info.plist')
-    electron = readPlistString(readFileSync(plist, 'utf8'), 'CFBundleVersion') ?? ''
-  } catch {
-    // No framework plist: the executables decide.
-  }
-  hash.update(`electron ${electron}\n`)
   for (const entry of readdirSync(join(source, 'MacOS')).sort()) {
     hash.update(`${entry} ${codeHashOf(join(source, 'MacOS', entry), run)}\n`)
   }
   const template = join(source, 'Resources', 'profile-template', NOTIFICATION_HELPER)
-  hash.update(`template ${existsSync(template) ? codeHashOf(template, run) : ''}\n`)
-  for (const folder of ['Frameworks', 'Resources']) {
-    hash.update(`${folder} ${readdirSync(join(source, folder)).sort().join('/')}\n`)
+  hash.update(`template ${codeHashOf(template, run)}\n`)
+  hash.update(`app ${appTraitsOf(defaultApp, run)}\n`)
+  for (const entry of readdirSync(frameworks).sort()) {
+    hash.update(`${entry}\n`)
+    if (entry.endsWith('.app')) {
+      const helper = join(frameworks, entry)
+      const executable = join(helper, 'Contents', 'MacOS', basename(entry, '.app'))
+      hash.update(`${codeHashOf(executable, run)} ${appTraitsOf(helper, run)}\n`)
+    } else if (entry === ELECTRON_FRAMEWORK) {
+      hash.update(`${codeHashOf(join(frameworks, entry, 'Electron Framework'), run)}\n`)
+    }
   }
+  hash.update(`Resources ${readdirSync(join(source, 'Resources')).sort().join('/')}\n`)
   return hash.digest('hex').slice(0, 32)
 }
 

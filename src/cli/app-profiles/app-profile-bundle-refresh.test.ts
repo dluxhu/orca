@@ -52,6 +52,7 @@ import {
   settlePreRefresh
 } from './app-profile-bundle-refresh'
 import { createAppProfile, type RunTool } from './app-profile-create'
+import type { HandoffOutcome } from './app-profile-keychain-handoff'
 
 const plist = (version: string): string => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -126,7 +127,7 @@ function defaultApp(version: string, code = version): void {
   file(join(contents, 'MacOS', 'Orca'), `main ${code}`)
   file(join(contents, 'MacOS', 'orca-notification-status'), 'default variant')
   const framework = join(contents, 'Frameworks', 'Electron Framework.framework')
-  file(join(framework, 'x'), `fw ${code}`)
+  file(join(framework, 'Electron Framework'), `fw ${code}`)
   file(join(framework, 'Resources', 'Info.plist'), plist(`electron ${code}`))
   for (const type of ['', ' (Renderer)', ' (GPU)', ' (Plugin)']) {
     const helper = join(contents, 'Frameworks', `Orca Helper${type}.app`, 'Contents')
@@ -204,7 +205,9 @@ describe.skipIf(process.platform !== 'darwin')('refreshAppProfileBundle', () => 
     expect(refreshAppProfileBundle(entry.appPath, app, run)).toBe(true)
     expect(read(join(contents, 'MacOS', 'Orca'))).toBe('main 2.0')
     expect(read(join(contents, 'MacOS', 'orca-notification-status'))).toBe('profile')
-    expect(read(join(contents, 'Frameworks', 'Electron Framework.framework', 'x'))).toBe('fw 2.0')
+    expect(
+      read(join(contents, 'Frameworks', 'Electron Framework.framework', 'Electron Framework'))
+    ).toBe('fw 2.0')
     const helper = join(contents, 'Frameworks', 'Work Helper (Renderer).app', 'Contents')
     expect(read(join(helper, 'MacOS', 'Work Helper (Renderer)'))).toBe('h 2.0')
     const plistPath = join(contents, 'Info.plist')
@@ -226,6 +229,26 @@ describe.skipIf(process.platform !== 'darwin')('refreshAppProfileBundle', () => 
     calls = []
     expect(refreshAppProfileBundle(entry.appPath, app, run)).toBe(false)
     expect(readdirSync(join(dir, 'apps'))).toEqual(['Work.app'])
+  })
+
+  it('keeps the previous build, and builds no other one, until the Keychain key is safe', () => {
+    const { entry } = make()
+    const { userDataPath } = entry
+    const apps = join(dir, 'apps')
+    const both = ['Work.app', 'Work.app.pre-refresh']
+    file(join(app, 'Contents', 'Resources', 'orca_keychain_handoff.node'), 'addon')
+    const refresh = (outcome: HandoffOutcome): boolean =>
+      refreshAppProfileBundle(entry.appPath, app, run, { userDataPath, take: () => outcome })
+    expect(refresh('later')).toBe(true)
+    defaultApp('2.0')
+    expect(refresh('later')).toBe(false)
+    expect(() => refresh('blocked')).toThrow(/saved logins/)
+    expect(readdirSync(apps).sort()).toEqual(both)
+    expect(read(join(apps, 'Work.app', 'Contents', 'MacOS', 'Orca'))).toBe('main 1.0')
+    expect(refresh('done')).toBe(true)
+    expect(read(join(apps, 'Work.app', 'Contents', 'MacOS', 'Orca'))).toBe('main 2.0')
+    expect(refresh('done')).toBe(false)
+    expect(readdirSync(apps)).toEqual(['Work.app'])
   })
 
   it('does not sign again after a rename alone', () => {
