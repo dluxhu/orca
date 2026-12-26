@@ -16,6 +16,7 @@ export async function profileManagerSmoke(
   const contents = window.webContents
   // Electron gives an event object; older versions give the level and message as arguments.
   contents.on('console-message', (event: unknown, level?: unknown, message?: unknown) => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: an Electron event object; both fields stay unknown.
     const details = event as { level?: unknown; message?: unknown }
     if ((details.level ?? level) === 'error' || (details.level ?? level) === 3) {
       problems.push(`console error: ${String(details.message ?? message)}`)

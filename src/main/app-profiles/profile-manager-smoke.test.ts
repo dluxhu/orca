@@ -10,6 +10,7 @@ function fakeWindow(
     executeJavaScript: async () => rendered(),
     getURL: () => url
   })
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
   return { window: { webContents: contents } as never, contents }
 }
 
@@ -41,6 +42,7 @@ describe('profileManagerSmoke', () => {
       },
       getURL: () => 'file:///A.app/Contents/Resources/app.asar/out/renderer/profile-manager.html#'
     })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
     await expect(profileManagerSmoke({ webContents: contents } as never, 1000, 1)).resolves.toBe(
       'console error: late boom'
     )
@@ -70,9 +72,9 @@ describe('profileManagerSmoke', () => {
     )
     const hang = vi.fn()
     const { window } = fakeWindow(() => false)
-    ;(
-      window as { webContents: { executeJavaScript: () => Promise<boolean> } }
-    ).webContents.executeJavaScript = () => new Promise(() => undefined)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
+    const target = window as { webContents: { executeJavaScript: () => Promise<boolean> } }
+    target.webContents.executeJavaScript = () => new Promise(() => undefined)
     runProfileManagerSmoke(() => window, hang, 30)
     await vi.waitFor(() =>
       expect(hang).toHaveBeenCalledWith('profile-manager-smoke: fail no result after 30 ms', 1)

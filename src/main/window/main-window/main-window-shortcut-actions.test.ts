@@ -11,6 +11,7 @@ import { sendResolvedWindowShortcutAction } from './main-window-shortcut-actions
 describe('sendResolvedWindowShortcutAction', () => {
   it('opens the Profile Manager app for app.profileManager, with no message to the window', () => {
     const send = vi.fn()
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
     const window = { webContents: { send } } as unknown as Parameters<
       typeof sendResolvedWindowShortcutAction
     >[0]

@@ -336,6 +336,7 @@ describe('Profiles > Profile Manager…', () => {
   it('shows the Profile Manager', () => {
     const item = profilesMenuItems().at(-1)
     expect(item?.label).toBe('Profile Manager…')
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test passes a function here.
     const click = item?.click as () => void
     click()
     expect(showManager).toHaveBeenCalledTimes(1)
