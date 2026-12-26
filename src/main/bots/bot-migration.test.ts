@@ -176,7 +176,7 @@ describe('Orca-to-Orca bot export & import', () => {
       makeAutomation({
         id: 'auto_once_wait',
         name: 'One-shot wait',
-        once: { by: Date.now() + 3_600_000 }
+        once: { by: Date.UTC(2100, 0, 1) }
       })
     ]
 
