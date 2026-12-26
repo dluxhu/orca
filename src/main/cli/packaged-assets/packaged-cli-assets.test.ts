@@ -105,6 +105,7 @@ node -e 'console.log(JSON.stringify({
             NODE_REPL_EXTERNAL_MODULE: 'external-loader'
           }
         })
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test script prints this shape.
         const payload = JSON.parse(result.stdout) as {
           argv: string[]
           runAsNode: string

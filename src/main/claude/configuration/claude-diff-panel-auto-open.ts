@@ -1,5 +1,8 @@
 import { createHash } from 'node:crypto'
-import { defaultAgentHomeDir } from '../../../shared/app-profiles/app-profile-homes'
+import {
+  defaultAgentHomeDir,
+  isAppProfileHomeValue
+} from '../../../shared/app-profiles/app-profile-homes'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -52,10 +55,12 @@ export async function readClaudeDiffPanelPreference(
     input.configDirEnv ??
     (input.home ? join(input.home, '.claude') : defaultAgentHomeDir('CLAUDE_CONFIG_DIR', '.claude'))
   const store = await readJsonObject(claudeDiffPanelStorePath(configDir))
+  // A profile's Claude folder holds its own legacy file.
+  const ownsConfigDir = input.configDirEnv !== undefined || isAppProfileHomeValue(configDir)
   // Older releases saved the preference globally; the plugin migrates it only without a store value.
   const globalConfig = await resolveClaudeGlobalConfigFileAsync({
     env: {
-      CLAUDE_CONFIG_DIR: input.configDirEnv,
+      CLAUDE_CONFIG_DIR: ownsConfigDir ? configDir : undefined,
       CLAUDE_CODE_CUSTOM_OAUTH_URL: process.env.CLAUDE_CODE_CUSTOM_OAUTH_URL
     },
     homeDir: home,

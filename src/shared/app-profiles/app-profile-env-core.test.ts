@@ -133,6 +133,7 @@ describe('the main bundle banner', () => {
   })
 
   it('comes before the startup banners in the built main entry', () => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
     const chunk = {
       fileName: 'index.js',
       moduleIds: [MAIN_BUILD_ENTRY_POINTS.index]

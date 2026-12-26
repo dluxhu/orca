@@ -17,7 +17,7 @@ import { getDefaultSettings } from '../../shared/orca-profiles/constants'
 import { getAppProfile, type AppProfile } from './app-profile'
 import { healAppProfileAppPath } from '../../cli/app-profiles/app-profile-registry'
 import { serveServiceUnitOf } from '../../cli/app-profiles/app-profile-list'
-import { refreshOutdatedProfileApp } from './app-profile-refresh'
+import { prepareProfileApp } from './app-profile-refresh'
 import {
   addJobAttribution,
   APP_STARTED_SERVE_ENV,
@@ -101,7 +101,10 @@ export function endsProfileStart(profile: AppProfile | null, serveMode: boolean)
     return endsDefaultAppStart(serveMode)
   }
   // A running server keeps its mapped runtime while the bundle changes.
-  const refreshed = refreshOutdatedProfileApp(profile.userDataPath, serveMode)
+  const refreshed = prepareProfileApp(profile.userDataPath, serveMode)
+  if (refreshed === null) {
+    return true
+  }
   if (serveMode) {
     markProfileServe()
     void addJobAttribution(profileServeJob(profile.userDataPath).unitPath, profile.bundleId).catch(
