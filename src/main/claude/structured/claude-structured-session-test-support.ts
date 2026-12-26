@@ -159,6 +159,7 @@ export function fakeClaude(
       },
       supportedModels: async () => {
         connection.calls.push({ subtype: 'list_models' })
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test's own route answers in this shape.
         return (routed('list_models') as unknown[] | undefined) ?? []
       },
       setModel: async (model) => {
@@ -178,6 +179,7 @@ export function fakeClaude(
           subtype: 'interrupt',
           params: interruptOptions?.cancelQueued ? { cancelQueued: true } : {}
         })
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test's own route answers in this shape.
         return routed('interrupt', interruptOptions) as
           | Awaited<ReturnType<ClaudeStreamJsonConnection['interrupt']>>
           | undefined

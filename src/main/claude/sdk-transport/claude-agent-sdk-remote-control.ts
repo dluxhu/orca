@@ -25,6 +25,7 @@ export function claudeRemoteControlSurface(
   if (typeof enable !== 'function') {
     return {}
   }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: checked to be a function above; the SDK gives it this signature.
   const call = enable as ClaudeEnableRemoteControl
   return {
     setRemoteControl: (enabled, options) =>
