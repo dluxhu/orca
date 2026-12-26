@@ -1,0 +1,104 @@
+# Fork-only: builds the server-only Linux tarballs from the combined CI tree and from a release
+# branch (all patches, as the macOS app) and proves the Docker image on Linux x64, all before a
+# release is public. publish.sh attaches the tarballs of the release branch's run. The published
+# release then only gets its image (ghcr.io/dluxhu/orca-server:<version>), from its own tarball.
+# See docs/fork/linux-server.md.
+name: Fork server release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Fork release tag to build again and attach, e.g. v1.4.306-dlux.3
+        type: string
+        required: true
+  # Build and smoke only, nothing published.
+  push:
+    branches: ['release/*-dlux.*', 'ci/combined-*']
+
+permissions:
+  contents: read
+
+jobs:
+  tarball:
+    if: github.repository == 'dluxhu/orca' && github.event_name != 'release'
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/orca-server-artifact.yml
+    with:
+      ref: ${{ inputs.tag || github.sha }}
+
+  image:
+    needs: tarball
+    if: needs.tarball.outputs.packed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      packages: write
+    env:
+      TAG: ${{ inputs.tag }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.tag || github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: orca-server-linux-*
+          path: out
+          merge-multiple: true
+      - name: Build the image
+        run: |
+          cp out/orca-server-linux-x64.tar.gz config/docker/orca-server/
+          docker build -t orca-server:smoke config/docker/orca-server
+      - name: Pair with it, run agent CLIs in a worktree, recreate it
+        run: config/docker/orca-server/smoke.sh orca-server:smoke out/orca-server-linux-x64.tar.gz
+      - name: Attach the tarballs to the release
+        if: env.TAG != ''
+        working-directory: out
+        run: |
+          cat orca-server-linux-x64.tar.gz.sha256 orca-server-linux-arm64.tar.gz.sha256 > orca-server-sha256sums.txt
+          sha256sum -c orca-server-sha256sums.txt
+          gh release upload "$TAG" orca-server-linux-x64.tar.gz orca-server-linux-arm64.tar.gz \
+            orca-server-sha256sums.txt --clobber --repo "$GITHUB_REPOSITORY"
+      - name: Push the image
+        if: env.TAG != ''
+        run: &push_image |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          image=ghcr.io/dluxhu/orca-server
+          docker tag orca-server:smoke "$image:${TAG#v}"
+          docker push "$image:${TAG#v}"
+          docker tag orca-server:smoke "$image:latest"
+          docker push "$image:latest"
+          echo "Image: $image:${TAG#v}" >> "$GITHUB_STEP_SUMMARY"
+
+  published-image:
+    if: github.repository == 'dluxhu/orca' && github.event_name == 'release' && contains(github.event.release.tag_name, '-dlux.')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.release.tag_name }}
+          persist-credentials: false
+      - name: Build the image from the release's own tarball
+        working-directory: config/docker/orca-server
+        run: |
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" -p orca-server-linux-x64.tar.gz -p orca-server-sha256sums.txt
+          sha256sum -c --ignore-missing orca-server-sha256sums.txt
+          docker build -t orca-server:smoke .
+      - name: Smoke
+        run: config/docker/orca-server/smoke.sh orca-server:smoke config/docker/orca-server/orca-server-linux-x64.tar.gz
+      - name: Push the image
+        run: *push_image
