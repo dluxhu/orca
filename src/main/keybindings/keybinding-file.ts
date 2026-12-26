@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs'
+import { orcaHomeDir } from '../../shared/app-profiles/app-profile-homes'
 import { join } from 'node:path'
 import {
   findKeybindingConflicts,
@@ -31,7 +32,7 @@ import {
 } from './keybinding-file-parser'
 
 export function getUserKeybindingsPath(homePath: string): string {
-  return join(homePath, '.orca', 'keybindings.json')
+  return join(orcaHomeDir(homePath), 'keybindings.json')
 }
 
 export type KeybindingReadOptions = {
