@@ -9,6 +9,7 @@ import {
   APP_SERVE_FILE,
   ensureAppProfileMarker
 } from '../../shared/app-profiles/app-profile-paths'
+import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../shared/app-lifecycle/launch/single-instance-exit-code'
 import { SERVE_LAUNCHD_LABEL_PREFIX } from '../../shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
 import { isBackgroundLaunch } from '../window/activation/foreground-activation-policy'
 import { getCanonicalUserDataPath } from '../persistence/loading-store/user-data-path'
@@ -17,13 +18,14 @@ import { getDefaultSettings } from '../../shared/orca-profiles/constants'
 import { getAppProfile, type AppProfile } from './app-profile'
 import { healAppProfileAppPath } from '../../cli/app-profiles/app-profile-registry'
 import { serveServiceUnitOf } from '../../cli/app-profiles/app-profile-list'
-import { refreshOutdatedProfileApp } from './app-profile-refresh'
+import { prepareProfileApp } from './app-profile-refresh'
 import {
   addJobAttribution,
   APP_STARTED_SERVE_ENV,
   DEFAULT_APP_ID,
   openProfileInServe,
-  profileServeJob
+  profileServeJob,
+  waitingServePid
 } from './app-profile-serve-start'
 import { markProfileServe } from './app-profile-dock'
 
@@ -82,6 +84,7 @@ export function applyAppProfileSettingsSeed(
     }
     const known = new Set(Object.keys(getDefaultSettings(homedir())))
     const updates = Object.fromEntries(Object.entries(seed).filter(([key]) => known.has(key)))
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the seed holds settings copied from another profile; unknown keys are dropped above.
     store.updateSettings(updates as Partial<GlobalSettings>)
   } catch (error) {
     console.warn('[profiles] the copied settings do not apply:', error)
@@ -99,8 +102,17 @@ export function endsProfileStart(profile: AppProfile | null, serveMode: boolean)
   if (!profile) {
     return endsDefaultAppStart(serveMode)
   }
+  if (serveMode && waitingServePid(profile.userDataPath) !== '') {
+    // The supervisor waits and tries again, and does not count this exit as a crash.
+    console.error('[profile] The server does not start: another one of this profile still starts.')
+    app.exit(SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE)
+    return true
+  }
   // A running server keeps its mapped runtime while the bundle changes.
-  const refreshed = refreshOutdatedProfileApp(profile.userDataPath, serveMode)
+  const refreshed = prepareProfileApp(profile.userDataPath, serveMode)
+  if (refreshed === null) {
+    return true
+  }
   if (serveMode) {
     markProfileServe()
     // A profile always runs as its serve, so its serve checks for updates; loaded late, off the start.

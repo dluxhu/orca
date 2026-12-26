@@ -81,6 +81,7 @@ export async function readServeServicePid(
 function readRuntime(userDataPath: string): { runtime: RuntimeMetadata; writtenAt: number } | null {
   try {
     const path = getRuntimeMetadataPath(userDataPath)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: our own runtime file; the pid is checked below, and a broken file is caught.
     const runtime = JSON.parse(readFileSync(path, 'utf8')) as RuntimeMetadata | undefined
     return typeof runtime?.pid === 'number' && runtime.pid > 0
       ? { runtime, writtenAt: statSync(path).mtimeMs }

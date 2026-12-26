@@ -1,11 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
 const h = vi.hoisted(() => ({ windows: [] as Record<string, ReturnType<typeof vi.fn>>[] }))
 
 vi.mock('electron', () => {
   class BrowserWindow {
     webContents = { send: vi.fn(), isLoadingMainFrame: vi.fn(() => false) }
     constructor(public options: unknown) {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
       h.windows.push(this as unknown as Record<string, ReturnType<typeof vi.fn>>)
     }
     isDestroyed = () => false
@@ -35,6 +37,7 @@ describe('openProfileManagerWindow', () => {
   it('asks for the New dialog by the URL hash of a new window, and by an event to an open one', () => {
     openProfileManagerWindow({ startNew: true })
     expect(h.windows).toHaveLength(1)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
     const [window] = h.windows as unknown as {
       loadFile: ReturnType<typeof vi.fn>
       webContents: { send: ReturnType<typeof vi.fn> }
@@ -50,6 +53,7 @@ describe('openProfileManagerWindow', () => {
   })
 
   it('loads a window that still loads again with the hash, so New profile… is not lost', () => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
     const window = h.windows[0] as unknown as {
       loadFile: ReturnType<typeof vi.fn>
       webContents: { send: ReturnType<typeof vi.fn>; isLoadingMainFrame: ReturnType<typeof vi.fn> }
@@ -66,6 +70,7 @@ describe('openProfileManagerWindow', () => {
 
   it('loads the page and the preload from the app path, also from a bundler chunk', () => {
     // The window of the first test.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
     const window = h.windows[0] as unknown as {
       options: { webPreferences: { preload: string } }
       loadFile: ReturnType<typeof vi.fn>

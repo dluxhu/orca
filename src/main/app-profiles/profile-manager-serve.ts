@@ -8,6 +8,7 @@ import type {
   AppProfileReply,
   AppProfileRow
 } from '../../shared/app-profiles/app-profile-rules'
+import { errorMessage } from '../../shared/errors/error-message'
 import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { readPidFile } from '../../cli/app-profiles/app-profile-list'
 import { DEFAULT_APP_ID, startProfileServe } from './app-profile-serve-start'
@@ -74,7 +75,7 @@ export async function changeProfileServe(
   try {
     await (deps.quitCompletely ?? askQuitCompletely)(row.appPath)
   } catch (error) {
-    return { ok: false, error: { message: error instanceof Error ? error.message : String(error) } }
+    return { ok: false, error: { message: errorMessage(error) } }
   }
   return { ok: true, result: { id: row.id, pid } }
 }

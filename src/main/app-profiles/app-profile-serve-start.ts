@@ -1,7 +1,15 @@
 // A profile always runs as its `orca serve`; the profile app only opens a window in it. The
 // default app does the same on macOS (dlux, item 82). See docs/fork/profiles-design.md, section 4.
 import { runProcessSync, spawnProcess } from '@orca/process-host'
-import { existsSync, mkdirSync, openSync, readFileSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  readlinkSync,
+  statSync
+} from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -22,18 +30,20 @@ export const APP_STARTED_SERVE_ENV = 'ORCA_APP_STARTED_SERVE'
 /** The default app in the shape of a profile: id `default`, and the default app's userData. */
 export const DEFAULT_APP_ID = 'default'
 
-// Waits up to 30 s until a new serve has written the runtime file, then opens the app, whose start
-// hands its window request to that serve. $0 bundle, $1 runtime file, $2 the pid in it before, then
-// the arguments for that start.
+// Waits until a new serve has written the runtime file, then opens the app, whose start hands its
+// window request to that serve. $0 bundle, $1 runtime file, $2 the pid in it before, $3 a process
+// to wait for: when it ends, the app starts as if it was just opened. $4 empty: wait at most 30 s.
+// Then the arguments for that start.
 export const OPEN_WHEN_SERVING_SCRIPT = [
-  'i=0',
-  'while [ $i -lt 150 ]; do',
+  `i=0; started=${SERVE_STARTED_ARG}`,
+  'while [ $i -lt 150 ] || [ -n "$4" ]; do',
   '  p=$(grep -o \'"pid": *[0-9]*\' "$1" 2>/dev/null | head -1 | grep -o \'[0-9]*$\')',
   '  if [ -n "$p" ] && [ "$p" != "$2" ] && kill -0 "$p" 2>/dev/null; then break; fi',
+  '  if [ -n "$3" ] && ! kill -0 "$3" 2>/dev/null; then started=; break; fi',
   '  sleep 0.2; i=$((i+1))',
   'done',
-  'shift 2',
-  `exec /usr/bin/open -n "$0" --args ${SERVE_STARTED_ARG} "$@"`
+  'shift 4',
+  'exec /usr/bin/open -n "$0" --args $started "$@"'
 ].join('\n')
 
 export type ProfileServeJob = {
@@ -67,6 +77,30 @@ function runtimePid(userDataPath: string): string {
     const raw: unknown = JSON.parse(readFileSync(getRuntimeMetadataPath(userDataPath), 'utf8'))
     const pid = typeof raw === 'object' && raw !== null && 'pid' in raw ? raw.pid : null
     return typeof pid === 'number' ? String(pid) : ''
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * The serve that holds this userData but does not answer yet: it starts, or macOS asks it for the
+ * Keychain password. '' when there is none. A lock request would hang on it, and Chromium then
+ * kills it after 20 seconds.
+ */
+export function waitingServePid(userDataPath: string): string {
+  try {
+    // Chromium's lock: a link to `<host>-<pid>`.
+    const lock = join(userDataPath, 'SingletonLock')
+    const pid = /-(\d+)$/.exec(readlinkSync(lock))?.[1] ?? ''
+    const { stdout } = runProcessSync({ program: '/bin/ps', args: ['-o', 'comm=', '-p', pid] })
+    // The full path: every profile has the same executable name, and a pid is used again.
+    if (pid === '' || stdout.trim() !== process.execPath) {
+      return ''
+    }
+    // A runtime file that is newer than the lock is from this process, or from its backend.
+    const runtime = getRuntimeMetadataPath(userDataPath)
+    const answers = existsSync(runtime) && statSync(runtime).mtimeMs >= lstatSync(lock).mtimeMs
+    return answers ? '' : pid
   } catch {
     return ''
   }
@@ -164,7 +198,10 @@ export function openProfileInServe(
   const job = profileServeJob(profile.userDataPath, homedir(), isDefault)
   // The restarted job runs the new bundle while someone is at the screen for its one Keychain prompt.
   const restarted = restart && (deps.launchctl ?? launchctl)(['kickstart', '-k', job.target])
-  if (!restarted) {
+  const waiting = restarted ? '' : waitingServePid(profile.userDataPath)
+  // The 30 s of the first wait are over: say what holds the window, and wait as long as it takes.
+  const waitsLong = waiting !== '' && process.argv.includes(SERVE_STARTED_ARG)
+  if (!restarted && waiting === '') {
     // A serve that holds the profile gets this start's request and opens the window.
     // shortcut: a serve started by hand keeps an old bundle until it starts again; restart it then.
     if (!app.requestSingleInstanceLock()) {
@@ -208,11 +245,22 @@ export function openProfileInServe(
         bundle,
         getRuntimeMetadataPath(profile.userDataPath),
         before,
+        waiting,
+        waitsLong ? 'long' : '',
         ...forwardedArgs(opened)
       ],
       detached: true,
       stdio: 'ignore'
     }).unref()
+    if (waitsLong) {
+      dialog.showMessageBoxSync({
+        type: 'info',
+        message: `${isDefault ? 'Orca' : profile.id}: the server is still starting`,
+        detail:
+          'macOS may be asking for your Keychain password. Answer that question. ' +
+          'The window then opens by itself.'
+      })
+    }
     app.exit(0)
   })
   return true

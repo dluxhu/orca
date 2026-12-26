@@ -311,8 +311,6 @@ export function getAppMenuQuitHandlers(): AppMenuQuitHandlers {
     : { onQuit: quitFromUserCommand }
 }
 
-export { createSystemTrayDeferred, syncMacMenuBarIcon } from './main-window-tray-icon'
-
 export {
   sendOpenCrashReport,
   sendOpenFeatureTour,

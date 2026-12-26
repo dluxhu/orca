@@ -37,6 +37,7 @@ import {
   writeRegistry
 } from './app-profile-registry'
 import { removePreRefreshLeftovers } from './app-profile-bundle-refresh'
+import { isHandoffPending } from './app-profile-keychain-handoff'
 
 export type EditAppProfileOptions = {
   id: string
@@ -230,7 +231,10 @@ function renameLocked(
       // A previous bundle of a refresh must not come back under the old name. Cleanup only: a
       // failure does not undo the rename.
       try {
-        removePreRefreshLeftovers(dirname(newPath), entry.id)
+        // While a Keychain handoff waits, only the previous build opens the saved logins.
+        if (!isHandoffPending(entry.userDataPath)) {
+          removePreRefreshLeftovers(dirname(newPath), entry.id)
+        }
       } catch (error) {
         console.warn('[profiles] cannot remove a previous bundle:', error)
       }

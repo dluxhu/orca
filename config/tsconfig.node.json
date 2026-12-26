@@ -31,6 +31,7 @@
     "../src/cli/app-profiles/app-profile-registry.ts",
     // The main process refreshes app profile bundles with the CLI's code (app-profile-refresh.ts).
     "../src/cli/app-profiles/app-profile-bundle-refresh.ts",
+    "../src/cli/app-profiles/app-profile-keychain-handoff.ts",
     "../src/cli/app-profiles/app-profile-bundle.ts",
     "../src/cli/app-profiles/app-profile-create.ts",
     "../src/cli/runtime/serve/updates/mac-app-update-bundle.ts",

@@ -14,6 +14,7 @@ import {
   type AppProfileRow,
   type AppProfilesState
 } from '../../../../shared/app-profiles/app-profile-rules'
+import { errorMessage } from '../../../../shared/errors/error-message'
 import { ProfileFormDialog, type ProfileForm } from './ProfileFormDialog'
 import { ProfileRemoveForm } from './ProfileRemoveForm'
 import { ProfileRow } from './ProfileRow'
@@ -83,7 +84,7 @@ export function ProfileManager(): React.JSX.Element {
           setState(next)
           setReadError(null)
         },
-        (error: unknown) => setReadError(error instanceof Error ? error.message : String(error))
+        (error: unknown) => setReadError(errorMessage(error))
       )
     } while (again.current)
     loading.current = false
