@@ -29,6 +29,7 @@ import {
   botItemMailImages,
   botItemMailWithoutExpiredImages
 } from '../../../bots/bot-items-mail-text'
+import { botItemMailMentionNote } from '../../../bots/bot-item-mail-mentions'
 import type { BotItemMail } from '../../../bots/bot-items-schema'
 import { isBotItemChatQuestion, type BotItemChatQuestion } from '../../../bots/bot-items-input'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -134,6 +135,28 @@ async function claimItemMailUploads(
   }
 }
 
+/** The note for the bots the owner mentions, as chat words it; the mail goes without one that fails. */
+async function ownerMentionNote(
+  runtime: OrcaRuntimeService,
+  owed: BotItemMail,
+  sessionId: string
+): Promise<string | null> {
+  try {
+    return await botItemMailMentionNote(
+      runtime.botItems.openedStore(),
+      owed.changes,
+      async (message) => {
+        await runtime.ensureStructuredAgentSessionHost()
+        const context = getStructuredAgentSessionHost()?.deps.turnContext
+        return (await context?.mentions?.(sessionId, message)) ?? null
+      }
+    )
+  } catch (error) {
+    console.warn('[bots] could not describe the bots an item comment mentions', error)
+    return null
+  }
+}
+
 const notedSelfEchoes = new WeakMap<object, Set<number>>()
 
 function isSameBotSelfEcho(botId: string, changes: BotItemMail['changes']): boolean {
@@ -184,6 +207,11 @@ export async function sendBotItemMail(
   }
   let { chatId, sessionId } = await mailRecipient(runtime, bot, owed)
   if (!selfEcho) {
+    const mentionNote = await ownerMentionNote(runtime, owed, sessionId)
+    if (mentionNote) {
+      // The recipient can have changed while the note was read.
+      ;({ chatId, sessionId } = await mailRecipient(runtime, bot, owed))
+    }
     const expired = new Set<string>()
     const comment = owed.changes.find(
       ({ event }) => ownerCommentAttachmentBody(event) !== null
@@ -255,9 +283,13 @@ export async function sendBotItemMail(
       to,
       type: 'status',
       subject: mail.subject,
-      body: expired.size
-        ? `${delivered.body}\n\n[Orca: Some of the owner's attachments expired before delivery.]`
-        : delivered.body,
+      body: [
+        delivered.body,
+        ...(expired.size
+          ? ["[Orca: Some of the owner's attachments expired before delivery.]"]
+          : []),
+        ...(mentionNote ? [mentionNote] : [])
+      ].join('\n\n'),
       payload,
       orcaAuthored: 'item-mail'
     })
