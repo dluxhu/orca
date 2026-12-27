@@ -2,6 +2,8 @@
  * A bot goes to another computer and back by files alone. This desktop (A) exports it from its
  * settings, encrypted; a headless server (B) that A never paired imports it with `orca bot import`,
  * and its chat goes on there; B exports it again and A imports that file from New bot's menu.
+ * A closed chat arrives closed, and a Look around run the file holds as a plain chat (an older
+ * export's) stays out.
  * Then the other three kinds of file: everything without a key, and the basics of #73713 with a key
  * and without one, over one request's size, with a second import that keeps edits.
  * Both agents are the repo's stream-json Claude stub, so no real agent or account is touched.
@@ -28,6 +30,7 @@ import {
   type ElectronApplication,
   type Page
 } from '@stablyai/playwright-test'
+import { structuredAgentSessionCreateParams } from '../../../../src/shared/agent-session/lifecycle/operations/structured-agent-session-create'
 import { createStructuredAgentSessionOperationId } from '../../../../src/shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { structuredAgentSessionMessageSendMutation } from '../../../../src/shared/agent-session/requests/structured-agent-session-send-mutation'
 import { test } from '../../desktop/electron-fixtures/orca-app'
@@ -36,7 +39,13 @@ import { getOrcaElectronLaunchArgs } from '../../desktop/electron-fixtures/elect
 import { stopServeElectronAppForE2E } from '../../desktop/electron-fixtures/electron-process-shutdown'
 import { getE2ECompletedOnboardingProfile } from '../../desktop/electron-fixtures/e2e-completed-onboarding-profile'
 
-type Bot = { id: string; name: string; folder: string; chatSessionId: string | null }
+type Bot = {
+  id: string
+  name: string
+  folder: string
+  folderWorkspaceId: string
+  chatSessionId: string | null
+}
 type Computer = { userData: string; home: string; launches: string }
 type Item = { number: number; title: string; status: string }
 
@@ -239,18 +248,43 @@ test('a bot goes to another computer and back in files', async ({
     }
     const bucket = path.join(a.home, '.claude', 'projects', homeA.replace(/[^A-Za-z0-9]/g, '-'))
     mkdirSync(bucket, { recursive: true })
-    writeFileSync(
-      path.join(bucket, `${conversation}.jsonl`),
-      `${JSON.stringify({
-        type: 'user',
-        sessionId: conversation,
-        cwd: homeA,
-        uuid: randomUUID(),
-        parentUuid: null,
-        timestamp: new Date().toISOString(),
-        message: { role: 'user', content: 'Remember the blue notebook.' }
-      })}\n`
+    const writeTranscript = (id: string, asked: string) =>
+      writeFileSync(
+        path.join(bucket, `${id}.jsonl`),
+        `${JSON.stringify({
+          type: 'user',
+          sessionId: id,
+          cwd: homeA,
+          uuid: randomUUID(),
+          parentUuid: null,
+          timestamp: new Date().toISOString(),
+          message: { role: 'user', content: asked }
+        })}\n`
+      )
+    writeTranscript(conversation, 'Remember the blue notebook.')
+    // Two more chats: one the owner closed, and one this Orca doesn't know as a Look around run.
+    const resumedChat = async (asked: string) => {
+      const ids = { chat: randomUUID(), conversation: randomUUID() }
+      writeTranscript(ids.conversation, asked)
+      await onA(
+        'agentSession.create',
+        structuredAgentSessionCreateParams({
+          sessionId: ids.chat,
+          worktree: `id:folder:${atlas.folderWorkspaceId}`,
+          agent: 'claude',
+          resumeFrom: { providerSessionId: ids.conversation },
+          randomUuid: randomUUID
+        })
+      )
+      return ids
+    }
+    const closedChat = await resumedChat('Plan the week')
+    const lookRun = await resumedChat(
+      'Look around: find what is waiting on your owner and suggest up to 3 next steps.'
     )
+    await expect(
+      onA('bots.chats.close', { bot: atlas.id, chatIds: [closedChat.chat] })
+    ).resolves.toMatchObject({ chats: [{ status: 'closed' }] })
     mkdirSync(path.join(homeA, 'memory'), { recursive: true })
     writeFileSync(path.join(homeA, 'memory', 'people.md'), '- Kim likes tea\n')
     const picture = Buffer.alloc(2_000_000, 7)
@@ -351,6 +385,16 @@ test('a bot goes to another computer and back in files', async ({
         .filter((automation) => automation.bot?.botId === copy.id)
         .map(({ name, enabled }) => ({ name, enabled }))
     ).toEqual([{ name: 'Morning digest', enabled: false }])
+
+    const { chats: chatsOnB } = await onB<{ chats: { home: boolean; closed: boolean }[] }>(
+      'bots.chats',
+      { botId: copy.id, all: true }
+    )
+    expect(chatsOnB.filter((entry) => !entry.home)).toEqual([
+      expect.objectContaining({ closed: true })
+    ])
+    expect(transcript(b, closedChat.conversation)).toHaveLength(1)
+    expect(transcript(b, lookRun.conversation)).toEqual([])
 
     // Its Home Chat goes on: the agent is resumed on the same conversation, whose file came along.
     expect(transcript(b, conversation)).toHaveLength(1)
@@ -492,8 +536,8 @@ test('a bot goes to another computer and back in files', async ({
     await keyField.fill(readFileSync(backKey, 'utf8').trim())
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Import Atlas?' }).locator('span')).toBeFocused()
-    // The conversation is still this computer's own Atlas's, so the preview says it stays behind.
-    await expect(page.getByText('already continues it')).toBeVisible()
+    // The conversations are still this computer's own Atlas's, so the preview says they stay behind.
+    await expect(page.getByText('already continues it')).toHaveCount(2)
     await page.screenshot({ path: testInfo.outputPath('import-preview.png') })
     await page.getByRole('button', { name: 'Import', exact: true }).click()
     await expect(page.getByRole('alert')).toContainText('Another bot already has that name.')
@@ -508,7 +552,7 @@ test('a bot goes to another computer and back in files', async ({
     await onB('bots.delete', { botId: copy.id, deleteFolder: true })
     const restored = orca(b, ['bot', 'import', sealed, '--key-file', keyFile])
     expect(restored.status, restored.text).toBe(0)
-    expect(restored.text).toContain('Chats: 1')
+    expect(restored.text).toContain('Chats: 2')
     const again = (await onB<{ bots: Bot[] }>('bots.list', {})).bots.find(
       (bot) => bot.name === 'Atlas'
     )!
