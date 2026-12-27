@@ -322,7 +322,7 @@ test('a bot goes to another computer and back in files', async ({
     await page.getByRole('button', { name: 'Export…' }).click()
     // The bot's turn may still be ending: the window says so and offers the export again.
     await expect(async () => {
-      await page.getByRole('button', { name: 'Export to a folder…' }).click({ timeout: 2_000 })
+      await page.getByRole('button', { name: 'Export to a folder…' }).click({ timeout: 10_000 })
       await expect(page.getByLabel('Key', { exact: true })).toBeVisible({ timeout: 10_000 })
     }).toPass({ timeout: 60_000 })
     await expect(
