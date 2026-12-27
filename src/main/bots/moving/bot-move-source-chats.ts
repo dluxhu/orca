@@ -9,6 +9,7 @@ import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { findBotMoveChatFile } from './bot-move-source-chat-files'
 import { botHomeFolder } from '../bot-home'
+import { isBotBackgroundRun } from '../automations/bot-background-run-records'
 import { isBotOwnChat } from '../bot-own-chat'
 import type { BotMovePackageEntry } from './bot-move-package'
 import { botMoveCodexRolloutPath, readCodexChatRollouts } from './bot-move-codex-chats'
@@ -51,11 +52,15 @@ async function folderEntries(folder: string, prefix: string): Promise<BotMovePac
   return entries
 }
 
-/** The bot's own chats on an agent a move carries, each with its files as the package holds them. */
+/** The bot's own chats on an agent a move carries, each with its files as the package holds them;
+ *  never its Look around and Tidy-up runs, which the new bot's record wouldn't know as runs. */
 export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: Bot) {
   const home = botHomeFolder(bot)
   const found: (Omit<BotMoveChat, 'home'> & { files: BotMovePackageEntry[] })[] = []
   for (const record of botMoveBotChats(runtime, bot)) {
+    if (isBotBackgroundRun(runtime.lookAround, record)) {
+      continue
+    }
     const nativeId = record.providerHandleChain.at(-1)?.handle.nativeId
     const agent = record.provider
     // Another agent's chats start fresh on the new computer, and the new bot adopts only chats on
