@@ -7,8 +7,10 @@ import type { Bot } from '../../../shared/bot-types'
 import { botOfHomeWorkspace } from '../../../shared/bots/bot-homes'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
+import { sessionTabPlaceCheck } from '../../runtime/orchestration/mailbox/routing/structured-session-mail-address'
 import { findBotMoveChatFile } from './bot-move-source-chat-files'
 import { botHomeFolder } from '../bot-home'
+import { isBotBackgroundRun } from '../automations/bot-background-run-records'
 import { isBotOwnChat } from '../bot-own-chat'
 import type { BotMovePackageEntry } from './bot-move-package'
 import { botMoveCodexRolloutPath, readCodexChatRollouts } from './bot-move-codex-chats'
@@ -51,11 +53,17 @@ async function folderEntries(folder: string, prefix: string): Promise<BotMovePac
   return entries
 }
 
-/** The bot's own chats on an agent a move carries, each with its files as the package holds them. */
+/** The bot's own chats on an agent a move carries, each with its files as the package holds them;
+ *  never its Look around and Tidy-up runs, which the new bot's record wouldn't know as runs. */
 export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: Bot) {
   const home = botHomeFolder(bot)
+  const store = readAgentSessionRecordStore()
+  const placeOf = store && sessionTabPlaceCheck(store)
   const found: (Omit<BotMoveChat, 'home'> & { files: BotMovePackageEntry[] })[] = []
   for (const record of botMoveBotChats(runtime, bot)) {
+    if (isBotBackgroundRun(runtime.lookAround, record)) {
+      continue
+    }
     const nativeId = record.providerHandleChain.at(-1)?.handle.nativeId
     const agent = record.provider
     // Another agent's chats start fresh on the new computer, and the new bot adopts only chats on
@@ -68,7 +76,13 @@ export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: B
       continue
     }
     const { path, ...ids } = file
-    const chat = { sessionId: record.sessionId, agent, ...ids }
+    const place = placeOf?.(record.sessionId) ?? 'tab'
+    const chat = {
+      sessionId: record.sessionId,
+      agent,
+      ...ids,
+      ...(place === 'tab' ? {} : { place })
+    }
     if (agent === 'codex') {
       // A fork whose parent is gone can't be continued: its chat starts fresh, as an unfound one does.
       const rollouts = await readCodexChatRollouts(path).catch(() => null)

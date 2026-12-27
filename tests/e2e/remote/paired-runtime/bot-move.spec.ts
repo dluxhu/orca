@@ -3,7 +3,8 @@
  * headless server (B). The owner presses Move on the card in A's bot's chat; the new bot on B
  * proposes a channel and the owner presses its card, opened in this same window over the pairing;
  * the package is carried over the Orca connection itself and unpacked on B, with the bot's scheduled
- * automation made again there, turned off. A second move is cancelled from its
+ * automation made again there, turned off; a closed chat arrives closed, and a Look around run the
+ * package holds as a plain chat (an older pack's) doesn't arrive as one. A second move is cancelled from its
  * card, which deletes the new bot before the old one works again. Both agents are the repo's
  * stream-json Claude stub, so no real agent or account is touched.
  */
@@ -11,6 +12,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
 import {
   _electron as electron,
   expect,
@@ -19,6 +21,7 @@ import {
 } from '@stablyai/playwright-test'
 import { test } from '../../desktop/electron-fixtures/orca-app'
 import { stopServeElectronAppForE2E } from '../../desktop/electron-fixtures/electron-process-shutdown'
+import { structuredAgentSessionCreateParams } from '../../../../src/shared/agent-session/lifecycle/operations/structured-agent-session-create'
 import { getOrcaElectronLaunchArgs } from '../../desktop/electron-fixtures/electron-launch-args'
 import { getE2ECompletedOnboardingProfile } from '../../desktop/electron-fixtures/e2e-completed-onboarding-profile'
 import { createElectronHomeIsolation } from '../../desktop/electron-fixtures/electron-home-isolation'
@@ -28,6 +31,7 @@ type Bot = {
   name: string
   paused: boolean
   folder: string
+  folderWorkspaceId: string
   chatSessionId: string | null
   move?: { id: string; role: 'old' | 'moving'; step?: string; keep?: true }
 }
@@ -148,6 +152,48 @@ async function onB<T>(
   ) as Promise<T>
 }
 
+/** A chat of the bot's on this desktop, resumed from a Claude transcript that opens with `prompt`. */
+async function resumedChat(
+  page: Page,
+  paths: { home: string; userData: string },
+  bot: Bot,
+  prompt: string
+): Promise<string> {
+  const cwd = path.join(paths.userData, 'bots', bot.folder)
+  const providerSessionId = randomUUID()
+  const turn = (role: 'user' | 'assistant', text: string, parentUuid: string | null) => ({
+    type: role,
+    uuid: randomUUID(),
+    parentUuid,
+    sessionId: providerSessionId,
+    cwd,
+    timestamp: '2026-12-01T09:00:00.000Z',
+    message: { role, content: [{ type: 'text', text }] }
+  })
+  const asked = turn('user', prompt, null)
+  const project = path.join(paths.home, '.claude', 'projects', cwd.replace(/[^a-zA-Z0-9]/g, '-'))
+  mkdirSync(project, { recursive: true })
+  writeFileSync(
+    path.join(project, `${providerSessionId}.jsonl`),
+    [asked, turn('assistant', 'Done.', asked.uuid)]
+      .map((line) => `${JSON.stringify(line)}\n`)
+      .join('')
+  )
+  const sessionId = randomUUID()
+  await local(
+    page,
+    'agentSession.create',
+    structuredAgentSessionCreateParams({
+      sessionId,
+      worktree: `id:folder:${bot.folderWorkspaceId}`,
+      agent: 'claude',
+      resumeFrom: { providerSessionId },
+      randomUuid: randomUUID
+    })
+  )
+  return sessionId
+}
+
 /** Opens a bot's chat the way its owner does: its row in the sidebar's Bots list. */
 async function openBotChat(page: Page, name: string): Promise<void> {
   // An unread row's name starts with a hidden "Unread:".
@@ -158,7 +204,8 @@ async function openBotChat(page: Page, name: string): Promise<void> {
 }
 
 test('a bot moves to a paired computer by its cards, and a second move is cancelled from its card', async ({
-  orcaPage: page
+  orcaPage: page,
+  electronApp
 }) => {
   // Two Orcas start, pair and move two bots: well past the default per-test timeout.
   test.setTimeout(300_000)
@@ -202,6 +249,28 @@ test('a bot moves to a paired computer by its cards, and a second move is cancel
       dtstart: Date.now(),
       enabled: true
     })
+    // Two chats: one the owner closed, and one this Orca doesn't know as a Look around run.
+    const paths = await electronApp.evaluate(({ app }) => ({
+      home: app.getPath('home'),
+      userData: app.getPath('userData')
+    }))
+    const closedChat = await resumedChat(page, paths, mover, 'Plan the week')
+    const lookRun = await resumedChat(
+      page,
+      paths,
+      mover,
+      'Look around: find what is waiting on your owner and suggest up to 3 next steps.'
+    )
+    await expect(
+      local(page, 'bots.chats.close', { bot: mover.id, chatIds: [closedChat] })
+    ).resolves.toMatchObject({ chats: [{ status: 'closed' }] })
+    const { chats: chatsOnA } = await local<{ chats: { id: string; closed: boolean }[] }>(
+      page,
+      'bots.chats',
+      { botId: mover.id, all: true }
+    )
+    expect(chatsOnA.find((chat) => chat.id === closedChat)?.closed).toBe(true)
+    expect(chatsOnA.find((chat) => chat.id === lookRun)?.closed).toBe(false)
     await local(page, 'bots.move.propose', { bot: 'mover', to: 'host-b' })
 
     // The owner presses Move on the card in the bot's chat.
@@ -268,6 +337,15 @@ test('a bot moves to a paired computer by its cards, and a second move is cancel
       readFileSync(path.join(inbox, 'package.orcamove')).equals(readFileSync(packed.path))
     ).toBe(true)
     await onB(page, environmentId, 'bots.move.owner', { action: 'unpack', botId: newBot.id })
+    const { chats: chatsOnB } = await onB<{ chats: { home: boolean; closed: boolean }[] }>(
+      page,
+      environmentId,
+      'bots.chats',
+      { botId: newBot.id, all: true }
+    )
+    expect(chatsOnB.filter((chat) => !chat.home)).toEqual([
+      expect.objectContaining({ closed: true })
+    ])
     const { automations: onBAutomations } = await onB<{
       automations: { name: string; enabled: boolean; bot?: { botId: string } }[]
     }>(page, environmentId, 'automation.list', {})

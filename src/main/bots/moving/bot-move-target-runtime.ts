@@ -14,8 +14,7 @@ import {
 import type { Bot } from '../../../shared/bot-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from '../bot-home'
-import { closeBotSession, runtimeBotChats, startBotSession } from '../bot-chat-session'
-import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
+import { closeBotSession, runtimeBotChats } from '../bot-chat-session'
 import { BOT_AVATAR_FILE } from '../../../shared/bot-avatar'
 import {
   EMPTY_BOT_MOVE_UNPACKING,
@@ -29,7 +28,8 @@ import { BotMovePackageError } from './bot-move-package'
 import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable-file-write'
 import { BotMoveChatsSchema } from './bot-move-chats'
 import { publishBotMoveChat, unpublishBotMoveChat } from './bot-move-chat-publish'
-import { noteBotMoveChatJournal } from './bot-move-chat-journal-runtime'
+import { adoptBotMoveChat } from './bot-move-chat-adopt'
+import { isCarriedBackgroundRun } from './bot-move-background-runs'
 import { botMoveInboxReceived, receiveBotMoveChunk } from './bot-move-orca-carry'
 import {
   botMoveChatPlacements,
@@ -171,6 +171,9 @@ async function unpack(
     const roots = botMoveChatRootsHere()
     // A chat on another agent than the bot's can't be adopted as the bot's: it starts fresh.
     for (const chat of carried.chats.filter((entry) => entry.agent === bot.agent)) {
+      if (!chat.home && (await isCarriedBackgroundRun(staging, chat))) {
+        continue
+      }
       const placements = await botMoveChatPlacements(runtime, chat, home, roots)
       if (!placements) {
         continue
@@ -192,14 +195,8 @@ async function unpack(
       await layKimiIndexLine(chat, home, roots)
       const sessionId = randomUUID()
       await record({ chats: [...done.chats, sessionId] })
-      await startBotSession(runtime, bot, {
-        sessionId,
-        actsFor: { actsFor: [...OWNER_ACTS_FOR] },
-        resumeFrom: { providerSessionId: chat.providerSessionId }
-      })
-      await noteBotMoveChatJournal(runtime, {
+      await adoptBotMoveChat(runtime, bot, chat, {
         staging,
-        oldSessionId: chat.sessionId,
         sessionId,
         source: state.sourceName,
         home,

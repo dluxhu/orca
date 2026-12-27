@@ -53,6 +53,9 @@ export const BotMoveChatSchema = lazyZodSchema(() =>
     /** The agent's own conversation id (Claude's and Droid's transcript file name). */
     providerSessionId: z.string().regex(/^[A-Za-z0-9_-]{1,200}$/),
     home: z.boolean(),
+    /** A chat with no tab: closed, or working in the background. Absent: in a tab, or a package from
+     *  before this was carried. */
+    place: z.enum(['background', 'closed']).optional(),
     /** Absent in a package from the first builds, which carried Claude's only. */
     agent: z.enum(BOT_MOVE_CHAT_AGENTS).default('claude'),
     /** Codex: each rollout the chat reads, its own first, by its path in Codex's home. */

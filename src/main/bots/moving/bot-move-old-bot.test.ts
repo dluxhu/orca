@@ -95,6 +95,7 @@ describe('the old bot', () => {
     expect(botMovedRefusalText('reviewer (old)', { ...old, peer: "Joe's Mac" })).toContain(
       `--on "Joe's Mac".`
     )
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
     const bot = { id: 'b', name: 'reviewer', members: [] } as unknown as Bot
     expect(applyBotUpdates(bot, { move: old }).move).toEqual(old)
     expect(() => applyBotUpdates(bot, { move: { ...old, peer: '' } })).toThrow(BotMoveStateError)

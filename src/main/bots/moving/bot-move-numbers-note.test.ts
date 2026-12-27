@@ -55,6 +55,7 @@ describe('the moved bot’s numbers note', () => {
   })
 
   it('goes with the rest when a failed unpack resets the home', async () => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
     const bot = {
       id: 'bot-1',
       name: 'Reviewer',
