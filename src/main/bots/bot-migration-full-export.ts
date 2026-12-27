@@ -7,6 +7,7 @@ import { ZodError } from 'zod'
 import type { Bot } from '../../shared/bot-types'
 import type { BotFullExportResult } from '../../shared/bots/bot-migration-full'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
+import { isBotBackgroundRun } from './automations/bot-background-run-records'
 import { botTurns } from './bot-automation-sessions'
 import { botHomeFolder } from './bot-home'
 import { rewoundCodexThreads } from './bot-migration-full-codex'
@@ -161,7 +162,10 @@ export async function exportFullBot(
     work: await runtime.botWork.moveStore().exportMoveRows(bot.id),
     leftOut: [
       ...ownChats
-        .filter((record) => !carriedChats.has(record.sessionId))
+        .filter(
+          (record) =>
+            !carriedChats.has(record.sessionId) && !isBotBackgroundRun(runtime.lookAround, record)
+        )
         .map(
           (record) =>
             `Chat ${record.conversationName ? `"${record.conversationName}"` : record.sessionId}: ${

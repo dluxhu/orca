@@ -25,18 +25,15 @@ export type BotFullImportChatDeps = {
   ) => Promise<{ source: string; destination: string }[] | null>
   /** Files an agent needs beside the conversation itself (Kimi's index line). */
   placed: (chat: BotMoveChat, home: string) => Promise<void>
-  adopt: (bot: Bot, sessionId: string, providerSessionId: string) => Promise<void>
+  /** Opens the placed conversation as the bot's chat, in its old place, with a note of Orca's own
+   *  entries of the old chat. */
+  adopt: (
+    bot: Bot,
+    chat: BotMoveChat,
+    to: { staging: string; sessionId: string; source: string; home: string; moveId: string }
+  ) => Promise<void>
   /** Takes an adopted chat back, so its conversation can be adopted again. */
   forget: (sessionId: string) => Promise<void>
-  /** Lays Orca's own entries of the old chat in the new one as a note. */
-  note: (input: {
-    staging: string
-    oldSessionId: string
-    sessionId: string
-    source: string
-    home: string
-    moveId: string
-  }) => Promise<void>
   /** The bot's Home Chat, made when the file had none. */
   ensureHome: (bot: Bot) => Promise<string>
 }
@@ -142,10 +139,8 @@ export async function bringFullImportChat(
     await deps.placed(chat, to.home)
     const sessionId = randomUUID()
     undo.push(() => deps.forget(sessionId))
-    await deps.adopt(to.bot, sessionId, chat.providerSessionId)
-    await deps.note({
+    await deps.adopt(to.bot, chat, {
       staging: to.staging,
-      oldSessionId: chat.sessionId,
       sessionId,
       source: to.source,
       home: to.home,

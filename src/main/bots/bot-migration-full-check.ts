@@ -1,8 +1,12 @@
 // What a full export may ask of this computer beyond the shape of its records. Checked without trusting
 // the file: its key is optional, so anyone may have edited it.
-import { createReadStream } from 'node:fs'
 import { join } from 'node:path'
 import { AutomationCreate } from '../../shared/rpc-contract/automations/automation-params'
+import {
+  isZstdTranscriptPath,
+  ZstdTranscriptSizeLimitError
+} from '../native-chat/transcript-streaming/transcript-zstd-decompression'
+import { historyStream } from './bot-migration-full-codex'
 import { botMoveAutomationInput, type BotMoveAutomation } from './moving/bot-move-automations'
 import {
   botMoveChatDestination,
@@ -16,7 +20,7 @@ const MAX_CHAT_PIECE_BYTES = 32 * 1024 * 1024
 
 async function hasLongLine(path: string): Promise<boolean> {
   let line = 0
-  for await (const chunk of createReadStream(path)) {
+  for await (const chunk of historyStream(path)) {
     const bytes: Buffer = chunk
     const first = bytes.indexOf(10)
     if (line + (first === -1 ? bytes.length : first) > MAX_CHAT_PIECE_BYTES) {
@@ -31,7 +35,7 @@ async function hasLongLine(path: string): Promise<boolean> {
 /** Why a carried chat can't come in; null when it can. */
 export async function fullExportChatProblem(
   chat: BotMoveChat,
-  from: { agent: string; staging: string; manifest: BotMovePackageManifest }
+  from: { agent: string; staging: string; manifest: Pick<BotMovePackageManifest, 'files'> }
 ): Promise<string | null> {
   if (chat.agent !== from.agent) {
     return `it is on ${chat.agent}, not on the bot's own agent`
@@ -51,11 +55,14 @@ export async function fullExportChatProblem(
   const files = from.manifest.files.filter((file) =>
     file.path.startsWith(`chat/${chat.sessionId}/`)
   )
-  for (const { path } of files.filter((file) => file.size > MAX_CHAT_PIECE_BYTES)) {
-    if (
-      path.endsWith('.json') ||
-      (path.endsWith('.jsonl') && (await hasLongLine(join(from.staging, ...path.split('/')))))
-    ) {
+  for (const { path, size } of files) {
+    const at = join(from.staging, ...path.split('/'))
+    const long = isZstdTranscriptPath(path)
+      ? // A damaged one is read as far as it goes; one without an end would fill the memory.
+        await hasLongLine(at).catch((error) => error instanceof ZstdTranscriptSizeLimitError)
+      : size > MAX_CHAT_PIECE_BYTES &&
+        (path.endsWith('.json') || (path.endsWith('.jsonl') && (await hasLongLine(at))))
+    if (long) {
       return 'its conversation holds an entry over 32 MiB'
     }
   }

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { zstdCompressSync } from 'node:zlib'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { fullExportChatProblem } from './bot-migration-full-check'
 import {
   codexRolloutTwin,
   codexThreadIsElsewhere,
@@ -74,4 +75,21 @@ it('finds a conversation of this computer that an import would continue instead 
   expect(await codexThreadIsElsewhere(THREAD, [`${own}.zst`])).toBe(false)
   expect(await codexThreadIsElsewhere(THREAD, [rollout('02', THREAD)])).toBe(true)
   expect(await codexThreadIsElsewhere(THREAD, [rollout('01', `${THREAD}-0`)])).toBe(true)
+})
+
+it('refuses a small compressed conversation that holds an entry too long to read', async () => {
+  const chat = {
+    sessionId: 'chat-long',
+    providerSessionId: THREAD,
+    agent: 'codex' as const,
+    home: false,
+    codexRollouts: [`rollout-${THREAD}.jsonl.zst`]
+  }
+  const path = `chat/chat-long/codex/${chat.codexRollouts[0]}`
+  const bytes = zstdCompressSync(Buffer.alloc(33 * 1024 * 1024, 'a'))
+  await write(join(home, path), bytes)
+  const files = [{ path, role: 'chat' as const, size: bytes.length, sha256: '' }]
+  expect(
+    await fullExportChatProblem(chat, { agent: 'codex', staging: home, manifest: { files } })
+  ).toBe('its conversation holds an entry over 32 MiB')
 })
