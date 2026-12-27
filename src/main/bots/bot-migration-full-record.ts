@@ -17,6 +17,7 @@ import { BotMoveAutomationsSchema } from './moving/bot-move-automations'
 import { BotMoveChatsSchema } from './moving/bot-move-chats'
 import { BotMoveLookAroundSchema } from './moving/bot-move-look-around'
 import { BotMovePackageError } from './moving/bot-move-package'
+import type { BotMoveRow } from './moving/bot-move-rows'
 
 export const BOT_FULL_EXPORT_RECORD_PATH = 'record/export.json'
 
@@ -166,4 +167,20 @@ export function countBotItemRows(items: readonly Record<string, unknown>[]): {
     ['done', 'canceled'].includes(String(item.status))
   ).length
   return { openItems: items.length - closedItems, closedItems }
+}
+
+/** An item's link to an automation follows it to its new id; to one that stayed behind, it goes. */
+export function relinked(
+  links: BotMoveRow[],
+  automationIds: ReadonlyMap<string, string>,
+  leftOut: string[]
+): BotMoveRow[] {
+  const kept = links.flatMap((link) => {
+    const ref = link.kind === 'automation' ? automationIds.get(String(link.ref)) : link.ref
+    return ref === undefined ? [] : [{ ...link, ref }]
+  })
+  if (kept.length < links.length) {
+    leftOut.push(`Links of items to automations that stay behind (${links.length - kept.length})`)
+  }
+  return kept
 }
