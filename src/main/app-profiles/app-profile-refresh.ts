@@ -122,7 +122,7 @@ export function prepareProfileApp(userDataPath: string, serve: boolean): boolean
     }
     return refreshed
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error)
+    const reason = errorMessage(error)
     if (serve) {
       // No dialog: it would hold a headless server. The supervisor waits and tries again, and does
       // not count this exit as a crash.
