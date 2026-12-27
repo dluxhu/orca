@@ -1,20 +1,19 @@
 // A full import on this runtime: its bots, stores, agents' conversation folders and chat host.
 import { join } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
-import { OWNER_ACTS_FOR } from '../../shared/bots/bot-acts-for'
 import { parseWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { listStructuredProviderSessionOwnership } from '../native-chat/agent-session-wire/host/structured-provider-session-ownership'
 import { findConflictingStructuredAdoption } from '../native-chat/conversation-adoption/structured-agent-session-history-adoption'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { closeBotSession, runtimeBotChats, startBotSession } from './bot-chat-session'
+import { closeBotSession, runtimeBotChats } from './bot-chat-session'
 import { botsRootFolder } from './bot-home'
 import { ConversationAlreadyHere } from './bot-migration-full-chat'
 import { withKimiFolderHere } from './bot-migration-full-check'
 import { codexThreadIsElsewhere } from './bot-migration-full-codex'
 import type { BotFullImportDeps } from './bot-migration-full-import'
 import { requireStructuredHost } from './hosts/bot-structured-host'
-import { noteBotMoveChatJournal } from './moving/bot-move-chat-journal-runtime'
+import { adoptBotMoveChat } from './moving/bot-move-chat-adopt'
 import {
   botMoveChatPlacements,
   botMoveChatRootsHere,
@@ -96,20 +95,16 @@ export function botFullImportDeps(runtime: OrcaRuntimeService): BotFullImportDep
         return placements
       },
       placed: (chat, home) => layKimiIndexLine(withKimiFolderHere(chat, home, roots), home, roots),
-      adopt: async (bot, sessionId, providerSessionId) => {
+      adopt: async (bot, chat, to) => {
         const host = await requireStructuredHost(runtime)
         // The conversation itself is in place by now; only one chat's record may name it.
-        const holder = conversationHolder(host, bot.agent, providerSessionId)
+        const holder = conversationHolder(host, bot.agent, chat.providerSessionId)
         if (holder && leftByDeletedBot(runtime, holder.workspaceId)) {
           await forgetChatRecord(host, holder.sessionId).catch(() => {
             throw new ConversationAlreadyHere('the chat of a deleted bot still holds it')
           })
         }
-        await startBotSession(runtime, bot, {
-          sessionId,
-          actsFor: { actsFor: [...OWNER_ACTS_FOR] },
-          resumeFrom: { providerSessionId }
-        })
+        await adoptBotMoveChat(runtime, bot, chat, to)
       },
       forget: async (sessionId) => {
         const host = await requireStructuredHost(runtime)
@@ -118,7 +113,6 @@ export function botFullImportDeps(runtime: OrcaRuntimeService): BotFullImportDep
           await forgetChatRecord(host, sessionId)
         }
       },
-      note: (input) => noteBotMoveChatJournal(runtime, input),
       ensureHome: (bot) => runtimeBotChats(runtime).ensure(bot.id, 'owner')
     }
   }

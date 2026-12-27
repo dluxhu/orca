@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto'
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
+import type { Readable } from 'node:stream'
 import { rolloutTwinPath } from '../codex/history/rollouts/codex-rollout-compressed-twin'
 import { parseCodexRolloutThreadId } from '../codex/history/rollouts/codex-rollout-thread-id'
 import { listCodexSessionRolloutFilesIncrementally } from '../codex/history/rollouts/codex-session-file-listing'
@@ -57,17 +58,20 @@ export async function codexThreadIsElsewhere(
 
 const MAX_HISTORY_BYTES = 2 * 1024 ** 3
 
+/** A history's bytes, decompressed up to the limit. */
+export function historyStream(path: string): Readable {
+  const raw = createReadStream(path)
+  return isZstdTranscriptPath(path) ? zstdTranscriptStream(raw, MAX_HISTORY_BYTES) : raw
+}
+
 /** The first `limit` bytes of a history, compressed or not. */
 async function historyStart(
   path: string,
   limit = Infinity
 ): Promise<{ sha256: string; bytes: number }> {
-  const raw = createReadStream(path)
   const digest = createHash('sha256')
   let bytes = 0
-  for await (const chunk of isZstdTranscriptPath(path)
-    ? zstdTranscriptStream(raw, MAX_HISTORY_BYTES)
-    : raw) {
+  for await (const chunk of historyStream(path)) {
     const text: Buffer = chunk
     const part = text.subarray(0, limit - bytes)
     digest.update(part)

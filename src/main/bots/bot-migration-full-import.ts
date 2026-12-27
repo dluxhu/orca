@@ -25,8 +25,9 @@ import {
 } from './bot-migration-full-chat'
 import { fullExportAutomationProblem, fullExportChatProblem } from './bot-migration-full-check'
 import { withOpenedFullExport } from './bot-migration-full-open'
-import { countBotItemRows, type BotFullExportRecord } from './bot-migration-full-record'
+import { countBotItemRows, relinked, type BotFullExportRecord } from './bot-migration-full-record'
 import { botMoveAutomationInput, type BotMoveAutomation } from './moving/bot-move-automations'
+import { isCarriedBackgroundRun } from './moving/bot-move-background-runs'
 import type { BotMoveChat } from './moving/bot-move-chats'
 import { BOT_MOVE_GENERATED_HOME_FILES } from './moving/bot-move-home'
 import type { BotMoveLookAround } from './moving/bot-move-look-around'
@@ -97,22 +98,6 @@ async function makeAutomation(
 const chatlessAutomation = (name: string) =>
   `The chat automation "${name}" runs in: it uses the Home Chat now`
 
-/** An item's link to an automation follows it to its new id; to one that stayed behind, it goes. */
-function relinked(
-  links: BotMoveRow[],
-  automationIds: ReadonlyMap<string, string>,
-  leftOut: string[]
-): BotMoveRow[] {
-  const kept = links.flatMap((link) => {
-    const ref = link.kind === 'automation' ? automationIds.get(String(link.ref)) : link.ref
-    return ref === undefined ? [] : [{ ...link, ref }]
-  })
-  if (kept.length < links.length) {
-    leftOut.push(`Links of items to automations that stay behind (${links.length - kept.length})`)
-  }
-  return kept
-}
-
 /** The carried home, but Orca's own files, which are written again from the new bot's record. */
 async function layHome(
   staging: string,
@@ -162,6 +147,8 @@ export async function importFullBot(
       const problem = await fullExportChatProblem(chat, { agent: from.agent, staging, manifest })
       if (problem) {
         leftOut.push(`${chatLabel(chat)}: ${problem}`)
+      } else if (!chat.home && (await isCarriedBackgroundRun(staging, chat))) {
+        continue
       } else if (await deps.chats.heldElsewhere(chat)) {
         leftOut.push(`${chatLabel(chat)}: another chat on this computer already continues it`)
       } else {

@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import {
-  access,
   appendFile,
   mkdir,
   mkdtemp,
@@ -129,7 +128,8 @@ async function conversation(agent: BotMoveChatAgent) {
 async function exportBot(
   agent: BotMoveChatAgent = 'claude',
   resultsTo: BotMoveAutomation['resultsTo'] = 'chat',
-  encrypt = true
+  encrypt = true,
+  otherChats: Parameters<typeof packFullBot>[0]['transcripts'] = []
 ) {
   const bot = oldBot(agent)
   await writeBotHome(localBotHomeFilesystem, oldHome, bot)
@@ -140,7 +140,7 @@ async function exportBot(
     home: oldHome,
     outputPath: file,
     encrypt,
-    transcripts: [await conversation(agent)],
+    transcripts: [await conversation(agent), ...otherChats],
     journals: [],
     automations: [
       {
@@ -170,7 +170,7 @@ async function exportBot(
 function computer(over: Partial<BotFullImportDeps['chats']> = {}) {
   const made: {
     bots: string[]
-    chats: { sessionId: string; conversationId: string }[]
+    chats: { sessionId: string; conversationId: string; place?: string }[]
     automations: unknown[]
     homes: unknown[]
     updates: unknown[]
@@ -220,25 +220,18 @@ function computer(over: Partial<BotFullImportDeps['chats']> = {}) {
       heldElsewhere: async () => false,
       placements: (chat, home) => botMoveChatPlacements(runtime, chat, home, roots),
       placed: (chat, home) => layKimiIndexLine(withKimiFolderHere(chat, home, roots), home, roots),
-      adopt: async (_bot, sessionId, conversationId) => {
-        made.chats.push({ sessionId, conversationId })
+      adopt: async (_bot, { providerSessionId: conversationId, place }, { sessionId }) => {
+        made.chats.push({ sessionId, conversationId, place })
       },
       forget: async (sessionId) => {
         made.chats = made.chats.filter((chat) => chat.sessionId !== sessionId)
       },
-      note: async () => undefined,
       ensureHome: async () => 'chat-fresh',
       ...over
     }
   }
   return { deps, made }
 }
-
-const exists = (path: string) =>
-  access(path).then(
-    () => true,
-    () => false
-  )
 
 /** Every file under the folders agents keep conversations in. */
 async function conversationFiles(): Promise<string[]> {
@@ -375,6 +368,24 @@ describe('a full bot export and import', () => {
     }
   )
 
+  it('keeps where each chat was, and leaves out a run an older export holds as a chat', async () => {
+    const other = async (id: string, content: string, place?: 'closed') => {
+      const sourcePath = join(root, `${id}.jsonl`)
+      await writeFile(sourcePath, JSON.stringify({ type: 'user', uuid: id, message: { content } }))
+      const files = [{ path: `chat/${id}/transcript.jsonl`, sourcePath }]
+      return { sessionId: id, providerSessionId: id, agent: 'claude' as const, place, files }
+    }
+    const { key } = await exportBot('claude', 'chat', true, [
+      await other('done', 'Plan the week', 'closed'),
+      await other('look', 'Look around: find what is waiting on your owner and suggest.')
+    ])
+    const { deps, made } = computer()
+    const { chats, leftOut } = await importFullBot(deps, { path: file, key })
+    expect(chats).toBe(2)
+    expect(made.chats[1]).toMatchObject({ conversationId: 'done', place: 'closed' })
+    expect(leftOut.join()).not.toContain('Chat look')
+  })
+
   it('refuses a file name that is taken, and carries how an automation runs', async () => {
     const { key } = await exportBot('claude', 'owner')
     await expect(exportBot()).rejects.toThrow('already exists')
@@ -405,7 +416,7 @@ describe('a full bot export and import', () => {
     })
     expect(made).toEqual({ bots: [], chats: [], automations: [], homes: [], updates: [] })
     expect(await conversationFiles()).toEqual([])
-    expect(await exists(newHome)).toBe(false)
+    expect(existsSync(newHome)).toBe(false)
   })
 
   it('refuses a wrong key and a changed or cut file, making nothing', async () => {
@@ -440,8 +451,8 @@ describe('a full bot export and import', () => {
         expect.arrayContaining(['Workspace app', 'Link notes/link.txt'])
       )
       await importFullBot(computer().deps, { path: file, key })
-      expect(await exists(join(newHome, 'notes', 'link.txt'))).toBe(false)
-      expect(await exists(join(newHome, 'app'))).toBe(false)
+      expect(existsSync(join(newHome, 'notes', 'link.txt'))).toBe(false)
+      expect(existsSync(join(newHome, 'app'))).toBe(false)
     }
   )
 
@@ -457,7 +468,7 @@ describe('a full bot export and import', () => {
     )
     expect(made).toMatchObject({ bots: [], chats: [], automations: [] })
     expect(await conversationFiles()).toEqual([])
-    expect(await exists(newHome)).toBe(false)
+    expect(existsSync(newHome)).toBe(false)
     expect(newItems.exportMoveRows('bot_new')).toEqual({ items: [], links: [], events: [] })
     // History only: the task it names stays on the old computer.
     expect(newWork.exportMoveRows('bot_new')).toEqual([])
@@ -830,7 +841,7 @@ describe('a full bot export without a key', () => {
     )
     expect(made.chats).toEqual([])
     expect(await conversationFiles()).toEqual([])
-    expect(await exists(join(root, 'outside'))).toBe(false)
+    expect(existsSync(join(root, 'outside'))).toBe(false)
     if (process.platform !== 'win32') {
       expect((await stat(join(root, 'outside.sh'))).mode & 0o100).toBe(0)
     }
