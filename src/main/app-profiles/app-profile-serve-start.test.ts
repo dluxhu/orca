@@ -321,7 +321,8 @@ describe('waitingServePid', () => {
     h.runSync.mockReturnValue({ code: 0, stdout: '/Apps/Home.app/Contents/MacOS/Orca\n' })
     expect(waitingServePid(userDataPath)).toBe('')
     h.runSync.mockReturnValue({ code: 0, stdout: `${process.execPath}\n` })
-    utimesSync(runtime, new Date(), new Date(Date.now() + 1000))
+    // Newer than the lock, whatever the clock says.
+    utimesSync(runtime, 4e9, 4e9)
     expect(waitingServePid(userDataPath)).toBe('')
   })
 })

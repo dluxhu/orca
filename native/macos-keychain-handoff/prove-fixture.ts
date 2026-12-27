@@ -92,9 +92,11 @@ writeFileSync(
   jit,
   '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.cs.allow-jit</key><true/></dict></plist>'
 )
-for (const helper of readdirSync(join(contents, 'Frameworks')).filter((n) => n.endsWith('.app'))) {
-  const path = join(contents, 'Frameworks', helper)
-  tool('/usr/bin/codesign', '--force', '-s', '-', '--entitlements', jit, path)
+// Electron's Intel build has no signatures, and codesign signs an app only when its inner parts are signed.
+for (const entry of readdirSync(join(contents, 'Frameworks'))) {
+  const path = join(contents, 'Frameworks', entry)
+  const flags = entry.endsWith('.app') ? ['--entitlements', jit] : ['--deep']
+  tool('/usr/bin/codesign', '--force', '-s', '-', ...flags, path)
 }
 const plist = join(contents, 'Info.plist')
 tool('/usr/bin/plutil', '-replace', 'LSUIElement', '-bool', 'true', plist)
