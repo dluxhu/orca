@@ -7,6 +7,7 @@ import type { Bot } from '../../../shared/bot-types'
 import { botOfHomeWorkspace } from '../../../shared/bots/bot-homes'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
+import { sessionTabPlaceCheck } from '../../runtime/orchestration/mailbox/routing/structured-session-mail-address'
 import { findBotMoveChatFile } from './bot-move-source-chat-files'
 import { botHomeFolder } from '../bot-home'
 import { isBotBackgroundRun } from '../automations/bot-background-run-records'
@@ -56,6 +57,8 @@ async function folderEntries(folder: string, prefix: string): Promise<BotMovePac
  *  never its Look around and Tidy-up runs, which the new bot's record wouldn't know as runs. */
 export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: Bot) {
   const home = botHomeFolder(bot)
+  const store = readAgentSessionRecordStore()
+  const placeOf = store && sessionTabPlaceCheck(store)
   const found: (Omit<BotMoveChat, 'home'> & { files: BotMovePackageEntry[] })[] = []
   for (const record of botMoveBotChats(runtime, bot)) {
     if (isBotBackgroundRun(runtime.lookAround, record)) {
@@ -73,7 +76,13 @@ export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: B
       continue
     }
     const { path, ...ids } = file
-    const chat = { sessionId: record.sessionId, agent, ...ids }
+    const place = placeOf?.(record.sessionId) ?? 'tab'
+    const chat = {
+      sessionId: record.sessionId,
+      agent,
+      ...ids,
+      ...(place === 'tab' ? {} : { place })
+    }
     if (agent === 'codex') {
       const rollouts = await readCodexChatRollouts(path)
       found.push({

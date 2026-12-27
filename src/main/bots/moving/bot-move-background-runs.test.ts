@@ -18,6 +18,8 @@ import { readBotMoveTranscripts } from './bot-move-source-chats'
 const HOME_CHAT = '11111111-1111-4111-8111-111111111111'
 const LOOK = '22222222-2222-4222-8222-222222222222'
 const TIDY_UP = '33333333-3333-4333-8333-333333333333'
+const CLOSED = '44444444-4444-4444-8444-444444444444'
+const BACKGROUND = '55555555-5555-4555-8555-555555555555'
 
 const records = vi.hoisted((): { store: unknown } => ({ store: null }))
 vi.mock(
@@ -49,8 +51,9 @@ async function write(path: string, content: string | Buffer): Promise<void> {
   await writeFile(path, content)
 }
 
-it('leaves a bot’s Look around and Tidy-up runs on the old computer', async () => {
-  const views = [HOME_CHAT, LOOK, TIDY_UP].map((id) => {
+it('packs a bot’s chats with their place, never its Look around and Tidy-up runs', async () => {
+  const ids = [HOME_CHAT, LOOK, TIDY_UP, CLOSED, BACKGROUND]
+  const views = ids.map((id) => {
     const record = sessionRecord(id, { location: { workspaceId: folderWorkspaceKey('home-1') } })
     return agentSessionConversationView({
       ...record,
@@ -60,12 +63,14 @@ it('leaves a bot’s Look around and Tidy-up runs on the old computer', async ()
       }))
     })
   })
-  for (const id of [HOME_CHAT, LOOK, TIDY_UP]) {
+  for (const id of ids) {
     await write(claudeTranscriptFileFor(join(folder, 'projects'), '/bots/mover', id)!, '{}\n')
   }
   records.store = {
     getRecord: (id) => views.find((view) => view.sessionId === id) ?? null,
-    listRecords: () => views
+    listRecords: () => views,
+    isSessionTabRetired: (id) => id !== HOME_CHAT,
+    isSessionInBackground: (id) => id === BACKGROUND
   } satisfies AgentSessionRecordReader
   const lookAround = new BotLookAroundStore(
     { read: () => null, write: async () => {} },
@@ -91,7 +96,11 @@ it('leaves a bot’s Look around and Tidy-up runs on the old computer', async ()
   const bot = { id: 'bot-1', folderWorkspaceId: 'home-1', agent: 'claude', folder: 'mover' } as Bot
 
   const packed = await readBotMoveTranscripts(runtime, bot)
-  expect(packed.map((chat) => chat.sessionId)).toEqual([HOME_CHAT])
+  expect(packed.map(({ sessionId, place }) => ({ sessionId, place }))).toEqual([
+    { sessionId: HOME_CHAT, place: undefined },
+    { sessionId: CLOSED, place: 'closed' },
+    { sessionId: BACKGROUND, place: 'background' }
+  ])
 })
 
 describe('a package that holds the runs unmarked', () => {
