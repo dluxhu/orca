@@ -16,6 +16,7 @@ import {
   botItemAnswer,
   botItemUnsentAnswers
 } from '../../../../../shared/bots/bot-item-answer-lines'
+import { botItemPlainWords } from '../../../../../shared/bots/bot-item-answer-mentions'
 import {
   botItemHeldAnswer,
   botItemHeldAnswersComment
@@ -101,10 +102,10 @@ export function BotItemQuestionLines({
       steps?.lines.includes(index) || (several && byOrder?.[index]) ? null : answers[index]
     if (answer) {
       const read = botItemAnswer(shape, index, answer.data)
-      return read && { words: read.words, markdown: !read.picked }
+      return read && { words: read.words, markdown: !read.picked, mentions: read.mentions }
     }
     const words = sent?.[index]
-    return words ? { words, markdown: false } : null
+    return words ? { words: botItemPlainWords(words), markdown: false } : null
   })
   const answered = lines.map((line) => line?.words ?? null)
   const sendQuick = (text: string): boolean => {
@@ -185,6 +186,7 @@ export function BotItemQuestionLines({
                 question={decision.question}
                 words={words}
                 markdown={lines[index]?.markdown}
+                mentions={lines[index]?.mentions}
               />
             )
           }
@@ -217,7 +219,7 @@ export function BotItemQuestionLines({
               <div key={decision.question}>
                 <BotItemAnswerLine
                   question={decision.question}
-                  words={typedWords}
+                  words={botItemPlainWords(typedWords)}
                   // Not sent: into the box as a comment of its own, then its drafts go.
                   onClick={() => {
                     if (actions.restore({ words: typedWords, images: [], skills: [] }, true)) {

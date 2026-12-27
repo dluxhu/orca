@@ -4,7 +4,14 @@ import { stubBots } from '../../../component-fixtures/fixture-bots'
 import { mascotAvatar } from '../../../../../shared/bot-avatar'
 import { NATIVE_CHAT_MENTION_SESSIONS_METHOD } from '../../../../../shared/native-chat/native-chat-mention-sessions'
 import { makeTestBotItem } from '../../../../../shared/bots/bot-item.test-fixture'
+import { botItemQuestionShape } from '../../../../../shared/bots/bot-item-ask'
+import {
+  botItemHeldAnswer,
+  botItemHeldAnswersComment
+} from '../../../../../shared/bots/bot-item-held-answers'
+import { agentReferenceNote } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import { BotItemCommentCard } from './BotItemCommentCard'
+import { BotItemFoldedLine } from './BotItemFoldedAnswer'
 
 const bot = { ...fixtureCos, name: 'Release helper' }
 const item = makeTestBotItem(571, { title: 'Prepare the release notes', status: 'needs_you' })
@@ -148,4 +155,67 @@ export const otherMentioned = defineFixture({
     await typeText('to check the dates first')
   },
   render: () => <PendingQuestion />
+})
+
+const TWO_QUESTIONS = {
+  ask: {
+    questions: ['Who checks the dates?', 'Who tells the readers?'].map((prompt) => ({
+      prompt,
+      options: [{ label: 'I do' }, { label: 'Nobody' }]
+    }))
+  }
+}
+const MENTION_ANSWERS = [
+  botItemHeldAnswer(
+    `Ask @Docs review first\n\n${agentReferenceNote('Docs review', 'orca_session_id:chat_docsreview', 'chat')}`
+  ),
+  botItemHeldAnswer('[Bot: Docs helper](bot:bot-docs) does')
+]
+
+// Answers that mention a chat and a bot: held on the waiting card, then posted as one comment.
+export const mentionAnswers = defineFixture({
+  width: 340,
+  setup: stubMentions,
+  render: () => {
+    const shape = botItemQuestionShape(TWO_QUESTIONS)
+    const answer = {
+      id: 'mention-answer',
+      kind: 'commented' as const,
+      actor: { kind: 'owner' as const },
+      at: new Date(2026, 10, 20, 15, 4).getTime(),
+      data: { text: botItemHeldAnswersComment(shape, MENTION_ANSWERS).text }
+    }
+    return (
+      <div className="space-y-3 bg-sidebar px-4 py-3">
+        <div className="rounded-xl border border-border bg-card px-3.5 py-3">
+          {shape.decisions.map(({ question }, index) => (
+            <BotItemFoldedLine
+              key={question}
+              question={question}
+              answer={MENTION_ANSWERS[index]}
+              onOpen={() => {}}
+            />
+          ))}
+        </div>
+        <BotItemCommentCard
+          bot={bot}
+          item={item}
+          entry={{
+            answers: [answer, answer],
+            byOrder: [false, false],
+            event: {
+              id: 'mention-question',
+              kind: 'commented',
+              actor: { kind: 'bot', botId: bot.id, chatId: 'chat-home' },
+              at: new Date(2026, 10, 20, 14, 58).getTime(),
+              data: { text: 'Two people are needed.', ...TWO_QUESTIONS }
+            }
+          }}
+        />
+      </div>
+    )
+  },
+  interact: (frame) => {
+    frame.querySelector<HTMLElement>('button[aria-expanded="false"]')?.click()
+  }
 })

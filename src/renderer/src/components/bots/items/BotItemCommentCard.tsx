@@ -35,6 +35,7 @@ import {
   showsBotItemSenderHeader
 } from '../../../../../shared/bots/bot-item-actor-name'
 import { botItemQuestionLine, botItemQuestionShape } from '../../../../../shared/bots/bot-item-ask'
+import { botItemPlainWords } from '../../../../../shared/bots/bot-item-answer-mentions'
 import { botItemAnswerWords } from '../../../../../shared/bots/bot-item-answer-lines'
 import { BotItemQuestionLines } from './BotItemQuestionLines'
 import { BOT_ITEM_COMMENT_ATTRIBUTE } from './bot-item-comment-reveal'
@@ -210,7 +211,11 @@ export function BotItemCommentCard({
         <button
           type="button"
           aria-expanded={false}
-          title={total === 1 ? `${shape.decisions[0]!.question}: ${lineWords[0]}` : undefined}
+          title={
+            total === 1
+              ? `${shape.decisions[0]!.question}: ${botItemPlainWords(lineWords[0] ?? '')}`
+              : undefined
+          }
           className="group/fold -mx-1 flex w-[calc(100%+var(--spacing)*2)] min-w-0 items-center gap-1 rounded-sm px-1 text-left text-[13px] leading-[19px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
           ref={summary}
           onClick={() => {
