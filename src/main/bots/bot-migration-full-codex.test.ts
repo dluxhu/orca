@@ -93,3 +93,19 @@ it('refuses a small compressed conversation that holds an entry too long to read
     await fullExportChatProblem(chat, { agent: 'codex', staging: home, manifest: { files } })
   ).toBe('its conversation holds an entry over 32 MiB')
 })
+
+it('refuses a Kimi chat whose state names a history outside its folder', async () => {
+  const chat = {
+    sessionId: 'chat-kimi',
+    providerSessionId: 'conv-1',
+    agent: 'kimi' as const,
+    home: false
+  }
+  const problem = async (agentId: string) => {
+    const agents = { [agentId]: { type: 'main' } }
+    await write(join(home, 'chat/chat-kimi/session/state.json'), JSON.stringify({ agents }))
+    return fullExportChatProblem(chat, { agent: 'kimi', staging: home, manifest: { files: [] } })
+  }
+  expect(await problem('lead')).toBeNull()
+  expect(await problem('../../../../..')).toBe('its conversation is not in the file')
+})

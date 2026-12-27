@@ -1,7 +1,11 @@
 // What a full export may ask of this computer beyond the shape of its records. Checked without trusting
 // the file: its key is optional, so anyone may have edited it.
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { AutomationCreate } from '../../shared/rpc-contract/automations/automation-params'
+import { parseJsonObject } from '../ai-vault/parsing/session-json-object'
+import { kimiPrimaryAgentWirePath } from '../ai-vault/scanners/kimi/session-scanner-kimi-paths'
+import { isDescendantOrEqualExact } from '../filesystem/local-file-io/filesystem-path-containment'
 import {
   isZstdTranscriptPath,
   ZstdTranscriptSizeLimitError
@@ -10,6 +14,7 @@ import { historyStream } from './bot-migration-full-codex'
 import { botMoveAutomationInput, type BotMoveAutomation } from './moving/bot-move-automations'
 import {
   botMoveChatDestination,
+  botMoveGrokSessionPath,
   type BotMoveChat,
   type BotMoveChatRoots
 } from './moving/bot-move-chats'
@@ -64,6 +69,17 @@ export async function fullExportChatProblem(
         (path.endsWith('.json') || (path.endsWith('.jsonl') && (await hasLongLine(at))))
     if (long) {
       return 'its conversation holds an entry over 32 MiB'
+    }
+  }
+  if (chat.agent === 'kimi') {
+    const session = join(from.staging, botMoveGrokSessionPath(chat))
+    const state = join(session, 'state.json')
+    const text = await readFile(state, 'utf8').catch(() => '')
+    // Its state names the agent whose folder holds the history, and the import reads that.
+    if (
+      !isDescendantOrEqualExact(kimiPrimaryAgentWirePath(state, parseJsonObject(text)), session)
+    ) {
+      return 'its conversation is not in the file'
     }
   }
   return null
