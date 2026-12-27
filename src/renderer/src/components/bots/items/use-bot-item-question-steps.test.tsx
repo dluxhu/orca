@@ -203,6 +203,14 @@ it('says a held answer put back in the box is not saved while storage refuses it
   }
 })
 
+it('puts a held answer back in the box with its mention as a chip, not as its note', () => {
+  const address = 'orca_session_id:chat_aaaaaaaa'
+  const scope = botItemCommentDraftScope(bot, 'restore-mention')
+  const note = `[Orca chat "Release notes": ${address} — message it with orca orchestration send --to ${address} --subject '<topic>' --body '<message>']`
+  returnBotItemHeldAnswer(scope, botItemHeldAnswer(`ask @Release notes first\n\n${note}`))
+  expect(readNativeChatDraftCache(scope)).toBe(`ask @Release notes (Orca agent ${address}) first`)
+})
+
 it('restores the exact freeform draft after a refused send with a held answer', () => {
   const uid = 'refused-ride-along'
   const { hook, posted } = steps(uid)
