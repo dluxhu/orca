@@ -8,6 +8,8 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { getShortcutPlatform } from '@/lib/keyboard/shortcut-platform'
 import { botItemPicksText, type BotItemQuickReply } from '../../../../../shared/bots/bot-item-ask'
+import type { Bot } from '../../../../../shared/bot-types'
+import type { NativeChatComposerInput } from '../../native-chat/composer/editor/native-chat-composer-input'
 import { BOT_ITEM_CHOICES_ATTRIBUTE } from './bot-item-comment-typing'
 import { QUICK_REPLY_ROW, QuickReplyKey } from './BotItemQuickReplyKey'
 import { BotItemQuickReplyOption } from './BotItemQuickReplyOption'
@@ -31,6 +33,7 @@ export function orderedReplies(replies: readonly BotItemQuickReply[]): BotItemQu
 }
 
 export function BotItemQuickReplyRows({
+  bot,
   question,
   quickReplies,
   multi = false,
@@ -46,6 +49,7 @@ export function BotItemQuickReplyRows({
   onOtherChange,
   rowsRef
 }: {
+  bot: Bot
   question: string
   quickReplies: readonly BotItemQuickReply[]
   /** The agent asked for several picks (`--multi`): rows toggle checkboxes until submitted together. */
@@ -81,7 +85,7 @@ export function BotItemQuickReplyRows({
   const rows = rowsRef ?? ownRows
   const optionButtons = useRef<(HTMLButtonElement | null)[]>([])
   const otherRow = useRef<HTMLDivElement | null>(null)
-  const field = useRef<HTMLTextAreaElement | null>(null)
+  const field = useRef<NativeChatComposerInput | null>(null)
   const isMac = getShortcutPlatform() === 'darwin'
   const replies = orderedReplies(quickReplies)
   const recommended = replies.find((reply) => reply.recommended) ?? null
@@ -90,8 +94,6 @@ export function BotItemQuickReplyRows({
   const otherDictation = useBotItemOtherDictation({
     rowRef: otherRow,
     fieldRef: field,
-    value: other,
-    onChange: setOther,
     active: replies.length > 0
   })
 
@@ -229,6 +231,7 @@ export function BotItemQuickReplyRows({
       ) : (
         <>
           <BotItemQuickReplyOtherField
+            bot={bot}
             rowRef={otherRow}
             fieldRef={field}
             keyLabel={String(otherKey)}

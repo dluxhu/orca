@@ -234,6 +234,7 @@ function BotItemCommentField({
   const holdEscape = reply.selected || !empty || mentions.autocomplete.mode !== 'none'
   const caretToEnd = useBotItemCommentBoxHandle(ref, {
     scopeKey,
+    mentionHostKey: attachTo?.runtimeEnvironmentId ?? 'local',
     box,
     input: () => input.current,
     field,
