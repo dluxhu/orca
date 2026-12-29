@@ -239,6 +239,8 @@ bin folder>` puts that Node first in `PATH`.
      pin under a local ref namespace, `git update-ref refs/remotes/<name>/dlux/<branch> <commit>`
      for every branch of the order and `dlux/fork-setup`, and run with `--remote <name>`. The
      combined check tree must merge the same commits.
+     1.4.323-dlux.4 has `dlux/item-chat-chips` at `b9be882f23b` and `dlux/glue-chips-no-fold` at
+     `088fbb0fa17`: no item mentions (the `@` list in Other…, the note for each mentioned bot).
    - A pick that rerere resolves to the tree as it is adds nothing, and the script skips it.
    - On a conflict it stops with the branch, the files and the clean-up commands. Merge the
      tag into the branch and resolve there, or fix the files in the release worktree and run
@@ -318,6 +320,9 @@ bin folder>` puts that Node first in `PATH`.
      - A notarization that failed from a timeout or a network error needs no new build of the
        sources, but run `build-app.sh` again: it signs and notarizes as one step.
      - The build stops before a step when the disk has less than 10 GiB free.
+     - electron-builder packs any stray file in the worktree's root folder into `app.asar`. Keep logs
+       out of it: the root of `app.asar` holds only `.coderabbit.yaml`, `LICENSE`, `out`,
+       `package.json` and `resources`.
 
 5. For a release that changes the profile apps (a new Electron, the loader, the profile
    create code): `NEW_APP=<release worktree>/dist/mac-arm64/<app> config/scripts/fork/release-tools/profile-e2e.sh dry`,
@@ -433,6 +438,12 @@ Since v1.4.323 upstream finds `~/.orca` with `orcaUserDir()`
 it need no change of ours. A static test (`app-profile-home-paths.test.ts`) lists each raw path into
 the home folder: after a merge, move a new one onto the helpers, or give the reason in the list.
 
+A profile app has an ad hoc signature, so each update gave it a new code hash, and macOS asked for
+the Keychain again. Since 1.4.323-dlux.4 a refresh hands the profile's Keychain key to the new build
+without a question (`native/macos-keychain-handoff`), and a server that macOS does ask waits for the
+answer, however late it comes. After a Deny the run has no key: saved values stay sealed on disk, but
+a password or key saved in that run would not be encrypted.
+
 ## Branch dlux/quit-stops-login-job
 
 Upstream candidate, stacked on `dlux/profile-manager`. With "Restart service at login" on, the
@@ -451,7 +462,8 @@ only when all are closed. Its PR on the fork holds the description and the check
 
 It also owns the restart of a supervised serve, a profile's or the default app's own: every
 `relaunchApp` leaves the start to the supervisor (`app-profile-serve-restart.ts`), and only the
-fork's message offers a restart after an update. Upstream's prompt does not show there.
+fork's message offers a restart after an update. Upstream's prompt does not show there. This part
+first shipped in 1.4.323-dlux.4.
 
 First shipped in 1.4.306-dlux.5. The release pick conflicts with `dlux/quit-stops-login-job` in
 `src/main/app-profiles/app-profile-startup.ts` (keep both `markProfileServe` calls with a job and
