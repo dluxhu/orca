@@ -32735,7 +32735,6 @@
         "answeredSkippedCount": "已回答 {{count}} 题，已跳过 {{skipped}} 题",
         "skip": "跳过",
         "skipQuestion": "跳过此问题",
-        "answered": "已回答",
         "answeredCount": "已回答 {{count}}/{{total}}",
         "change": "更改"
       },

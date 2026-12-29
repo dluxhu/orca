@@ -32607,7 +32607,6 @@
         "otherLabel": "Andere Antwort",
         "otherToBox": "Mit Shift+Enter die Antwort ins Kommentarfeld übernehmen, um Dateien anzuhängen",
         "sendOther": "Antwort senden",
-        "answered": "Beantwortet",
         "answeredCount": "{{count}} von {{total}} beantwortet",
         "change": "Ändern",
         "answeredSkippedCount": "{{count}} beantwortet, {{skipped}} übersprungen",
