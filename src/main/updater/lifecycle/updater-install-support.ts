@@ -3,6 +3,7 @@ import { hasAutomaticInstallBlockingWork } from './automatic-install-blocking-wo
 import { prepareRendererForUpdate } from '../../window/renderer-relays/native-unload-coordinator'
 import { wslMoveInstallHold } from './updater-wsl-move-install-hold'
 import { app } from 'electron'
+import { hasAppProfiles } from '../../../shared/app-profiles/app-profile-paths'
 import { recordUpdaterLifecycle } from '../updater-lifecycle-diagnostics'
 import { disarmUpdateInstallExitWatchdog } from '../update-install-exit-watchdog'
 import { resetMacInstallState } from '../mac-install/updater-mac-install'
@@ -70,7 +71,12 @@ export abstract class UpdaterInstallSupport extends UpdaterCheckState {
   }
 
   protected shouldDeferTeamMacStaging(): boolean {
-    return process.platform === 'darwin' && managesUpdates(this.getTeamUpdatePolicy?.())
+    // Fork patch (app profiles): Squirrel stages only at install, after the profile apps closed,
+    // so a plain quit of this app does not install under a running profile app.
+    return (
+      process.platform === 'darwin' &&
+      (managesUpdates(this.getTeamUpdatePolicy?.()) || hasAppProfiles())
+    )
   }
 
   protected shouldAcceptDownloadedUpdate(version: string, obsolete: boolean): boolean {

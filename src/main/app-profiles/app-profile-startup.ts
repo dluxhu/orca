@@ -116,6 +116,8 @@ export function endsProfileStart(profile: AppProfile | null, serveMode: boolean)
   if (serveMode) {
     const job = profileServeJob(profile.userDataPath)
     markProfileServe(job)
+    // A profile always runs as its serve, so its serve checks for updates; loaded late, off the start.
+    void import('./app-profile-update').then((update) => update.startProfileUpdateCheck())
     void addJobAttribution(job.unitPath, profile.bundleId).catch((error: unknown) =>
       console.warn('[profiles] Login Items attribution:', error)
     )
@@ -155,6 +157,7 @@ function endsDefaultAppStart(serveMode: boolean): boolean {
       void writeFile(join(getCanonicalUserDataPath(), APP_SERVE_FILE), String(process.pid)).catch(
         (error: unknown) => console.warn('[profiles] app serve marker:', error)
       )
+      void import('./app-profile-update').then((update) => update.offerRestartAfterUpdate())
     }
     return false
   }
