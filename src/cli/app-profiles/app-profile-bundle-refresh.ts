@@ -26,6 +26,7 @@ import {
   templateKeyOf
 } from './app-profile-bundle'
 import type { RunTool } from './app-profile-create'
+import { setFinderIcon, writeBundleIcon } from './app-profile-bundle-icon'
 import {
   announceHandoff,
   isHandoffPending,
@@ -37,6 +38,7 @@ import {
   type HandoffOutcome,
   type TakeKey
 } from './app-profile-keychain-handoff'
+import { APP_PROFILE_ICON_FILE } from '../../shared/app-profiles/app-profile-icon-files'
 
 const PRE_REFRESH = '.pre-refresh'
 /** A refresh takes seconds; an older staging folder is from one that stopped. */
@@ -46,6 +48,14 @@ const versionOf = (plist: string): string | null => {
   const short = readPlistString(plist, 'CFBundleShortVersionString')
   const build = readPlistString(plist, 'CFBundleVersion')
   return short === null && build === null ? null : `${short ?? ''} (${build ?? ''})`
+}
+
+function readIcon(path: string): Buffer | null {
+  try {
+    return readFileSync(path)
+  } catch {
+    return null
+  }
 }
 
 function readText(path: string): string | null {
@@ -297,7 +307,24 @@ function rebuild(
   const staging = mkdtempSync(join(dirname(appPath), `.${id}.refresh-`))
   try {
     const next = join(staging, basename(appPath))
-    buildProfileBundle(defaultApp, next, { id, name, root }, run, staging)
+    // The kept icon of the profile: its file goes in before the seal, the Finder icon after it.
+    const icon = userDataPath ? readIcon(join(userDataPath, APP_PROFILE_ICON_FILE)) : null
+    buildProfileBundle(
+      defaultApp,
+      next,
+      { id, name, root },
+      run,
+      staging,
+      icon ? (contents, plist) => writeBundleIcon(contents, plist, icon) : undefined
+    )
+    if (icon) {
+      // Best effort: the Dock reads the icon file in the seal; the Finder icon is the stopped app's.
+      try {
+        setFinderIcon(next, icon, run)
+      } catch (error) {
+        console.warn('[profiles] cannot set the Finder icon of the refreshed app:', error)
+      }
+    }
     // The live bundle moves to a visible sibling first: staging never holds the only copy.
     const previous = preRefreshPathOf(appPath)
     if (userDataPath) {

@@ -18,12 +18,13 @@ export function profilesEnv(): NodeJS.ProcessEnv {
 /** Runs the CLI of this app as Node. The reply is the CLI's `--json` output. */
 export function runCli(args: string[]): Promise<AppProfileReply> {
   const cli = join(process.resourcesPath, 'app.asar.unpacked', 'out', 'cli', 'index.js')
-  // No timeout: a create copies the app bundle.
+  // No timeout: a create copies the app bundle. An icon preview is a 1024 px PNG in base64.
   return runProcess({
     program: process.execPath,
     args: [cli, ...args],
     env: { ...profilesEnv(), ELECTRON_RUN_AS_NODE: '1' },
-    timeoutMs: null
+    timeoutMs: null,
+    maxOutputBytes: 32 * 1024 * 1024
   }).then(
     ({ stdout, stderr }) => {
       try {
