@@ -11,6 +11,7 @@ describe("a profile serve's Quit items (fork)", () => {
     const items = createAppMenuQuitItems({ onQuit, onQuitServeCompletely }, 'Orca - Work')
     expect(items.map((item) => item.label)).toEqual(['Quit Completely', 'Quit Orca - Work'])
     // The handlers ignore the menu item, window and event that Electron passes.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the menu sets this handler, and it reads no arguments.
     const click = (index: number): void => (items[index].click as (() => void) | undefined)?.()
     click(0)
     expect(onQuitServeCompletely).toHaveBeenCalledTimes(1)

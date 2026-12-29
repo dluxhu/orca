@@ -63,11 +63,9 @@ export function appProfilesAppsDir(env: NodeJS.ProcessEnv = process.env, home = 
 /** The profile id in a userData folder, or null when the folder is not a profile's. */
 export function readAppProfileMarker(userDataPath: string): string | null {
   try {
-    const id = (
-      JSON.parse(readFileSync(join(userDataPath, APP_PROFILE_MARKER), 'utf8')) as {
-        id?: unknown
-      }
-    ).id
+    const { id }: { id?: unknown } = JSON.parse(
+      readFileSync(join(userDataPath, APP_PROFILE_MARKER), 'utf8')
+    )
     return typeof id === 'string' && id.length > 0 ? id : null
   } catch {
     return null
@@ -85,6 +83,7 @@ export function ensureAppProfileMarker(userDataPath: string, id: string): void {
 
 export function readAppProfileRegistry(root: string): AppProfileRegistry | null {
   try {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: Orca writes this file; a missing or broken one is caught.
     return JSON.parse(readFileSync(join(root, APP_PROFILES_REGISTRY), 'utf8')) as AppProfileRegistry
   } catch {
     return null

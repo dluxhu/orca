@@ -87,6 +87,7 @@ export function withNameBadge(
 }
 
 export function isIconStyle(value: string): value is IconStyle {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: includes only compares; a wider element type is safe.
   return (ICON_STYLES as readonly string[]).includes(value)
 }
 
@@ -186,6 +187,7 @@ export function rasterizeWithAppKit(
     ])
   } catch (error) {
     // The tool error holds the whole script; give its stderr only.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the one field read stays unknown and is turned into text.
     const stderr = String((error as { stderr?: unknown }).stderr ?? '').trim()
     const what = mode === 'file' ? `Cannot read the image ${value}` : 'AppKit cannot draw the badge'
     throw new Error(stderr ? `${what}: ${stderr}` : what)

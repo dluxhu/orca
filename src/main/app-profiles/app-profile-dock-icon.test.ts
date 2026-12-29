@@ -6,6 +6,7 @@ import { largestIcnsPng, writeIcns } from '../../cli/app-profiles/app-profile-ic
 
 const h = vi.hoisted(() => ({
   userData: '',
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   profile: null as { id: string } | null,
   createFromBuffer: vi.fn(),
   createFromPath: vi.fn()
@@ -37,6 +38,7 @@ beforeEach(() => {
   h.userData = join(dir, 'work')
   mkdirSync(h.userData)
   const img = { width: 16, height: 16, channels: 4, data: new Uint8Array(16 * 16 * 4).fill(200) }
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
   icns = writeIcns(img as never)
   writeFileSync(join(h.userData, 'profile-icon.icns'), icns)
 })
@@ -68,6 +70,7 @@ describe('ownMenuBarImage', () => {
     expect(ownMenuBarImage()).toBeNull()
     const path = join(h.userData, 'profile-menu-bar@2x.png')
     writeFileSync(path, 'png')
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
     const image = ownMenuBarImage() as unknown as {
       path: string
       setTemplateImage: ReturnType<typeof vi.fn>

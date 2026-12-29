@@ -7,6 +7,7 @@ const { setPath, setName, hasSwitch, profile } = vi.hoisted(() => ({
   setPath: vi.fn(),
   setName: vi.fn(),
   hasSwitch: vi.fn(() => false),
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   profile: { current: null as null | { id: string; userDataPath: string } }
 }))
 vi.mock('electron', () => ({ app: { setPath, setName, commandLine: { hasSwitch } } }))
