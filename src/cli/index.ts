@@ -18,7 +18,7 @@ export async function main(
     return
   }
   const { takeAppProfileArgs } = await import('./app-profiles/app-profile-arguments.js')
-  const args = takeAppProfileArgs(argv)
+  const args = await takeAppProfileArgs(argv)
   if (args) {
     const { runCliMain } = await import('./cli-main.js')
     await runCliMain(args, cwd, configureExecutable)
@@ -32,7 +32,7 @@ if (require.main === module) {
     void main(argv, cwd)
   } else {
     void import('./app-profiles/app-profile-arguments.js').then(async ({ takeAppProfileArgs }) => {
-      const args = takeAppProfileArgs(argv)
+      const args = await takeAppProfileArgs(argv)
       if (args) {
         const { runCliExecutable } = await import('./cli-main.js')
         await runCliExecutable(args, cwd)

@@ -13,11 +13,7 @@ import {
   isQuittingForUpdate,
   loadUpdaterService
 } from '../../updater/updater-service-slot'
-import {
-  createSystemTray,
-  setMacMenuBarIconVisible,
-  type SystemTrayOptions
-} from '../../tray/system-tray'
+import type { SystemTrayOptions } from '../../tray/system-tray'
 import {
   focusExistingMainWindow,
   safelyRevealWindow
@@ -30,10 +26,10 @@ import { markUserQuitWindowClose } from '../../window/main-window/user-quit-wind
 import { isBlockingInstallDirAclRepairInFlight } from '../windows-install-permissions/windows-install-dir-acl-recovery'
 import type { MainWindowOpenOptions } from '../../window/main-window/main-window-contracts'
 import type { DesktopActivationRequest } from '../serve-launch/serve-desktop-activation'
+import { isProfileServe, quitServeCompletely } from '../../app-profiles/app-profile-dock'
 import type { OpenInMainWindowRequest } from '../../../shared/window-ownership/main-window-view-request'
 import { setAppWindowOpenSettingsHandler } from '../../window/app-window-chrome-ipc'
 import { setSelectWorkspaceMainWindowOpener } from '../../window/ownership/workspace-selection'
-import { loadCachedRolloutConfig } from '../../updater/rollout/rollout-flags'
 
 // Inject the opener to avoid an actions/lifecycle import cycle.
 let openWindow: (options?: MainWindowOpenOptions) => BrowserWindow | Promise<BrowserWindow>
@@ -181,14 +177,21 @@ export function showMessageBoxOnMainWindow(
 }
 
 // The renderer retires tabs along with their sessions so they won't reopen on the next launch.
+// Fork patch (app profiles): in a profile's serve it also stops the serve (owner, 2026-12-05).
 export function quitAndStopAllSessionsFromUserCommand(): void {
   // Why: under orca serve a user Quit only closes the windows (#15537), so this would never quit.
-  if (state.isServeMode || quitAndStopAllSessionsConfirming || isWindowRevealBlocked()) {
+  const servesProfile = isProfileServe()
+  if (
+    (state.isServeMode && !servesProfile) ||
+    quitAndStopAllSessionsConfirming ||
+    isWindowRevealBlocked()
+  ) {
     return
   }
   quitAndStopAllSessionsConfirming = true
   // Why reveal first: the dialog is a sheet on this window, invisible while it is minimized or hidden.
-  if (mainWindow()) {
+  // A profile's serve may have no window; Kill all runs in the one this opens.
+  if (servesProfile || mainWindow()) {
     showMainWindowFromTray()
   }
   // Why before asking: without a daemon provider (starting or failed) or with a newer version's daemon held,
@@ -198,10 +201,10 @@ export function quitAndStopAllSessionsFromUserCommand(): void {
       import('../../ipc/pty/ipc/pty-management'),
       import('../quit/quit-and-stop-all-sessions-prompt')
     ])
-    const ask = (await canStopAllSessions())
+    const ask: typeof prompt.confirmQuitAndStopAllSessions = (await canStopAllSessions())
       ? prompt.confirmQuitAndStopAllSessions
       : prompt.explainStopAllSessionsUnavailable
-    if (!(await ask(showMessageBoxOnMainWindow))) {
+    if (!(await ask(showMessageBoxOnMainWindow, servesProfile))) {
       return
     }
     const ready = await ensureMainWindowForUserAction()
@@ -250,6 +253,11 @@ export async function quitAfterRendererStoppedAllSessions(
     return false
   }
   // Why reveal: the window may have been hidden while Kill all ran, and a quit-time save prompt must show.
+  if (isProfileServe()) {
+    showMainWindowFromTray()
+    await quitServeCompletely()
+    return true
+  }
   quitFromSystemTray()
   return true
 }
@@ -284,47 +292,23 @@ export function getSystemTrayOptions(): SystemTrayOptions | null {
       runUserInitiatedUpdateCheck()
     },
     onQuit: quitFromSystemTray,
-    ...(state.isServeMode
+    ...(state.isServeMode && !isProfileServe()
       ? {}
       : { onQuitAndStopAllSessions: quitAndStopAllSessionsFromUserCommand })
   }
 }
 
 export function getAppMenuQuitHandlers(): AppMenuQuitHandlers {
-  return state.isServeMode
-    ? { onQuit: quitFromUserCommand }
-    : { onQuitAndStopAllSessions: quitAndStopAllSessionsFromUserCommand }
-}
-
-// Every caller waits for the saved rollout block so the launch's icon owner is decided once, correctly.
-export function syncMacMenuBarIcon(showMenuBarIcon: boolean, onCreated?: () => void): void {
-  void loadCachedRolloutConfig().then(() => {
-    const options = process.platform === 'darwin' && !state.isServeMode && getSystemTrayOptions()
-    if (options && !state.isQuitting) {
-      setMacMenuBarIconVisible(showMenuBarIcon, { ...options, onCreated })
-    }
-  })
-}
-
-export function createSystemTrayDeferred(
-  window: BrowserWindow,
-  onCreated?: () => void
-): () => void {
-  let trayCreated = false
-  return () => {
-    if (trayCreated || window.isDestroyed() || state.isQuitting || !state.store) {
-      return
-    }
-    trayCreated = true
-    if (process.platform === 'darwin') {
-      syncMacMenuBarIcon(state.store.getSettings().showMenuBarIcon !== false, onCreated)
-      return
-    }
-    const options = getSystemTrayOptions()
-    if (options && createSystemTray(options)) {
-      onCreated?.()
-    }
+  if (!state.isServeMode) {
+    return { onQuitAndStopAllSessions: quitAndStopAllSessionsFromUserCommand }
   }
+  // Fork patch (app profiles): a profile's serve offers Quit Completely..., which also stops it.
+  return isProfileServe()
+    ? {
+        onQuit: quitFromUserCommand,
+        onQuitAndStopAllSessions: quitAndStopAllSessionsFromUserCommand
+      }
+    : { onQuit: quitFromUserCommand }
 }
 
 export {

@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./app-profile', () => ({ getAppProfile: () => null }))
+const h = vi.hoisted(() => ({ appStarted: false }))
+vi.mock('./app-profile-dock', () => ({ isAppStartedServe: () => h.appStarted }))
 
 import { serveNetworkOf } from './app-profile-serve-network'
 
@@ -25,6 +27,16 @@ describe('serveNetworkOf', () => {
       exposeNetworkByDefault: true,
       refusePublic: false
     })
+  })
+
+  it("keeps the default app's serve that an app start started on loopback until pairing", () => {
+    h.appStarted = true
+    try {
+      expect(serveNetworkOf(serve)).toEqual({ exposeNetworkByDefault: false, refusePublic: true })
+    } finally {
+      h.appStarted = false
+    }
+    expect(serveNetworkOf(serve)).toEqual({ exposeNetworkByDefault: true, refusePublic: false })
   })
 
   it('leaves the desktop app as it is', () => {

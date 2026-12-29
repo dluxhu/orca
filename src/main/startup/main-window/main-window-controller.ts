@@ -22,7 +22,7 @@ import {
   trackMainWindowShown
 } from '../../window/visibility/main-window-visibility'
 import { clearTrayAttentionOnFocus, setTrayAttention } from '../../tray/system-tray'
-import { createSystemTrayDeferred } from './main-window-actions'
+import { createSystemTrayDeferred } from './main-window-tray-icon'
 import { showRendererRecoveryPrompt } from './main-window-renderer-recovery-prompt'
 import { installMainWindowAgentStatusListeners } from './main-window-agent-status'
 import { mainProcessState as state } from '../main-process-state'
@@ -243,7 +243,7 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
   state.hasOpenedMainWindow = true
   window.on('closed', () => {
     // The registry already dropped this window; a replacement or a pop-out window may still be open.
-    if (state.isServeMode && !hasFullTrustWindow() && !profileDock.keepsDockTileWithoutWindow()) {
+    if (state.isServeMode && !hasFullTrustWindow() && !profileDock.isProfileServe()) {
       applyBackgroundActivationPolicy({ serveWithoutDesktopWindow: true, warn: console.warn })
     }
     clearExpectedRendererReload(rendererWebContentsId)

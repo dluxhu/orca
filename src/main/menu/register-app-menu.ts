@@ -15,6 +15,7 @@ import { appMenuShortcutHint } from './app-menu-shortcut-hint'
 import { forkNamedAppMenuRole, labeledAppMenuRole } from './labeled-app-menu-role'
 import { sendAppMenuPasteRequest } from '../window/editing/app-menu-paste-request'
 import { createAppWindowMenu, type AppWindowMenuState } from './app-menu-window'
+import { appMenuProfiles, type AppMenuProfilesOption } from './app-menu-profiles'
 
 const CHECK_FOR_UPDATES_ID = 'check-for-updates'
 
@@ -32,30 +33,31 @@ export function getNextDefaultOnAppearanceSettingValue(current: boolean | undefi
   return !(current !== false)
 }
 
-type RegisterAppMenuOptions = AppMenuQuitHandlers & {
-  onOpenSettings: () => void
-  onOpenWorktreePalette: (window?: Electron.BaseWindow | null) => void
-  onOpenSetupGuide: (window?: Electron.BaseWindow | null) => void
-  onOpenFeatureTour: (window?: Electron.BaseWindow | null) => void
-  onOpenCrashReport: (window?: Electron.BaseWindow | null) => void
-  onCheckForUpdates: (options: UpdateCheckOptions) => void
-  onBeforeReload?: (options: { ignoreCache: boolean; webContentsId: number }) => void
-  onZoomIn: () => void
-  onZoomOut: () => void
-  onZoomReset: () => void
-  onToggleLeftSidebar: () => void
-  onToggleRightSidebar: () => void
-  onToggleAppearance: (key: AppearanceMenuKey) => void
-  getAppearanceState: () => AppearanceMenuState
-  getWindowMenuState?: () => AppWindowMenuState
-  getKeybindings?: () => KeybindingOverrides | undefined
-  toggleFocusedPageDevTools?: (
-    focused: Electron.WebContents,
-    window: Electron.BrowserWindow | null
-  ) => boolean
-  // app.name stays stable for Keychain; menus use the per-branch development label.
-  appMenuLabel?: string
-}
+type RegisterAppMenuOptions = AppMenuQuitHandlers &
+  AppMenuProfilesOption & {
+    onOpenSettings: () => void
+    onOpenWorktreePalette: (window?: Electron.BaseWindow | null) => void
+    onOpenSetupGuide: (window?: Electron.BaseWindow | null) => void
+    onOpenFeatureTour: (window?: Electron.BaseWindow | null) => void
+    onOpenCrashReport: (window?: Electron.BaseWindow | null) => void
+    onCheckForUpdates: (options: UpdateCheckOptions) => void
+    onBeforeReload?: (options: { ignoreCache: boolean; webContentsId: number }) => void
+    onZoomIn: () => void
+    onZoomOut: () => void
+    onZoomReset: () => void
+    onToggleLeftSidebar: () => void
+    onToggleRightSidebar: () => void
+    onToggleAppearance: (key: AppearanceMenuKey) => void
+    getAppearanceState: () => AppearanceMenuState
+    getWindowMenuState?: () => AppWindowMenuState
+    getKeybindings?: () => KeybindingOverrides | undefined
+    toggleFocusedPageDevTools?: (
+      focused: Electron.WebContents,
+      window: Electron.BrowserWindow | null
+    ) => boolean
+    // app.name stays stable for Keychain; menus use the per-branch development label.
+    appMenuLabel?: string
+  }
 
 function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   const {
@@ -297,11 +299,14 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     ]
   }
 
+  // Display hint only, as in the View menu: the keybinding runs in main, and the user can change it.
+  const profilesMenu = isMac ? appMenuProfiles(options, actionBindings('app.profileManager')) : []
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(isMac ? [macAppMenu] : []),
     ...(isMac ? [] : [fileMenu]),
     editMenu,
     viewMenu,
+    ...profilesMenu,
     windowMenu,
     helpMenu
   ]

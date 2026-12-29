@@ -19,6 +19,7 @@ import {
   shortcutProducesText,
   textInputOwnsComposition
 } from '../../../../../shared/keybindings/text-input-shortcut-policy'
+import { openProfileManagerWindow } from '../../../../app-profiles/profile-manager-window'
 
 export type ShouldForwardDictationShortcut = () => boolean
 export type IsMobileEmulatorEnabled = () => boolean
@@ -252,6 +253,8 @@ export function forwardGuestShortcutInput(
     renderer.send('ui:toggleAgentDashboard')
   } else if (action?.type === 'openSettings') {
     renderer.send('ui:openSettings')
+  } else if (action?.type === 'openProfileManager') {
+    openProfileManagerWindow()
   } else if (action?.type === 'forceReload') {
     renderer.reloadIgnoringCache()
   } else if (action?.type === 'jumpToWorktreeIndex') {

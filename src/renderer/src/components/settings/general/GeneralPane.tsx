@@ -46,6 +46,7 @@ import { getSettingsFileSearchEntry } from './settings-file-search'
 import { SettingsFileSetting } from './SettingsFileSetting'
 import { getGeneralSubPageTitle, type GeneralSubPage } from './general-sub-pages'
 import { useOpenInMenuDraft } from './OpenInMenuSetting'
+import { StartAtLoginSetting } from './StartAtLoginSetting'
 import { getRuntimeTargetHostId } from '@/runtime/rpc/targets/runtime-client-target'
 import { appStoreActions } from '@/store/actions'
 
@@ -344,6 +345,10 @@ function GeneralRootSettings({
           wslAvailable={wslAvailable}
           wslCapabilitiesLoading={wslCapabilitiesLoading}
         />
+      ) : null}
+      {/* Fork patch: profiles are macOS only. */}
+      {getDesktopPlatformFromUserAgent(navigator.userAgent) === 'darwin' ? (
+        <StartAtLoginSetting query={query} />
       ) : null}
       {showNavigation && nestedSections.length > 0 ? (
         <SettingsGroup>
