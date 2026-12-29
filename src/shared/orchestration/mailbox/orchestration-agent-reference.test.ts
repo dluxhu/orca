@@ -22,6 +22,28 @@ describe('splitAgentReferenceNotes', () => {
     })
   })
 
+  it('splits the notes for sessions on another host', () => {
+    const notes = [
+      agentReferenceNote('Lead on Box (box)', 'orca_session_id:chat_aaaaaaaa', 'chat', 'box'),
+      agentReferenceNote('Shell', 'term_b2', 'shell', "it's mine"),
+      agentReferenceNote('Agent', 'term_a1', 'terminal', '-dash')
+    ]
+    expect(
+      splitAgentReferenceNotes(`to @Lead on Box (box), @Shell @Agent\n\n${notes.join('\n')}`)
+    ).toEqual({
+      body: 'to @Lead on Box (box), @Shell @Agent',
+      mentions: [
+        { label: 'Lead on Box (box)', kind: 'chat' },
+        { label: 'Shell', kind: 'shell' },
+        { label: 'Agent', kind: 'terminal' }
+      ]
+    })
+    const note = agentReferenceNote('A', 'term_a1', 'terminal', 'box')
+    expect(
+      splitAgentReferenceNotes(`@A\n\n${note.replace('--on box', '--on other box')}`)
+    ).toBeNull()
+  })
+
   it('splits a note sent before v1.4.292, with double-quoted placeholders', () => {
     const note =
       '[Orca chat "C": orca_session_id:chat_aaaaaaaa — message it with orca orchestration send --to orca_session_id:chat_aaaaaaaa --subject "<topic>" --body "<message>"]'
