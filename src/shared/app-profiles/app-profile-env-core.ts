@@ -72,11 +72,9 @@ export function earlyAppProfileUserData(
   }
   const markerId = (dir: string): string | null => {
     try {
-      const id = (
-        JSON.parse(io.readFileSync(`${dir}/orca-app-profile.json`, 'utf8')) as {
-          id?: unknown
-        }
-      ).id
+      const { id }: { id?: unknown } = JSON.parse(
+        io.readFileSync(`${dir}/orca-app-profile.json`, 'utf8')
+      )
       return typeof id === 'string' && id ? id : null
     } catch {
       return null
