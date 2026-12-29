@@ -5,10 +5,10 @@ import { appStoreActions } from '@/store/actions'
 import { useAppStore } from '@/store/index'
 import { waitForAppRailSettingsWrites } from '@/store/slices/ui/app-rail-preview-preferences'
 import {
-  getHistoryEntryKey,
-  isViewEntry,
+  historyEntryWorkspaceId,
   MAX_WORKSPACE_HISTORY
 } from '@/store/slices/ui/workspace-navigation-history'
+import { getHistoryEntryKey } from '@/store/slices/ui/workspace-navigation-history-entry-key'
 import type { AppRailPreview } from '@/store/slices/ui/ui-slice-contract-contextual'
 import { readActivityInboxAttention } from '@/components/activity/inbox/use-activity-inbox-dot'
 import { requestContextualTourWhenReady } from '@/components/contextual-tours/request-contextual-tour-when-ready'
@@ -178,7 +178,7 @@ function restoredHistory(preview: AppRailPreview): AppRailPreview['history'] {
   const { worktreeNavHistory: original, worktreeNavHistoryIndex: originalCursor } = history
   const { worktreeNavHistory: visits, worktreeNavHistoryIndex: cursor } = workspaceHistory
   let firstPage = originalCursor + 1
-  while (firstPage > 0 && isViewEntry(original[firstPage - 1])) {
+  while (firstPage > 0 && historyEntryWorkspaceId(original[firstPage - 1]) === null) {
     firstPage--
   }
   if (visits === original && cursor === firstPage - 1) {

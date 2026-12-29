@@ -2,7 +2,10 @@ import type { UISlice } from '@/store/slices/ui/ui-slice-contract'
 import type { AppState } from '@/store/types'
 import { useAppStore } from '@/store/index'
 import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
-import { isLiveEntry, isViewEntry } from '@/store/slices/ui/workspace-navigation-history'
+import {
+  historyEntryWorkspaceId,
+  isLiveEntry
+} from '@/store/slices/ui/workspace-navigation-history'
 import { selectRailPageHidesWorkspaceList } from './app-rail-layout'
 
 type PageCloseActions = Pick<
@@ -40,7 +43,7 @@ const CLOSE_PAGE: Record<Exclude<UISlice['activeView'], 'terminal'>, keyof PageC
 function findPrevLiveWorkspaceHistoryIndex(state: AppState): number | null {
   for (let i = state.worktreeNavHistoryIndex - 1; i >= 0; i--) {
     const entry = state.worktreeNavHistory[i]
-    if (!isViewEntry(entry) && isLiveEntry(entry, state)) {
+    if (historyEntryWorkspaceId(entry) !== null && isLiveEntry(entry, state)) {
       return i
     }
   }
@@ -68,7 +71,8 @@ export function returnToTerminalView(store: RailNavigationStore): void {
     getState().setActiveView('terminal')
   }
   const state = getState()
-  if (isViewEntry(state.worktreeNavHistory[state.worktreeNavHistoryIndex])) {
+  const current = state.worktreeNavHistory[state.worktreeNavHistoryIndex]
+  if (current !== undefined && historyEntryWorkspaceId(current) === null) {
     const index = findPrevLiveWorkspaceHistoryIndex(state)
     if (index !== null) {
       store.setState({ worktreeNavHistoryIndex: index })
