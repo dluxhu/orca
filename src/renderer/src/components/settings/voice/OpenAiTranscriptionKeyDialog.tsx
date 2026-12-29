@@ -12,6 +12,7 @@ import {
 import { Input } from '../../ui/input'
 import { Label } from '../../ui/label'
 import { useTranslate } from '@/i18n/use-translate'
+import { KeyStoreNote } from './KeyStoreNote'
 
 type OpenAiTranscriptionKeyDialogProps = {
   open: boolean
@@ -89,10 +90,7 @@ export function OpenAiTranscriptionKeyDialog({
         </div>
         <p className="flex items-center gap-1.5 text-[11px] text-muted-foreground/70">
           <Lock className="size-3 shrink-0 text-muted-foreground opacity-70 forced-colors:opacity-100" />
-          {t(
-            'auto.components.settings.OpenAiTranscriptionKeyDialog.d246b2bdb3',
-            'Local runtime keys are stored in ~/.orca using Electron encrypted storage when available.'
-          )}
+          <KeyStoreNote />
         </p>
         <DialogFooter>
           {configured && (

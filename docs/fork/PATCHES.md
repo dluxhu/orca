@@ -438,6 +438,12 @@ Since v1.4.323 upstream finds `~/.orca` with `orcaUserDir()`
 it need no change of ours. A static test (`app-profile-home-paths.test.ts`) lists each raw path into
 the home folder: after a merge, move a new one onto the helpers, or give the reason in the list.
 
+A rebuild of a profile app after an Orca update hands its Keychain key to the new build with the
+addon `native/macos-keychain-handoff` (design section 7, "The Keychain handoff"). After a change to
+the refresh, the addon or Electron, run its proof on macOS:
+`node_modules/.bin/bun native/macos-keychain-handoff/prove-handoff.ts <electron darwin zip> <folder with node_api.h>`.
+It uses a scratch `HOME` with its own keychain and shows no window.
+
 ## Branch dlux/quit-stops-login-job
 
 Upstream candidate, stacked on `dlux/profile-manager`. With "Restart service at login" on, the

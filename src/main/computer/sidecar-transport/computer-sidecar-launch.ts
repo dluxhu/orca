@@ -7,6 +7,7 @@ import { isBunStandaloneRuntime } from '../../../shared/runtime/bun-compiled-exe
 import { desktopAppResourcesPathEnv } from '../../../shared/runtime/desktop-bun-aot-runtime'
 import { deleteEnvKeys, nodeModeEnv } from '../../../shared/runtime/install-sibling-require'
 import { buildOrcaInternalChildArgs } from '../../../shared/runtime/orcad-internal-child'
+import { profileComputerSidecarExecPath } from '../../app-profiles/app-profile'
 import { COMPUTER_SIDECAR_DEV_BUILD_ENV } from './computer-sidecar-dev-build-env'
 import { packagedProviderPathEnv } from './computer-sidecar-provider-path-env'
 import type { ComputerSidecarRuntime } from './computer-sidecar-runtime-exec'
@@ -47,6 +48,7 @@ export function startComputerSidecarChild(
         modulePath: entryPath,
         args: [],
         cwd: dirname(process.execPath),
+        execPath: profileComputerSidecarExecPath(),
         execArgv: isBunStandaloneRuntime() ? [] : ['--max-semi-space-size=4'],
         stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
         env: nodeModeEnv(baseEnv)

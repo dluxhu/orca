@@ -57,6 +57,7 @@ import {
   applyServeDesktopWindowActivationPolicy,
   isWindowlessLaunch
 } from '../../window/activation/foreground-activation-policy'
+import * as profileDock from '../../app-profiles/app-profile-dock'
 import { watchMainWindowLaunch } from './main-window-launch-watch'
 import { isDesktopCoreOwnerBackend } from '../../../shared/backend/desktop-core-owner-switch'
 import type { MainWindowOpenOptions } from '../../window/main-window/main-window-contracts'
@@ -238,10 +239,11 @@ export async function openMainWindow(options: MainWindowOpenOptions = {}): Promi
     }
   }
   window.webContents.on('did-finish-load', onFirstWindowLoad)
+  profileDock.trackProfileWindow(window, hasFullTrustWindow)
   state.hasOpenedMainWindow = true
   window.on('closed', () => {
     // The registry already dropped this window; a replacement or a pop-out window may still be open.
-    if (state.isServeMode && !hasFullTrustWindow()) {
+    if (state.isServeMode && !hasFullTrustWindow() && !profileDock.keepsDockTileWithoutWindow()) {
       applyBackgroundActivationPolicy({ serveWithoutDesktopWindow: true, warn: console.warn })
     }
     clearExpectedRendererReload(rendererWebContentsId)
