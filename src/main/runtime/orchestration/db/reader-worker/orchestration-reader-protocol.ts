@@ -26,6 +26,7 @@ import type {
   readConsumedWorkerReports
 } from '../peer-runs/peer-worker-report-queries'
 import type { InboxReplyArgs, InboxReplyPage } from '../messages/inbox-reply-read'
+import type { readLastQuestionToBotAt } from '../bot-requests/last-question-to-bot-read'
 
 /** Each read the thread runs, by name, with its arguments and answer. */
 export type OrchestrationReads = {
@@ -98,6 +99,10 @@ export type OrchestrationReads = {
   inboxReply: {
     args: InboxReplyArgs
     value: InboxReplyPage
+  }
+  lastQuestionToBotAt: {
+    args: Parameters<typeof readLastQuestionToBotAt>[1]
+    value: ReturnType<typeof readLastQuestionToBotAt>
   }
 }
 

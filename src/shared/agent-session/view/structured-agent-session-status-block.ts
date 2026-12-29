@@ -20,6 +20,7 @@ import { connectorOfferOf } from '../../bots/bot-connector-offer'
 import { botCreateOfferOf } from '../../bots/bot-proposal'
 import { botImportDoneOf, botImportPlanOf } from '../../bots/bot-import-cards'
 import { botRequestCardOf } from '../../bots/bot-request-card'
+import { botMoveCardOf } from '../../bots/bot-move-card'
 import { googleSetupCardOf } from '../../google/google-setup-card'
 import { composioSetupCardOf } from '../../composio/composio-setup-card'
 import type { NativeChatTextBlock } from '../../native-chat/native-chat-types'
@@ -58,6 +59,7 @@ export function structuredAgentSessionStatusBlock(
   const botImportPlan = botImportPlanOf(body)
   const botImportDone = botImportDoneOf(body)
   const botRequest = botRequestCardOf(body)
+  const botMove = botMoveCardOf(body)
   const sentSessionRequest =
     'sentSessionRequest' in body
       ? SentSessionRequestSchema.safeParse(body.sentSessionRequest)
@@ -97,6 +99,7 @@ export function structuredAgentSessionStatusBlock(
     ...(botImportPlan ? { botImportPlan } : {}),
     ...(botImportDone ? { botImportDone } : {}),
     ...(botRequest ? { botRequest } : {}),
+    ...(botMove ? { botMove } : {}),
     ...(sentSessionRequest?.success ? { sentSessionRequest: sentSessionRequest.data } : {}),
     ...(googleSetup ? { googleSetup } : {}),
     ...(composioSetup ? { composioSetup } : {}),
