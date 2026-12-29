@@ -13,6 +13,7 @@ import {
   type BotMigrationImportReport,
   type BotMigrationSkippedEntry
 } from '../../shared/bots/bot-migration-bundle'
+import { errorMessage } from '../../shared/errors/error-message'
 import type { BotController } from './bot-controller'
 import { botHomeFolder } from './bot-home'
 import type { BotItemsStore } from './bot-items-store'
@@ -241,6 +242,7 @@ export async function importBotMigrationBundle(
 
     const migratedAutomationsResult = reimported
       ? {
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an empty list.
           migratedAutomations: [] as BotMigrationImportReport['migrated']['automations'],
           bundleAutomationToTargetId: new Map<string, string>()
         }
@@ -312,9 +314,8 @@ export async function importBotMigrationBundle(
   } catch (error) {
     if (!reimported) {
       await deps.bots.delete({ botId: bot.id, deleteFolder: true }).catch((cleanup: unknown) => {
-        const why = (value: unknown) => (value instanceof Error ? value.message : String(value))
         throw new Error(
-          `${why(error)} Orca couldn't remove the partly imported bot "${bot.name}" (${why(cleanup)}).`,
+          `${errorMessage(error)} Orca couldn't remove the partly imported bot "${bot.name}" (${errorMessage(cleanup)}).`,
           { cause: error }
         )
       })

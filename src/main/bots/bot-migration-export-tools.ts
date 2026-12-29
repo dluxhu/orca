@@ -6,6 +6,7 @@ import {
   type BotMigrationWarning
 } from '../../shared/bots/bot-migration-bundle'
 import { redactBotText } from '../../shared/bots/bot-text-scan'
+import { errorMessage } from '../../shared/errors/error-message'
 import { addSecretRequirement } from './bot-migration-export-files'
 import { botToolCredentialHeaderNames } from './bot-tool-credentials'
 import { readRawBotToolsSnapshot } from './bot-tools-snapshot'
@@ -25,7 +26,7 @@ export async function exportMigrationTools(
     warnings.push({
       kind: 'tool',
       name: 'mcp-tools',
-      reason: `could not read MCP tool configuration: ${error instanceof Error ? error.message : String(error)}`
+      reason: `could not read MCP tool configuration: ${errorMessage(error)}`
     })
     return []
   }

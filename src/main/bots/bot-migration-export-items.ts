@@ -237,6 +237,7 @@ export async function exportMigrationOpenItems(
       title: titleRedacted.text.slice(0, 200),
       ...(descriptionRedacted ? { description: descriptionRedacted.text } : {}),
       ...(doneMeansRedacted ? { doneMeans: doneMeansRedacted.text } : {}),
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the list above asks for open items only.
       status: item.status as BotMigrationItem['status'],
       ...(waitNote ? { waitNote } : {}),
       links: cappedLinks,
