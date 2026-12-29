@@ -10,7 +10,7 @@ import { useNativeChatDraft } from '../drafts/use-native-chat-draft'
 import { useNativeChatDraftEvents } from './editor/use-native-chat-draft-events'
 import { useNativeChatComposerRecall } from '../drafts/use-native-chat-composer-recall'
 import { useNativeChatLaunchDraftAdoption } from '../drafts/use-native-chat-launch-draft-adoption'
-import { useNativeChatComposerMentions } from '../native-chat-composer-room'
+import { nativeChatMentionScope, useNativeChatComposerMentions } from '../native-chat-composer-room'
 import { NativeChatComposerRoomProvider } from '../NativeChatComposerRoomProvider'
 import { NativeChatComposerDetails, useWorkspaceProps } from './controls/NativeChatComposerDetails'
 import { NativeChatComposerField } from './editor/NativeChatComposerField'
@@ -132,8 +132,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       })
     const { completeItem } = picker
     const mentions = useNativeChatComposerMentions(room, draft, picker, {
-      terminalTabId,
-      structuredWorktreeId: structuredTransport?.worktreeId,
+      ...nativeChatMentionScope(terminalTabId, structuredTransport, targetPtyId),
       caret,
       notices
     })
