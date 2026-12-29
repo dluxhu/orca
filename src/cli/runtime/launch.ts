@@ -44,10 +44,8 @@ import {
   type ServeOrcaAppArgs
 } from '../../shared/remote-runtime/serve-supervisor/orcad-serve-argv'
 import { waitForRecipeJson } from './serve/startup/serve-recipe-json'
-import {
-  preflightElectronServe,
-  recordElectronServeStartupAbort
-} from './serve/startup/serve-electron-preflight'
+import { recordElectronServeStartupAbort } from './serve/startup/serve-electron-preflight'
+import { preflightProfileServe } from './serve/startup/serve-profile-preflight'
 import { MacServeStartupAbortError } from './serve/startup/serve-signal-exit-diagnostic'
 import { superviseServeService } from './serve/supervision/serve-supervised-service'
 import { reexecThisServeUnderInitReaper } from './serve/startup/serve-pid1-init-reaper'
@@ -230,7 +228,7 @@ function serveWithElectron(
   args: ServeOrcaAppArgs,
   userDataPath: string
 ): Promise<number> {
-  const preflight = preflightElectronServe(args, userDataPath)
+  const preflight = preflightProfileServe(args, executable, userDataPath)
   if (preflight === null) {
     return spawnElectronServe(executable, args, userDataPath)
   }

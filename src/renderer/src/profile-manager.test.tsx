@@ -2,6 +2,7 @@
 
 import { expect, it, vi } from 'vitest'
 
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
 const h = vi.hoisted(() => ({ apply: vi.fn(), listeners: [] as (() => void)[] }))
 
 vi.mock('./assets/main.css', () => ({}))
@@ -15,6 +16,7 @@ it('follows a change of the system appearance after the start', async () => {
     configurable: true,
     value: { settings: { getSync: () => null } }
   })
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
   window.matchMedia = ((query: string) => ({
     matches: false,
     media: query,

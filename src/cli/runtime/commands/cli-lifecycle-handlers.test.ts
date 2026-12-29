@@ -39,6 +39,7 @@ afterEach(() => {
 })
 
 const serve = (flags: [string, string | boolean][]): Promise<void> =>
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
   CORE_HANDLERS.serve({ flags: new Map(flags), json: false } as unknown as HandlerContext)
 
 describe('orca serve', () => {

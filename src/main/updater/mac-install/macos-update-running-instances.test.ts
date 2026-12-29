@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => ({
   pidsByBundle: new Map<string, number[]>(),
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   queried: [] as string[]
 }))
 
 vi.mock('@orca/process-host', () => ({
   runProcess: async ({ args }: { args: string[] }) => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test makes this call with these arguments.
     const bundle = args.at(-1) as string
     h.queried.push(bundle)
     return {

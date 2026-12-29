@@ -41,6 +41,7 @@ describe('shared agent writers in an app profile', () => {
       loginEnv: vi.fn(),
       claudeOnPath: vi.fn(async () => true)
     }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
     await new ClaudeAgentViewService(home, deps as never).reconcile({})
     expect(Object.values(deps).filter((dep) => dep.mock.calls.length > 0)).toEqual([])
   })
@@ -59,6 +60,7 @@ describe('shared agent writers in an app profile', () => {
       onAppFocused: vi.fn(),
       userDataPath: home
     }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
     startClaudeCodeThemeSync(host as never)
     expect(host.getSettings).not.toHaveBeenCalled()
     expect(host.onSettingsChanged).not.toHaveBeenCalled()
@@ -68,11 +70,13 @@ describe('shared agent writers in an app profile', () => {
     const scripts = join(home, '.orca', 'agent-hooks')
     mkdirSync(scripts, { recursive: true })
     writeFileSync(join(scripts, 'claude-hook.sh'), '#!/bin/sh\n')
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
     const plan = {
       agents: [{ agent: 'claude', paths: [], state: 'present', detail: null }],
       hookScripts: { location: scripts, state: 'present', detail: null },
       otherOrcaBuildName: null
     } as unknown as OrcaUninstallPlan
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
     const host = {
       homeDir: home,
       disableAgentStatusHooks: vi.fn(async () => {})
@@ -89,11 +93,13 @@ describe('shared agent writers in an app profile', () => {
     const scripts = join(home, '.orca', 'agent-hooks')
     mkdirSync(scripts, { recursive: true })
     writeFileSync(join(scripts, 'codex-hook.sh'), '#!/bin/sh\n')
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
     const plan = {
       agents: [],
       hookScripts: { location: scripts, state: 'present', detail: null },
       otherOrcaBuildName: null
     } as unknown as OrcaUninstallPlan
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
     const host = { homeDir: home } as unknown as OrcaUninstallHost
     const after = await runOrcaUninstallStep(plan, 'hook-scripts', host)
     expect(after.hookScripts?.state).toBe('kept-shared')
@@ -101,6 +107,7 @@ describe('shared agent writers in an app profile', () => {
   })
 
   it("uninstall keeps the default app's orca command", async () => {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
     const plan = {
       agents: [],
       cliCommand: {
@@ -111,10 +118,12 @@ describe('shared agent writers in an app profile', () => {
       },
       otherOrcaBuildName: null
     } as unknown as OrcaUninstallPlan
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double with only the fields the code under test reads.
     const host = { homeDir: home, removeCli: vi.fn() } as unknown as OrcaUninstallHost
     const after = await runOrcaUninstallStep(plan, 'cli-command', host)
     expect(after.cliCommand?.state).toBe('kept-shared')
     expect(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the test sets removeCli to a mock above.
       (host as unknown as { removeCli: ReturnType<typeof vi.fn> }).removeCli
     ).not.toHaveBeenCalled()
   })
