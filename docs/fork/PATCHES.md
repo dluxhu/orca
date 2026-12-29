@@ -438,12 +438,6 @@ Since v1.4.323 upstream finds `~/.orca` with `orcaUserDir()`
 it need no change of ours. A static test (`app-profile-home-paths.test.ts`) lists each raw path into
 the home folder: after a merge, move a new one onto the helpers, or give the reason in the list.
 
-A profile app has an ad hoc signature, so each update gave it a new code hash, and macOS asked for
-the Keychain again. Since 1.4.323-dlux.4 a refresh hands the profile's Keychain key to the new build
-without a question (`native/macos-keychain-handoff`), and a server that macOS does ask waits for the
-answer, however late it comes. After a Deny the run has no key: saved values stay sealed on disk, but
-a password or key saved in that run would not be encrypted.
-
 ## Branch dlux/quit-stops-login-job
 
 Upstream candidate, stacked on `dlux/profile-manager`. With "Restart service at login" on, the
@@ -530,7 +524,9 @@ account "orca Key". The fork keeps `name: orca` and does not rename itself befor
 encrypted values in the shared profile. It sets the name `Orca @dLux` only after ready.
 macOS asks once to let Orca @dLux use that item, because the code signatures differ. Click
 "Always Allow". From 1.4.292-dlux.1 on, releases are notarized and have the hardened runtime; the
-first start of a release whose signature changed can ask once more: click "Always Allow" again. If no prompt appears on the first fork launch, the fork made a new key:
+first start of a release whose signature changed can ask once more: click "Always Allow" again. After a
+Deny, restart Orca and allow it before you save a password or key: a run without the Keychain key
+stores a new one unencrypted. If no prompt appears on the first fork launch, the fork made a new key:
 stop and do not save sign-ins in the fork.
 
 **userData.** Electron takes the default userData folder from the same `name`:
