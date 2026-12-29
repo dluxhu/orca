@@ -82,6 +82,7 @@ describe('StartAtLoginSetting', () => {
   it('changes the saved port only after the re-pair warning is confirmed', async () => {
     show('')
     const port = await screen.findByRole('spinbutton', { name: 'Port' })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element is an input.
     expect((port as HTMLInputElement).value).toBe('6800')
     fireEvent.change(port, { target: { value: '6864' } })
     fireEvent.blur(port)
@@ -125,6 +126,7 @@ describe('StartAtLoginSetting', () => {
     own = { ...own, serverRuns: true }
     show('')
     const port = await screen.findByRole('spinbutton', { name: 'Port' })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element is an input.
     expect((port as HTMLInputElement).disabled).toBe(true)
     expect(screen.getByText("Stop this profile's server to change its port.")).toBeTruthy()
   })
@@ -140,6 +142,7 @@ describe('StartAtLoginSetting', () => {
     }
     show('')
     const port = await screen.findByRole('spinbutton', { name: 'Port' })
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element is an input.
     expect((port as HTMLInputElement).disabled).toBe(false)
     // Its own built-in port is no clash.
     expect(screen.queryByRole('alert')).toBeNull()

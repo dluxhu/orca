@@ -2,6 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => ({
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   own: null as { tag: string } | null,
   setIcon: vi.fn(),
   image: { isEmpty: () => false, tag: 'png' },
@@ -73,6 +74,7 @@ describe('applyAppIcon in a profile app', () => {
     async (choice) => {
       h.own = OWN
       const execFile = vi.fn((...args: unknown[]) => {
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test passes a function here.
         ;(args.find((arg) => typeof arg === 'function') as (e: null) => void)(null)
         return {}
       })
@@ -80,11 +82,13 @@ describe('applyAppIcon in a profile app', () => {
         platform: 'darwin',
         isDevApp: false,
         appBundlePath: '/Apps/Work.app',
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
         execFile: execFile as never
       })
       await vi.waitFor(() => expect(execFile).toHaveBeenCalledTimes(1))
       expect(h.setIcon).toHaveBeenCalledWith(OWN)
       // Only the custom icon script runs, with the kept icon; no clear and no xattr.
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test makes this call with these arguments.
       const [file, , options] = execFile.mock.calls[0] as [
         string,
         string[],
@@ -99,6 +103,7 @@ describe('applyAppIcon in a profile app', () => {
   it('clears an old custom icon in the default app, as upstream does', async () => {
     h.own = null
     const execFile = vi.fn((...args: unknown[]) => {
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test passes a function here.
       ;(args.find((arg) => typeof arg === 'function') as (e: null) => void)(null)
       return {}
     })
@@ -106,6 +111,7 @@ describe('applyAppIcon in a profile app', () => {
       platform: 'darwin',
       isDevApp: false,
       appBundlePath: '/Apps/Orca.app',
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
       execFile: execFile as never
     })
     await vi.waitFor(() => expect(execFile).toHaveBeenCalled())

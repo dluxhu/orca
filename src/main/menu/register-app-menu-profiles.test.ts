@@ -36,6 +36,7 @@ const handlers = {
 }
 
 const labels = (): unknown[] =>
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test makes this call with these arguments.
   ((setMenu.mock.calls.at(-1)?.[0] ?? []) as { label?: string }[]).map((menu) => menu.label)
 
 describe('registerAppMenu Profiles menu', () => {
@@ -49,6 +50,7 @@ describe('registerAppMenu Profiles menu', () => {
     const items = [{ label: 'Profile Manager…' }]
     registerAppMenu({ ...handlers, getProfilesMenuItems: () => items })
     expect(labels()).toEqual(['Orca', 'Edit', 'View', 'Profiles', 'Window', 'Help'])
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the code under test makes this call with these arguments.
     const menus = setMenu.mock.calls.at(-1)?.[0] as { label?: string; submenu?: unknown }[]
     expect(menus[3].submenu).toBe(items)
   })

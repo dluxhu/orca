@@ -72,10 +72,12 @@ afterEach(() => {
   vi.useRealTimers()
 })
 
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
 const field = (label: string): HTMLInputElement => screen.getByLabelText(label) as HTMLInputElement
 const type = (label: string, value: string): void => {
   fireEvent.change(field(label), { target: { value } })
 }
+// oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
 const rowOf = (name: string): HTMLElement => screen.getByText(name).closest('li') as HTMLElement
 /** Opens the "…" menu of a row. Radix opens it on pointerdown. */
 const openMore = (name: string): void => {
@@ -101,6 +103,7 @@ describe('ProfileManager', () => {
     let loaded: (state: AppProfilesState) => void = () => {}
     getState.mockReturnValueOnce(new Promise((resolve) => (loaded = resolve)))
     render(<ProfileManager />)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
     const button = screen.getByRole('button', { name: 'New profile' }) as HTMLButtonElement
     expect(button.disabled).toBe(true)
     await act(async () => loaded(appState))
@@ -124,6 +127,7 @@ describe('ProfileManager', () => {
     render(<ProfileManager />)
     await clickNew()
     const styles = within(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
       document.querySelector('[aria-labelledby="profile-icon-style"]') as HTMLElement
     ).getAllByRole('radio')
     expect(styles).toHaveLength(ICON_STYLES.length)
@@ -230,6 +234,7 @@ describe('ProfileManager', () => {
     render(<ProfileManager />)
     await clickNew()
     expect(field('Badge character').value).toBe('2')
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
     const preview = (await screen.findByAltText('Preview of the icon')) as HTMLImageElement
     expect(preview.src).toBe('data:image/png;base64,UE5H')
     expect(iconPreview).toHaveBeenLastCalledWith(
@@ -492,9 +497,11 @@ describe('ProfileManager', () => {
         name: 'Blue'
       })
     )
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
     const preview = (await screen.findByAltText('Preview of the icon')) as HTMLImageElement
     expect(preview.src).toBe('data:image/png;base64,TkVX')
     await act(async () => late({ ok: true, result: { png: 'T0xE' } }))
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
     expect((screen.getByAltText('Preview of the icon') as HTMLImageElement).src).toBe(
       'data:image/png;base64,TkVX'
     )
@@ -568,6 +575,7 @@ describe('ProfileManager', () => {
     type('Profile id', 'Work')
     expect(screen.getByRole('alert').textContent).toContain('exists')
     expect(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the queried element has this type.
       (screen.getByRole('button', { name: 'Create profile' }) as HTMLButtonElement).disabled
     ).toBe(true)
   })
