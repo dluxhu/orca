@@ -11,6 +11,7 @@ import { getCanonicalUserDataPath } from '../../persistence/loading-store/user-d
 import type { Store } from '../../persistence/loading-store/store'
 import { withinProfilePersistenceDeadline } from '../../orca-profiles/storage/profile-persistence-deadline'
 import { quitProcess } from './process-quit-request'
+import { registerServeRestart } from '../../app-profiles/app-profile-serve-restart'
 
 let beforeRelaunchHook: (() => void | Promise<void>) | undefined
 
@@ -56,7 +57,10 @@ export function relaunchApp(
     'sync'
   )
   try {
-    if (!runWithLaunchPath(() => relaunchWithoutNoNewPrivs(options ?? defaultRelaunchOptions()))) {
+    if (
+      !registerServeRestart() &&
+      !runWithLaunchPath(() => relaunchWithoutNoNewPrivs(options ?? defaultRelaunchOptions()))
+    ) {
       throw new Error('Orca could not register the relaunch')
     }
   } catch (error) {

@@ -38,6 +38,7 @@ import {
   showMessageBoxOnMainWindow
 } from './main-window/main-window-actions'
 import { readInstalledBundleChange } from './quit/installed-bundle-replacement'
+import { serveSupervisorPid } from '../app-profiles/app-profile-serve-restart'
 import { installedBundleRestart, isQuittingOrUpdating } from './quit/installed-bundle-restart'
 import { createElectronRuntimeDesktopHostPorts } from '../host/electron-runtime-host-ports'
 import type { Store } from '../persistence/loading-store/store'
@@ -203,6 +204,10 @@ function startInstalledBundleReplacedWatch(fallbackMs: number): void {
     return
   }
   runAfterFirstWindowShown(() => {
+    // Fork patch (app profiles): offerRestartAfterUpdate asks there instead.
+    if (serveSupervisorPid() !== null) {
+      return
+    }
     void import('./quit/installed-bundle-replaced-prompt')
       .then(({ createInstalledBundleReplacedWatch }) => {
         const watch = createInstalledBundleReplacedWatch({

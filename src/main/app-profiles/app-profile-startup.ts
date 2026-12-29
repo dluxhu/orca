@@ -156,6 +156,7 @@ function endsDefaultAppStart(serveMode: boolean): boolean {
       void writeFile(join(getCanonicalUserDataPath(), APP_SERVE_FILE), String(process.pid)).catch(
         (error: unknown) => console.warn('[profiles] app serve marker:', error)
       )
+      void import('./app-profile-update').then((update) => update.offerRestartAfterUpdate())
     }
     return false
   }

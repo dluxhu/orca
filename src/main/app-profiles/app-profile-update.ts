@@ -2,9 +2,9 @@
 // the default app installs an update, and only once every profile app is closed. A profile app
 // checks for a newer release and opens the default app, which offers it. See
 // docs/fork/profiles-design.md, section 7.
-import { runProcess, spawnProcess } from '@orca/process-host'
+import { runProcess } from '@orca/process-host'
 import { readFile, realpath } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, join } from 'node:path'
 import { app } from 'electron'
 import {
   hasAppProfiles,
@@ -13,19 +13,18 @@ import {
   UPDATE_CHECK_ARG
 } from '../../shared/app-profiles/app-profile-paths'
 import type { AppProfileReply, AppProfileRow } from '../../shared/app-profiles/app-profile-rules'
-import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
-import { runServeServiceManager } from '../../shared/remote-runtime/serve-supervisor/serve-service-unit-removal'
 import { normalizeTagToVersion } from '../../shared/updater/release-channel'
 import { translateMain } from '../i18n/main-i18n'
 import { showMessageBoxOnMainWindow } from '../startup/main-window/main-window-actions'
-import { quitProcess } from '../startup/quit/process-quit-request'
+import { restartApp } from '../startup/quit/app-relaunch'
+import { isQuittingOrUpdating } from '../startup/quit/installed-bundle-restart'
 import { AUTO_UPDATE_CHECK_INTERVAL_MS } from '../updater/lifecycle/updater-state'
 import { compareVersions } from '../updater/releases/updater-fallback'
 import { fetchLatestStableReleaseTag } from '../updater/releases/updater-latest-stable-release'
 import { loadUpdaterService } from '../updater/updater-service-slot'
 import { getAppProfile } from './app-profile'
-import { serveStopTarget } from './app-profile-dock'
-import { DEFAULT_APP_ID, OPEN_WHEN_SERVING_SCRIPT } from './app-profile-serve-start'
+import { findServeSupervisor, serveSupervisorPid } from './app-profile-serve-restart'
+import { DEFAULT_APP_ID } from './app-profile-serve-start'
 import { readAppProfilesState } from './profile-manager'
 import { profilesRoot } from './profile-manager-cli'
 import { changeProfileServe } from './profile-manager-serve'
@@ -198,24 +197,12 @@ async function askRestart(installed: string): Promise<boolean> {
 }
 
 /**
- * The serve quits, and its supervisor starts it again: `orca serve` first updates the profile app
- * (app-profile-serve-refresh.ts). The script then opens the window, however long that takes.
+ * While the installed Orca is newer than this serve, a window that gets the focus offers a restart.
+ * Also in the default app's own serve. Upstream's prompt does not show there
+ * (startInstalledBundleReplacedWatch).
  */
-function restartServe(supervisor: number): void {
-  const bundle = resolve(dirname(process.execPath), '..', '..')
-  const runtime = getRuntimeMetadataPath(app.getPath('userData'))
-  const own = String(process.pid)
-  spawnProcess({
-    program: '/bin/sh',
-    args: ['-c', OPEN_WHEN_SERVING_SCRIPT, bundle, runtime, own, String(supervisor), 'long'],
-    detached: true,
-    stdio: 'ignore'
-  }).unref()
-  quitProcess()
-}
-
-/** While the installed Orca is newer than this serve, a window that gets the focus offers a restart. */
-function offerRestartAfterUpdate(): void {
+export function offerRestartAfterUpdate(): void {
+  void findServeSupervisor()
   let askAgainAt = 0
   app.on('browser-window-focus', () => {
     if (Date.now() < askAgainAt) {
@@ -229,13 +216,12 @@ function offerRestartAfterUpdate(): void {
         return
       }
       // Without a supervisor nothing would start the serve again.
-      const supervisor = await serveStopTarget(process.pid, runServeServiceManager)
-      if (supervisor === process.pid) {
+      if (serveSupervisorPid() === null || isQuittingOrUpdating()) {
         return
       }
       askAgainAt = Infinity
       if (await askRestart(installed)) {
-        restartServe(supervisor)
+        await restartApp('installed-bundle-replaced')
       } else {
         askAgainAt = Date.now() + ASK_RESTART_AGAIN_MS
       }
