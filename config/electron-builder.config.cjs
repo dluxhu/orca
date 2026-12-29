@@ -699,6 +699,13 @@ module.exports = {
         'History swipe lift monitor',
         context.packager
       )
+      const keychainHandoffAddon = buildMacNativeAddon(
+        resourcesDir,
+        architecture,
+        'macos-keychain-handoff',
+        'orca_keychain_handoff.node'
+      )
+      await signMacStandaloneHelper(keychainHandoffAddon, 'Keychain handoff', context.packager)
       const version = context.packager.appInfo.version
       let commit = process.env.ORCA_BUILD_COMMIT || process.env.GITHUB_SHA || 'unknown'
       if (commit === 'unknown') {

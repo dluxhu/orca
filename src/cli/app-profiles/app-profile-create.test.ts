@@ -28,6 +28,7 @@ const DEFAULT_PLIST = `<?xml version="1.0" encoding="UTF-8"?>
   <key>CFBundleURLTypes</key><array><dict><key>CFBundleURLSchemes</key><array><string>orca</string></array></dict></array>
   <key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeRole</key><string>Editor</string></dict></array>
   <key>ElectronAsarIntegrity</key><dict><key>Resources/app.asar</key><dict/></dict>
+  <key>CFBundleIconName</key><string>icon</string>
 </dict>
 </plist>
 `
@@ -182,6 +183,7 @@ describe.skipIf(process.platform !== 'darwin')('createAppProfile', () => {
     expect(plistValue(plist, 'OrcaAppProfileId')).toBe('work')
     expect(plistValue(plist, 'OrcaAppProfilesRoot')).toBe(join(dir, 'data'))
     expect(plistValue(plist, 'CFBundleURLTypes')).toBeNull()
+    expect(plistValue(plist, 'CFBundleIconName')).toBeNull()
     expect(plistValue(plist, 'ElectronAsarIntegrity')).toBeNull()
     expect(plistValue(plist, 'CFBundleDocumentTypes.0.CFBundleTypeRole')).toBe('Editor')
 
@@ -326,7 +328,6 @@ describe.skipIf(process.platform !== 'darwin')('createAppProfile from a profile 
     const resources = join(work.appPath, 'Contents', 'Resources')
     const boot = join(resources, 'app', 'boot.js')
     const load = createRequire(boot)
-    // oxlint-disable-next-line typescript/no-implied-eval -- the loader is a generated CommonJS file; this runs it with a fake electron.
     new Function('require', 'process', readFileSync(boot, 'utf8'))(
       (id: string) => (id === 'electron' ? { app: electronApp } : load(id)),
       { resourcesPath: resources }

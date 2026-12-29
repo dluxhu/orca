@@ -365,6 +365,12 @@ fork identity, so it is stacked on `dlux/fork-setup` and comes after it in the r
 update it, merge the new `dlux/fork-setup` into it. Its PR on the fork holds the description, the
 files and the check.
 
+A rebuild of a profile app after an Orca update hands its Keychain key to the new build with the
+addon `native/macos-keychain-handoff` (design section 7, "The Keychain handoff"). After a change to
+the refresh, the addon or Electron, run its proof on macOS:
+`node_modules/.bin/bun native/macos-keychain-handoff/prove-handoff.ts <electron darwin zip> <folder with node_api.h>`.
+It uses a scratch `HOME` with its own keychain and shows no window.
+
 ## Branch dlux/quit-stops-login-job
 
 Upstream candidate, stacked on `dlux/profile-manager`. With "Restart service at login" on, the

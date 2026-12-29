@@ -1,6 +1,7 @@
 // The refresh of a profile app after an Orca update: docs/fork/profiles-design.md, section 7.
 import { errorMessage } from '../../shared/errors/error-message'
 import {
+  closeSync,
   lstatSync,
   mkdtempSync,
   readdirSync,
@@ -13,6 +14,7 @@ import { basename, dirname, join } from 'node:path'
 import {
   APP_PROFILE_PLIST_ID_KEY,
   APP_PROFILE_PLIST_ROOT_KEY,
+  readAppProfileMarker,
   readPlistString
 } from '../../shared/app-profiles/app-profile-paths'
 import { RuntimeClientError } from '../runtime/connection/types'
@@ -24,8 +26,21 @@ import {
   templateKeyOf
 } from './app-profile-bundle'
 import type { RunTool } from './app-profile-create'
+import {
+  announceHandoff,
+  isHandoffPending,
+  lockProfileKeychain,
+  KEYCHAIN_BLOCKED,
+  restorePrevious,
+  settleHandoff,
+  stillPrevious,
+  type HandoffOutcome,
+  type TakeKey
+} from './app-profile-keychain-handoff'
 
 const PRE_REFRESH = '.pre-refresh'
+/** A refresh takes seconds; an older staging folder is from one that stopped. */
+const STAGING_MAX_AGE_MS = 10 * 60_000
 
 const versionOf = (plist: string): string | null => {
   const short = readPlistString(plist, 'CFBundleShortVersionString')
@@ -42,7 +57,7 @@ function readText(path: string): string | null {
 }
 
 /** The profile id in a bundle's Info.plist, or null. */
-function profileIdOf(bundle: string): string | null {
+export function profileIdOf(bundle: string): string | null {
   const plist = readText(join(bundle, 'Contents', 'Info.plist'))
   return plist === null ? null : readPlistString(plist, APP_PROFILE_PLIST_ID_KEY)
 }
@@ -89,7 +104,10 @@ export function settlePreRefresh(appsDir: string, id: string, removeOld = true):
   }
   const entries = readdirSync(appsDir)
   // A refresh of the profile runs now: between its two renames no live bundle exists.
-  if (!removeOld && entries.some((entry) => entry.startsWith(`.${id}.refresh-`))) {
+  const runsNow = (entry: string): boolean =>
+    entry.startsWith(`.${id}.refresh-`) &&
+    lstatSync(join(appsDir, entry)).mtimeMs > Date.now() - STAGING_MAX_AGE_MS
+  if (!removeOld && entries.some(runsNow)) {
     return
   }
   const live = entries.some(
@@ -116,8 +134,11 @@ const checkTextOf = (version: string, key: string | null): string => `${version}
 export type RefreshOptions = {
   /** Keeps the default app version and the key of the last check (see refreshAppProfileBundle). */
   checkFile?: string
-  /** The profile's userData. */
+  /** The profile's userData. With it the Keychain key goes to the new build (settleHandoff). */
   userDataPath?: string
+  take?: TakeKey
+  /** No person may be there to answer macOS: without the key, the previous build goes back in place. */
+  unattended?: boolean
   /** Only reports whether a refresh is due and changes no bundle: a serve start (section 7). */
   checkOnly?: boolean
 }
@@ -130,7 +151,8 @@ export type RefreshOptions = {
  * swapped in; the previous bundle stays as <app>.pre-refresh until the next start
  * (settlePreRefresh). The profile's data stays. `checkFile`: a start with the same default app
  * version and key, and complete copies, reads no executables. Returns true when the bundle changed
- * (with `checkOnly`: when it must change).
+ * (with `checkOnly`: when it must change). With `userDataPath` one start at a time does this, and
+ * the new build takes over the Keychain key.
  */
 export function refreshAppProfileBundle(
   appPath: string,
@@ -138,12 +160,81 @@ export function refreshAppProfileBundle(
   run: RunTool,
   options: RefreshOptions = {}
 ): boolean {
+  const { userDataPath } = options
+  if (options.checkOnly || !userDataPath) {
+    return refreshNow(appPath, defaultApp, run, options)
+  }
+  const id = profileIdOf(appPath)
+  // A start with nothing to do, or only a previous bundle to remove, waits for no other one.
+  const due =
+    isHandoffPending(userDataPath) ||
+    refreshNow(appPath, defaultApp, run, { ...options, checkOnly: true })
+  if (!due && id && preRefreshLeftoversOf(dirname(appPath), id).length === 0) {
+    return false
+  }
+  const lock = lockProfileKeychain(userDataPath, false, due ? undefined : 0)
+  if (lock === null) {
+    if (due) {
+      console.warn(
+        `[profiles] ${appPath} is in use by another start; it keeps its runtime for now.`
+      )
+    }
+    return false
+  }
+  try {
+    return refreshNow(appPath, defaultApp, run, options, lock)
+  } finally {
+    closeSync(lock)
+  }
+}
+
+/** Finishes a handoff that a refresh left; the caller holds `lock` (settleHandoff). */
+export function settleProfileHandoff(
+  appPath: string,
+  defaultApp: string,
+  userDataPath: string,
+  lock: number,
+  options: Pick<RefreshOptions, 'take' | 'unattended'> = {}
+): HandoffOutcome {
+  const id = profileIdOf(appPath)
+  // The default app can serve a profile's folder, but it is no build of the profile app.
+  if (isHandoffPending(userDataPath) && (!id || id !== readAppProfileMarker(userDataPath))) {
+    throw new RuntimeClientError(
+      KEYCHAIN_BLOCKED,
+      `The update of this profile's own app is not finished. ${appPath} cannot open its saved logins.`
+    )
+  }
+  const previous = (id && preRefreshLeftoversOf(dirname(appPath), id)[0]) || null
+  const outcome = settleHandoff(appPath, previous, defaultApp, userDataPath, lock, options.take)
+  if (options.unattended && previous && stillPrevious(outcome)) {
+    restorePrevious(appPath, previous, `.${id}.refresh-`)
+  }
+  return outcome
+}
+
+function refreshNow(
+  appPath: string,
+  defaultApp: string,
+  run: RunTool,
+  options: RefreshOptions,
+  lock: number | null = null
+): boolean {
   const ownPlist = readFileSync(join(appPath, 'Contents', 'Info.plist'), 'utf8')
   const id = readPlistString(ownPlist, APP_PROFILE_PLIST_ID_KEY)
   if (!id) {
     throw new RuntimeClientError('invalid_argument', `${appPath} is not a profile app.`)
   }
   if (!options.checkOnly) {
+    // The previous bundle stays while it is the only build that reads the key.
+    if (options.userDataPath && lock !== null) {
+      const outcome = settleProfileHandoff(appPath, defaultApp, options.userDataPath, lock, options)
+      if (
+        isHandoffPending(options.userDataPath) ||
+        (options.unattended && stillPrevious(outcome))
+      ) {
+        return false
+      }
+    }
     settlePreRefresh(dirname(appPath), id)
   }
   const source = join(defaultApp, 'Contents')
@@ -171,8 +262,8 @@ export function refreshAppProfileBundle(
     // The check file stays: the next start checks again.
     return true
   }
-  if (changed) {
-    rebuild(appPath, defaultApp, id, ownPlist, run)
+  if (changed && !rebuild(appPath, defaultApp, id, ownPlist, run, options, lock)) {
+    return false
   }
   if (checkFile) {
     try {
@@ -184,22 +275,34 @@ export function refreshAppProfileBundle(
   return changed
 }
 
+/** False: the previous build is back in place (RefreshOptions.unattended). */
 function rebuild(
   appPath: string,
   defaultApp: string,
   id: string,
   ownPlist: string,
-  run: RunTool
-): void {
+  run: RunTool,
+  options: RefreshOptions,
+  lock: number | null
+): boolean {
+  const { userDataPath } = options
   // The file name is the profile name: a rename moves only the bundle.
   const name = basename(appPath, '.app')
   const root = readPlistString(ownPlist, APP_PROFILE_PLIST_ROOT_KEY) ?? undefined
+  // Under the lock no other refresh runs: these are from one that stopped.
+  const old = readdirSync(dirname(appPath)).filter((entry) => entry.startsWith(`.${id}.refresh-`))
+  for (const entry of lock === null ? [] : old) {
+    rmSync(join(dirname(appPath), entry), { recursive: true, force: true })
+  }
   const staging = mkdtempSync(join(dirname(appPath), `.${id}.refresh-`))
   try {
     const next = join(staging, basename(appPath))
     buildProfileBundle(defaultApp, next, { id, name, root }, run, staging)
     // The live bundle moves to a visible sibling first: staging never holds the only copy.
     const previous = preRefreshPathOf(appPath)
+    if (userDataPath) {
+      announceHandoff(defaultApp, userDataPath)
+    }
     renameSync(appPath, previous)
     try {
       renameSync(next, appPath)
@@ -215,4 +318,9 @@ function rebuild(
   } finally {
     rmSync(staging, { recursive: true, force: true })
   }
+  if (!userDataPath || lock === null) {
+    return true
+  }
+  const outcome = settleProfileHandoff(appPath, defaultApp, userDataPath, lock, options)
+  return !(options.unattended && stillPrevious(outcome))
 }

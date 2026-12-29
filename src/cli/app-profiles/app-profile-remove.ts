@@ -16,6 +16,7 @@ import {
 import { serveServiceUnitOf } from './app-profile-list'
 import { isInside, withRegistryLockAsync } from './app-profile-registry'
 import { removePreRefreshLeftovers } from './app-profile-bundle-refresh'
+import { keychainServiceOf, temporaryKeychainServiceOf } from './app-profile-keychain-handoff'
 
 /** Moves a file or folder to the Trash. */
 function moveToTrash(run: RunTool, path: string, home: string): void {
@@ -123,11 +124,9 @@ function removeLocked(
   }))
   tryRun(run, '/usr/bin/tccutil', ['reset', 'All', entry.bundleId])
   if (!options.keepData) {
-    tryRun(run, '/usr/bin/security', [
-      'delete-generic-password',
-      '-s',
-      `orca-${entry.id} Safe Storage`
-    ])
+    for (const service of [keychainServiceOf(entry.id), temporaryKeychainServiceOf(entry.id)]) {
+      tryRun(run, '/usr/bin/security', ['delete-generic-password', '-s', service])
+    }
   }
   return { id: entry.id, keptData: options.keepData, serveService }
 }

@@ -27,6 +27,7 @@ export function runCli(args: string[]): Promise<AppProfileReply> {
   }).then(
     ({ stdout, stderr }) => {
       try {
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: our own CLI prints this reply.
         return JSON.parse(stdout) as AppProfileReply
       } catch {
         return { ok: false, error: { message: stderr.trim() || 'orca failed.' } }
