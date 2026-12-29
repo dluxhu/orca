@@ -63,6 +63,7 @@ type BotsListAnswer = {
   bots: Bot[]
   threadReplies?: boolean
   webhooks?: boolean
+  webhooksLocal?: boolean
   waits?: BotListWaits
   // Read loosely: a paired host of another version may send anything.
   pairedServerAskBotIds?: unknown
@@ -103,6 +104,7 @@ async function readBotHost(hostId: ExecutionHostId, state: HostRefresh): Promise
       {
         threadReplies: result.threadReplies === true,
         webhooks: result.webhooks,
+        webhooksLocal: result.webhooksLocal === true,
         waits: result.waits,
         pairedServerAskBotIds: Array.isArray(result.pairedServerAskBotIds)
           ? result.pairedServerAskBotIds.filter((id): id is string => typeof id === 'string')

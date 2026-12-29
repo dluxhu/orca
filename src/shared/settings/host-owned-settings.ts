@@ -8,20 +8,15 @@ import {
   mergeAutomaticAccountSwitchHandledCuts
 } from './automatic-switch-walk-cuts'
 export * from './automatic-switch-walk-cuts'
-import {
-  ProviderAccountOrderSchema,
-  ProviderAccountOrderUpdateSchema
-} from './provider-account-order-schema'
+// Fork patch: namespace imports, so the fork's host settings fit under max-lines.
+import * as accountOrder from './provider-account-order-schema'
 import { PausedAccountsSchema } from './paused-accounts'
 import { HOST_SETTINGS_WRITABLE_WHEN_REPORTED } from './host-setting-write-compatibility'
 import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
+import { localWebhookHostSettings } from '../webhooks/local-webhook-host-settings'
 import * as promptSuggestionsHost from '../native-chat/prompt-suggestions/prompt-suggestion-predictor-schema'
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
-import {
-  DEFAULT_TERMINAL_THEME_DARK,
-  DEFAULT_TERMINAL_THEME_LIGHT,
-  TERMINAL_THEME_NAME_MAX_LENGTH
-} from '../terminal-themes/terminal-theme-defaults'
+import * as themes from '../terminal-themes/terminal-theme-defaults'
 
 /** Where a setting is saved: on the host the Settings picker names, or on the computer showing Settings. */
 export type SettingScope = 'host' | 'this-computer'
@@ -146,7 +141,7 @@ const HostOwnedSettingsSchema = z.object({
   localBaseRefSuggestionDismissed: z.boolean(),
   codexShareHistoryAcrossAccounts: z.boolean(),
   codexTerminalServerIsolation: z.boolean(),
-  providerAccountOrder: ProviderAccountOrderSchema,
+  providerAccountOrder: accountOrder.ProviderAccountOrderSchema,
   automaticAccountSwitching: z.boolean(),
   pausedAccounts: PausedAccountsSchema,
   deleteChatHistoryWithWorkspace: z.boolean(),
@@ -168,8 +163,8 @@ const HostOwnedSettingsSchema = z.object({
   agentDefaultSurface: z.enum(['chat', 'terminal']),
   terminalScopeHistoryByWorktree: z.boolean(),
   // Unbounded catalog check omitted so custom/plugin and newer-host theme IDs survive mixed versions.
-  terminalThemeDark: z.string().max(TERMINAL_THEME_NAME_MAX_LENGTH),
-  terminalThemeLight: z.string().max(TERMINAL_THEME_NAME_MAX_LENGTH),
+  terminalThemeDark: z.string().max(themes.TERMINAL_THEME_NAME_MAX_LENGTH),
+  terminalThemeLight: z.string().max(themes.TERMINAL_THEME_NAME_MAX_LENGTH),
   terminalUseSeparateLightTheme: z.boolean(),
   // Retired with Orca's Antigravity server; still accepted so older clients' updates don't fail.
   antigravityGoogleSignIn: z.enum(['auto', 'agy', 'orca']),
@@ -181,7 +176,8 @@ const HostOwnedSettingsSchema = z.object({
   // The host that runs a worker answers its permission prompts, so the value must live there.
   orchestrationCoordinatorApprovalsEnabled: z.boolean(),
   experimentalSlackQuestionCards: z.boolean(),
-  giteaApiBaseUrl: z.string().nullable()
+  giteaApiBaseUrl: z.string().nullable(),
+  ...localWebhookHostSettings.shape()
 } satisfies { [K in keyof GlobalSettings]?: z.ZodType<Exclude<GlobalSettings[K], undefined>> })
 
 export type HostOwnedSettings = z.output<typeof HostOwnedSettingsSchema>
@@ -216,8 +212,8 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   nativeChatShellEnvironmentVariables: [],
   agentDefaultSurface: 'terminal',
   terminalScopeHistoryByWorktree: true,
-  terminalThemeDark: DEFAULT_TERMINAL_THEME_DARK,
-  terminalThemeLight: DEFAULT_TERMINAL_THEME_LIGHT,
+  terminalThemeDark: themes.DEFAULT_TERMINAL_THEME_DARK,
+  terminalThemeLight: themes.DEFAULT_TERMINAL_THEME_LIGHT,
   terminalUseSeparateLightTheme: true,
   antigravityGoogleSignIn: 'auto',
   antigravityServerAutoUpdateEnabled: true,
@@ -227,7 +223,8 @@ const HOST_OWNED_SETTING_FALLBACKS: HostOwnedSettings = {
   orchestrationWorkerAutoReleaseEnabled: true,
   orchestrationCoordinatorApprovalsEnabled: false,
   experimentalSlackQuestionCards: false,
-  giteaApiBaseUrl: null
+  giteaApiBaseUrl: null,
+  ...localWebhookHostSettings.fallbacks
 }
 
 export const HOST_OWNED_SETTING_KEYS = HostOwnedSettingsSchema.keyof().options
@@ -283,7 +280,9 @@ export const HOST_OWNED_SETTING_UPDATE_SHAPE = {
     z.union([z.boolean(), z.null().transform(() => false)]).optional()
   ),
   experimentalAccountSwitching: lazyZodSchema(() => z.literal(false).optional()),
-  providerAccountOrder: lazyZodSchema(() => ProviderAccountOrderUpdateSchema.optional()),
+  providerAccountOrder: lazyZodSchema(() =>
+    accountOrder.ProviderAccountOrderUpdateSchema.optional()
+  ),
   pausedAccounts: lazyZodSchema(() => PausedAccountsSchema.strict().optional())
 }
 
