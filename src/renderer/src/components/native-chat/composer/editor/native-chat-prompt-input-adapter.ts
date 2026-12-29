@@ -28,6 +28,7 @@ import {
   promptTextPosition
 } from './native-chat-prompt-document'
 import { openingPromptContent, promptTextContent } from './native-chat-prompt-document-text'
+import { literalText, replacePromptText } from './native-chat-quote-reparse'
 import {
   pillLeadingSideChatCommand,
   sideChatEnabled,
@@ -99,7 +100,7 @@ export function createNativeChatPromptInput({
           doc.textBetween(at, Math.min(doc.content.size, at + 1), ' ', 'x'),
           [id]
         )
-        const content = editor.schema.nodeFromJSON(promptTextContent(text)).firstChild!.content
+        const content = editor.schema.nodeFromJSON(literalText(text)).firstChild!.content
         tr.insert(at, content)
         editor.view.dispatch(closeHistory(tr.setMeta(attachmentOrder, [point])).setTime(0))
         return true
@@ -156,7 +157,7 @@ export function createNativeChatPromptInput({
       insertAgentReferences(editor, references, replace),
     // Pastes and dictation come through here; each undoes on its own.
     insertText: whenLive((text) =>
-      pastePromptContent(editor.view, editor.schema.nodeFromJSON(promptTextContent(text)))
+      pastePromptContent(editor.view, editor.schema.nodeFromJSON(literalText(text)))
     ),
     clearValueAndResetUndoHistory: whenLive(() => {
       input.value = ''
@@ -210,8 +211,7 @@ export function createNativeChatPromptInput({
         promptTextContent(value.slice(start, value.length - end))
       )
       editor.commands.command(({ tr }) => {
-        tr.replaceRange(from, to, new Slice(content.content, 1, 1))
-        tr.setMeta('preventUpdate', true)
+        replacePromptText(tr, from, to, new Slice(content.content, 1, 1))
         return true
       })
       applyPosition(previousRange)

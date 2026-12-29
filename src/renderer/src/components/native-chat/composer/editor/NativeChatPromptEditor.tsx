@@ -25,7 +25,7 @@ import {
   promptText,
   promptTextPosition
 } from './native-chat-prompt-document'
-import { promptTextContent } from './native-chat-prompt-document-text'
+import { literalText } from './native-chat-quote-reparse'
 import { toLfPastedText } from '@/lib/clipboard/clipboard-line-endings'
 import type {
   NativeChatComposerInput,
@@ -137,7 +137,7 @@ function NativePromptEditor({
           return false
         }
         const content = editor.schema.nodeFromJSON(
-          promptTextContent(stripNativeChatAddedText(scopeKey, toLfPastedText(text)))
+          literalText(stripNativeChatAddedText(scopeKey, toLfPastedText(text)))
         )
         if (!content) {
           return false
