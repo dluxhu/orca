@@ -26,6 +26,10 @@
     "../src/cli/runtime/connection/types.ts",
     "../src/cli/runtime/connection/runtime-access-denied.ts",
     "../src/cli/runtime/connection/runtime-pid-liveness.ts",
+    // agent-launch-unknown-cause.test.ts reads the refusal through the CLI's recovery.
+    "../src/cli/agents/agent-launch-recovery.ts",
+    "../src/cli/runtime/connection/client-error-recovery.ts",
+    "../src/cli/orchestration/recovery/orchestration-recovery-command.ts",
     // The eval stand-in bot-eval-stand-in-contract.test.ts holds to the real runtime, and its imports.
     "../src/cli/bot-automation-eval/bot-automation-eval-host.ts",
     "../src/cli/bot-automation-eval/bot-automation-eval-owner-tools.ts",
