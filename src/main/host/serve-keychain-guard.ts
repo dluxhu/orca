@@ -4,16 +4,28 @@ import {
 } from './macos-keychain-reachability'
 import { withholdSafeStorage } from './safe-storage-availability'
 
-/** Probe headless macOS keychains in a bounded child before secret access; desktop sessions can answer prompts (#25453). */
-export async function withholdUnreachableKeychainForServe(
-  deps: {
-    platform?: NodeJS.Platform
-    /** A mock keychain never prompts, so there is nothing to probe. */
-    usesMockKeychain?: boolean
-    probe?: typeof probeMacosKeychainReachability
-    warn?: (message: string) => void
-  } = {}
+type ServeKeychainGuardDeps = {
+  platform?: NodeJS.Platform
+  /** A mock keychain never prompts, so there is nothing to probe. */
+  usesMockKeychain?: boolean
+  probe?: typeof probeMacosKeychainReachability
+  warn?: (message: string) => void
+}
+
+let guarded: Promise<void> | null = null
+
+/**
+ * Probe headless macOS keychains in a bounded child before secret access; desktop sessions can answer prompts (#25453).
+ * One probe for each process: the first key read blocks this process while macOS asks, and a second
+ * probe would then time out and withhold a key that the user just allowed.
+ */
+export function withholdUnreachableKeychainForServe(
+  deps: ServeKeychainGuardDeps = {}
 ): Promise<void> {
+  return (guarded ??= probeOnce(deps))
+}
+
+async function probeOnce(deps: ServeKeychainGuardDeps): Promise<void> {
   if ((deps.platform ?? process.platform) !== 'darwin' || deps.usesMockKeychain === true) {
     return
   }
