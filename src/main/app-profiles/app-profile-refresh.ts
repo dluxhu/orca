@@ -63,10 +63,9 @@ function holdProfileKeychain(userDataPath: string): void {
   void app
     .whenReady()
     .then(async () => {
-      // As the ready handler does before its first read: no headless server waits at a prompt.
+      // The ready handler waits for the same check: no headless server waits at a prompt.
       await withholdUnreachableKeychainForServe({
-        usesMockKeychain: app.commandLine.hasSwitch('use-mock-keychain'),
-        warn: () => {}
+        usesMockKeychain: app.commandLine.hasSwitch('use-mock-keychain')
       })
       // The first use reads the key; Electron then keeps it for the life of the process.
       guardedSafeStorage.isEncryptionAvailable()

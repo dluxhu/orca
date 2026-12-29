@@ -792,7 +792,10 @@ profile (`src/cli/specs/profile-state.ts:6-19`).
     crash.
 
   The Electron server holds the lock shared from before ready until it has read its key
-  (`holdProfileKeychain`), so it never looks for the item while a handoff makes it again. A server
+  (`holdProfileKeychain`), so it never looks for the item while a handoff makes it again. It and
+  the ready handler share one check that the keychain answers (`withholdUnreachableKeychainForServe`):
+  the first read blocks the process while macOS asks, and a second check would time out behind a
+  late "Always Allow" and leave the run without its secrets. A server
   process that is older than the swap stops, and its supervisor starts it again from the new build.
   `native/macos-keychain-handoff/prove-handoff.ts` proves this with real Electron and signatures in
   a scratch `HOME`: a stop after each step, starts at the same time, a locked keychain, a
