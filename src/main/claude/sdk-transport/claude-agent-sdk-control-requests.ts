@@ -8,6 +8,7 @@ import {
   providerDiagnostic,
   withProviderDiagnostic
 } from '../../../shared/agent-session/failures/agent-session-failure'
+import * as remoteControl from './claude-agent-sdk-remote-control'
 import { errorMessage } from '../../../shared/errors/error-message'
 import * as appControls from './claude-agent-sdk-mcp-app-controls'
 
@@ -228,7 +229,7 @@ function createClaudeMcpControls(run: RunControl): ClaudeMcpControls {
   }
 }
 
-export type ClaudeControlSurface = {
+export type ClaudeControlSurface = remoteControl.ClaudeRemoteControlSurface & {
   interrupt: (
     options?: ClaudeControlOptions & { cancelQueued?: boolean }
   ) => Promise<SDKControlInterruptResponse | undefined>
@@ -271,6 +272,7 @@ export function createClaudeControlSurface(query: ClaudeControlQuery): ClaudeCon
   }
   return {
     mcp: createClaudeMcpControls(run),
+    ...remoteControl.claudeRemoteControlSurface(query, runClaudeControl),
     interrupt: (options) =>
       run(
         'interrupt',

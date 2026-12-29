@@ -63,6 +63,8 @@ export type StructuredAgentSessionRuntimeDeps = StructuredAgentSessionTransportO
     /** Read this host's preference when a chat starts a provider process. */
     isEnabled: () => boolean
   }
+  /** The user's setting to turn on Claude Remote Control for new chats; absent leaves it off. */
+  claudeRemoteControlForNewChats?: () => boolean
   /** This host's opt-in to Claude's Artifact tool in Claude chats, read at each Claude process start. */
   nativeChatClaudeArtifactTool?: () => boolean
   /** This host's opt-in to background compaction while an agent works where supported. */

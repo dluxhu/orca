@@ -6,6 +6,7 @@ import { claudeProviderHandle } from '../../../../shared/agent-session/lifecycle
 import type { ClaudeEnvDeps } from '../../../claude/structured/launch/claude-structured-child-env'
 import { ClaudeStructuredSessionAdapter } from '../../../claude/structured/claude-structured-session-adapter'
 import type { ClaudeStructuredSessionAdapterDeps } from '../../../claude/structured/claude-structured-session-state'
+import type { ClaudeRemoteControlDeps } from '../../../claude/structured/claude-structured-remote-control'
 import type { ClaudeStructuredSessionEvent } from '../../../claude/structured/lifecycle/claude-structured-session-event'
 import { claudeProviderHandleLink } from '../../../claude/structured/lifecycle/claude-structured-owner-identity'
 import type { StructuredAgentSessionLifecycleEvent } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
@@ -56,6 +57,7 @@ export type StructuredClaudeRuntimeAdapterDeps = {
   onChildWorkEvidence?: ClaudeStructuredSessionAdapterDeps['onChildWorkEvidence']
   backgroundCompaction?: ClaudeStructuredSessionAdapterDeps['backgroundCompaction']
   logger?: ClaudeStructuredSessionAdapterDeps['logger']
+  remoteControlForNewChats?: ClaudeRemoteControlDeps['remoteControlForNewChats']
 }
 
 /** The adapter events the host's lifecycle handler consumes, in the host's vocabulary. */
@@ -176,6 +178,9 @@ export function createStructuredClaudeRuntimeAdapter(
     ...(deps.onChildWorkEvidence ? { onChildWorkEvidence: deps.onChildWorkEvidence } : {}),
     ...(deps.backgroundCompaction ? { backgroundCompaction: deps.backgroundCompaction } : {}),
     ...(deps.logger ? { logger: deps.logger } : {}),
+    ...(deps.remoteControlForNewChats
+      ? { remoteControlForNewChats: deps.remoteControlForNewChats }
+      : {}),
     ...openClaudeConnectionOf(deps),
     ...(deps.readProcessStartTime ? { readProcessStartTime: deps.readProcessStartTime } : {})
   })

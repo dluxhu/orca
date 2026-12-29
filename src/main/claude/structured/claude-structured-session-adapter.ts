@@ -25,18 +25,15 @@ import { claudeStoppedRequestEndWait } from './turns/claude-request-end-wait'
 import * as claudeExit from './lifecycle/claude-structured-session-exit-lifecycle'
 import { ClaudeChildWorkPublisher } from './lifecycle/claude-child-work-publisher'
 import * as eventDelivery from './lifecycle/claude-structured-event-delivery'
-import {
-  answerClaudeStructuredPrompt,
-  cancelClaudeStructuredTurn,
-  dismissClaudeStructuredPrompt,
-  settleClaudePromptFreeingChild
-} from './journal/claude-structured-prompt-ownership'
+// Fork patch: a namespace import, so the Remote Control members fit under max-lines.
+import * as prompt from './journal/claude-structured-prompt-ownership'
 import { claudePromptCancelRoute } from './journal/claude-structured-prompt-replies'
 import { claudeForkForRewind } from '../transcripts/claude-rewind-fork'
 import { copyClaudeConversation } from '../transcripts/claude-conversation-copy'
 import * as claudeGoneRun from '../transcripts/claude-gone-run-catch-up'
 import { createClaudeAtRestHistoryReconciler } from '../transcripts/claude-at-rest-history'
 import { ClaudeConversationNaming } from '../conversation-naming/claude-conversation-naming'
+import { ClaudeRemoteControl, type ClaudeAdapterDeps } from './claude-structured-remote-control'
 import { syncClaudePromptSuggestionPause } from './claude-prompt-suggestion-pause'
 import { ClaudePromptSuggestionReaders } from './claude-prompt-suggestion-readers'
 import * as keptPermission from '../relay/claude-kept-permission'
@@ -50,13 +47,14 @@ export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAda
   private readonly pendingBackgroundWrites = new Set<Promise<void>>()
   private readonly exitLifecycle: claudeExit.ClaudeExitLifecycle
   private readonly naming: ClaudeConversationNaming | undefined
+  private readonly remote = new ClaudeRemoteControl(this.sessions, () => this.deps)
   private readonly suggestionReaders = new ClaudePromptSuggestionReaders(
     () => this.deps.now?.() ?? Date.now()
   )
   private readonly childWork: ClaudeChildWorkPublisher
   private readonly atRestHistory = createClaudeAtRestHistoryReconciler()
 
-  constructor(private readonly deps: claudeState.ClaudeStructuredSessionAdapterDeps) {
+  constructor(private readonly deps: ClaudeAdapterDeps) {
     const { namingInputs: snapshot, requestTimeoutMs: timeoutMs } = deps
     this.childWork = new ClaudeChildWorkPublisher(deps, (id) => this.sessions.get(id))
     this.naming = snapshot && new ClaudeConversationNaming({ snapshot, timeoutMs })
@@ -180,7 +178,7 @@ export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAda
     dispatchClaudeCommand(this.session(input.sessionId), input.command)
 
   cancelTurn: StructuredAgentSessionAdapter['cancelTurn'] = (request) =>
-    cancelClaudeStructuredTurn({
+    prompt.cancelClaudeStructuredTurn({
       request,
       sessions: this.sessions,
       onDispatchSettledLate: (settlement) =>
@@ -192,7 +190,7 @@ export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAda
   awaitStoppedRequestEnd = claudeStoppedRequestEndWait(this.sessions)
   routePromptCancel = claudePromptCancelRoute(this.sessions)
   dismissPrompt: NonNullable<StructuredAgentSessionAdapter['dismissPrompt']> = (request) =>
-    settleClaudePromptFreeingChild(this.asker(request), dismissClaudeStructuredPrompt)
+    prompt.settleClaudePromptFreeingChild(this.asker(request), prompt.dismissClaudeStructuredPrompt)
   private asker = <R extends { sessionId: string }>(request: R) => ({
     request,
     sessions: this.sessions,
@@ -228,7 +226,7 @@ export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAda
   heldSends = liveChild.claudeHeldSendsOf(this.sessions, this.exits, this.settledExitErrors)
   holdsLiveProviderProcess = liveChild.claudeHoldsLiveProviderProcess(this.sessions)
   answerPrompt: StructuredAgentSessionAdapter['answerPrompt'] = (request) =>
-    settleClaudePromptFreeingChild(this.asker(request), answerClaudeStructuredPrompt)
+    prompt.settleClaudePromptFreeingChild(this.asker(request), prompt.answerClaudeStructuredPrompt)
   setOption: StructuredAgentSessionAdapter['setOption'] = (input) =>
     claudeOptions.setClaudeStructuredSessionOption(
       this.session(input.sessionId),
@@ -243,9 +241,13 @@ export class ClaudeStructuredSessionAdapter implements StructuredAgentSessionAda
       endings: this.endings,
       deps: this.deps,
       emit: (session, event) => this.emit(session, event),
+      afterOpen: this.remote.afterOpen(request.sessionId),
       promptSuggestionsWanted: (sessionId) => this.suggestionReaders.subscribedTo(sessionId),
       publishChildWork: this.publishChildWork.bind(this)
     })
+  remoteControl = this.remote.control
+  turnOnRemoteControlAtOpen = this.remote.atOpen
+  confirmIdle = this.remote.confirmIdle
   noteModelPick = (input: { sessionId: string; fence: number }) =>
     claudeOptions.noteClaudeModelPick(this.sessions, input, this.emit.bind(this))
   readOptions = (input: { sessionId: string; fence: number }) =>

@@ -107,6 +107,7 @@ export abstract class RuntimeStructuredAgentHost extends RuntimeAgentLaunchServi
       resolveLaunchArgs: (agent) => structuredAgentConfiguredArgs(agent, getSettings()),
       resolveShellEnvironmentPolicy: () => nativeChatShellEnvironmentPolicy(getSettings()),
       resolveClaudeAuthPolicy: () => claudeStructuredAuthPolicyForSettings(getSettings()),
+      claudeRemoteControlForNewChats: () => getSettings().claudeRemoteControlForNewChats === true,
       resolveAgentLaunchEnv: (agent) =>
         isTuiAgent(agent) ? this.structuredAgentLaunchEnv(agent, getSettings()) : {},
       resolveAgentCommandSettings: () => getSettings(),

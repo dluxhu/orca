@@ -10,6 +10,8 @@ import type {
   AgentLaunchPrompt,
   AgentLaunchMode
 } from '../../shared/agent-launch/contracts/agent-launch-intent'
+import { formatAgentTypeLabel } from '../../shared/agent-status/presentation/agent-type-label'
+import { AgentLaunchSurfaceUnavailableError } from './agent-launch-surface-refusal'
 import type { StructuredAgentId } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
 import type { AgentSessionAnyRefusalDetails } from '../../shared/agent-session/failures/agent-session-refusal-details'
 import type { StructuredAgentSessionFirstMessage } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-create'
@@ -38,6 +40,10 @@ export type AgentLaunchSurfaceFactory = {
     /** Keep chat idle until the caller submits its first message. */
     withoutPrompt?: true
     firstMessage?: StructuredAgentSessionFirstMessage
+    /** The provider conversation the chat continues. */
+    resumeFrom?: { providerSessionId: string }
+    /** Turn Remote Control on when the chat opens. */
+    remoteControl?: true
     signal?: AbortSignal
   }): Promise<AgentLaunchStructuredSurface>
   createTerminalAgent(args: {
@@ -152,6 +158,24 @@ function terminalLaunchOptions(intent: Pick<AgentLaunchIntent, 'sessionOptions' 
   return intent.sessionOptions ?? intent.chatOptions
 }
 
+/** A terminal would start a fresh conversation, not the one a resume names. */
+export function assertResumeOpensChat(
+  intent: Pick<AgentLaunchIntent, 'agent' | 'resumeFrom' | 'remoteControl'>,
+  mode: AgentLaunchMode
+): void {
+  if (intent.resumeFrom && mode !== 'structured') {
+    throw new AgentLaunchSurfaceUnavailableError(
+      `${formatAgentTypeLabel(intent.agent)} can't resume a session as a chat here. Nothing was started.`
+    )
+  }
+  // Remote Control is a chat feature; a terminal would drop it without a word.
+  if (intent.remoteControl && mode !== 'structured') {
+    throw new AgentLaunchSurfaceUnavailableError(
+      `${formatAgentTypeLabel(intent.agent)} can't open as a chat with Remote Control here. Nothing was started.`
+    )
+  }
+}
+
 function hasExplicitModelOrEffortOption(
   options: Readonly<Record<string, unknown>> | undefined
 ): boolean {
@@ -167,6 +191,7 @@ export function assertTerminalLaunchAdmissible(
   intent: AgentLaunchIntent | AgentLaunchParams,
   mode: AgentLaunchMode
 ): void {
+  assertResumeOpensChat(intent, mode)
   if (
     mode === 'terminal' &&
     isStructuredOnlyWorkerLaunchPreferences(intent.agent) &&
