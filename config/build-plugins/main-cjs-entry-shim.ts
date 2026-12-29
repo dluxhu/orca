@@ -1,11 +1,13 @@
 import type { Plugin } from 'vite'
 import { createInheritedOrcaIdentityDropBanner } from './inherited-orca-identity-banner'
+import { FORK_IDENTITY } from '../../src/shared/fork-identity'
 
 const MAIN_RUNTIME_FILE_NAME = 'main-runtime.js'
 const MAIN_RUNTIME_MAP_FILE_NAME = `${MAIN_RUNTIME_FILE_NAME}.map`
 const MAIN_COMPILE_CACHE_DIRNAME = 'node-compile-cache'
 const GENERATE_COMPILE_CACHE_ENV = 'ORCA_GENERATE_COMPILE_CACHE'
-const MACOS_COMPILE_CACHE_APP_ID = 'com.stablyai.orca'
+// Fork patch: the same Caches folder as main-compile-cache.ts (ORCA_APP_ID). See docs/fork/PATCHES.md.
+const MACOS_COMPILE_CACHE_APP_ID = FORK_IDENTITY.appId
 
 /** Enable the shipped portable compile cache beside app.asar, or per-user cache on macOS, before requiring main-runtime.js. */
 export function createMainCompileCacheEnableBanner(): string {
