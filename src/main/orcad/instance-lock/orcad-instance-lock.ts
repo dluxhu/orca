@@ -20,7 +20,7 @@ import {
 } from './orcad-data-root-privacy'
 import { isProcessAlive } from '../../daemon/endpoint/identity/daemon-process-inspection'
 import { profileStateAccessMachineIdentity } from '../../persistence/profile-state/access/profile-state-access-identity'
-import { orcadDataRootIsOnLocalDisk } from './orcad-data-root-locality'
+import { orcadDataRootId, orcadDataRootIsOnLocalDisk } from './orcad-data-root-locality'
 import type { OrcadReclaimHintRuntime } from '../../../shared/remote-runtime/orcad-lifecycle/orcad-stale-lock-reclaim'
 import { reclaimedUnexpectedExit } from '../host-lifecycle/orcad-unexpected-exit'
 import type { OrcadUnexpectedExit } from '../../../shared/remote-runtime/orcad-lifecycle/orcad-unexpected-exit'
@@ -137,7 +137,8 @@ export function acquireOrcadInstanceLock(
     nonce: randomUUID(),
     role: hooks.role ?? 'orcad',
     ...(machineIdentity ? { machineIdentity } : {}),
-    host: hostname()
+    host: hostname(),
+    dataRootId: orcadDataRootId(dataRoot)
   }
   const serialized = JSON.stringify(record)
   const platform = hooks.platform ?? process.platform

@@ -1,5 +1,5 @@
 // Judge legacy machine-less lock records by PID only on local disks; shared homes may belong to other hosts.
-import { statfsSync } from 'node:fs'
+import { statfsSync, statSync } from 'node:fs'
 import process from 'node:process'
 
 // Local disk/memory filesystem IDs from linux/magic.h.
@@ -51,4 +51,14 @@ export function filesystemTypeIsLocalDisk(
   }
   // macOS assigns type numbers per loaded driver; match the local boot volume’s type.
   return platform === 'darwin' && type === rootType()
+}
+
+/** The folder as this process's mount shows it: a FUSE, overlay or NFS layer over it has another id. */
+export function orcadDataRootId(dataRoot: string): string | undefined {
+  try {
+    const { dev, ino } = statSync(dataRoot, { bigint: true })
+    return `${dev}:${ino}`
+  } catch {
+    return undefined
+  }
 }

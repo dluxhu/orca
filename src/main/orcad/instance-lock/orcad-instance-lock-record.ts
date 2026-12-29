@@ -19,6 +19,8 @@ const OrcadLockRecordSchema = lazyZodSchema(() =>
     role: z.enum(['orcad', 'desktop']).optional(),
     /** Shared homes require machine identity: foreign PIDs establish no local liveness. */
     machineIdentity: z.string().min(1).max(255).optional().catch(undefined),
+    /** Which mount of the data root the holder's socket is bound on. */
+    dataRootId: z.string().min(1).max(64).optional().catch(undefined),
     /** Optional legacy-compatible hostname for stale-lock reclaim hints. */
     host: z.string().min(1).max(255).optional().catch(undefined)
   })
