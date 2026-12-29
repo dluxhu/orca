@@ -1,5 +1,5 @@
 import React from 'react'
-import { Download, FolderPlus, LayoutTemplate, Link2, Plus, Users } from 'lucide-react'
+import { Download, FileUp, FolderPlus, LayoutTemplate, Link2, Plus, Users } from 'lucide-react'
 import { BotFaceIcon } from '@/components/icons/BotFaceIcon'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,6 +12,8 @@ import {
 import { MenuItemBlockedReason } from '@/components/ui/menu-item-blocked-reason'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
+import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
+import { openBotFileImport } from './bot-files/bot-file-open'
 import { openBotShareLink } from './sharing/bot-share-receive-open'
 import { openBotTemplates } from './templates/bot-templates-open'
 
@@ -100,6 +102,13 @@ export function BotSidebarNewMenu({
           <Link2 />
           {t('bots.share.receive.fromLinkMenu', 'From a link…')}
         </DropdownMenuItem>
+        {/* The file is on this computer, so only its own app reads it. */}
+        {isWebClientLocation() ? null : (
+          <DropdownMenuItem onSelect={openBotFileImport}>
+            <FileUp />
+            {t('bots.importFile.menu', 'From an exported file…')}
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem onSelect={onImport}>
           <Download />
           {t('bots.import.menu', 'Import from another app…')}

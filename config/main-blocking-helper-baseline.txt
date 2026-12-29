@@ -86,6 +86,9 @@
 3 src/main/bots/bot-items-linked-worker-states.ts # single-row WITHOUT ROWID revision read replacing PRAGMA data_version to skip unrelated external commits
 1 src/main/bots/bot-look-around-store.ts
 1 src/main/bots/bot-memory-history.ts
+2 src/main/bots/bot-migration-export-tools.ts # one export of one bot, run from the owner's terminal
+1 src/main/bots/bot-migration-export.ts # as above
+1 src/main/bots/bot-migration-import.ts # one import of one bot, run from the owner's terminal
 1 src/main/bots/bot-subsystems.ts # one-shot installConnectorHost, moved from orcad-connector.ts and main-process-connector-startup.ts (1 each); net -1
 14 src/main/bots/bot-tool-credentials.ts # +1 botToolCredentialFingerprints: botToolCredentialsFingerprint split so one store read serves every credential; +1 botToolCredentialsReader: one store read serves every sign-in and saved-value lookup of a list, check or write
 5 src/main/bots/bot-tool-details.ts # +1 botToolDetailsOf: readBotToolDetails split so the host MCP list masks one id-keyed read; +2 withSavedBotToolHeaders moved from bot-tool-credentials.ts (its row went 16 to 14), read per edit
