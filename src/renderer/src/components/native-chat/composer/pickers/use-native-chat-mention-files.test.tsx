@@ -11,7 +11,9 @@ const session = {
   detail: 'repo/main'
 }
 const sessionsHook = vi.hoisted(() => ({
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   result: { sessions: [] as unknown[], loading: false },
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   queries: [] as (string | null)[]
 }))
 
