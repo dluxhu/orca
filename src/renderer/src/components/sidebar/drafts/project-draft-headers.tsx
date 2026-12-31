@@ -6,6 +6,7 @@ import { readBotGroups } from '@/lib/bot-group-catalog-snapshot'
 import { readBotHiddenWorktreeIdentities } from '@/components/bots/use-bot-listed-worktree-identities'
 import { useAppStore } from '@/store'
 import type { AppState } from '@/store/types'
+import { selectFolderWorkspaces } from '@/store/workspaces/catalog/workspace-record-fields'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { getRepoIdFromWorktreeId } from '#shared/worktree/id'
 import { getWorktreeExecutionHostId } from '#shared/execution-host/execution-host'
@@ -54,9 +55,8 @@ function useDraftPlaces(): readonly DraftPlace[] {
 /** On the folded Projects header. */
 export function ProjectsSectionDraftPencil(): React.JSX.Element | null {
   const drafts = useDraftPlaces()
-  return useMemo(() => projectsDrafts(drafts), [drafts]).length ? (
-    <DraftPencilIcon className="relative" />
-  ) : null
+  const listed = useMemo(() => projectsDrafts(drafts), [drafts])
+  return listed.length ? <DraftPencilIcon className="relative" /> : null
 }
 
 function rowShows(row: RenderRow, place: DraftPlace): boolean {
@@ -89,7 +89,7 @@ function rowShows(row: RenderRow, place: DraftPlace): boolean {
 
 /** The project groups a workspace sits in, outermost first. */
 function groupPath(place: DraftPlace, projects: Projects): string[] {
-  const folder = projects.folderWorkspaces.find(
+  const folder = selectFolderWorkspaces(projects).find(
     ({ id }) => folderWorkspaceKey(id) === place.workspaceId
   )
   const repoId = getRepoIdFromWorktreeId(place.workspaceId ?? '')
@@ -167,6 +167,14 @@ export function findDraftHeaders(
 const NO_HEADERS: ReadonlySet<RenderRow> = new Set()
 const HeadersContext = createContext(NO_HEADERS)
 
+function readDraftHeaders(
+  rows: readonly RenderRow[],
+  drafts: readonly DraftPlace[]
+): ReadonlySet<RenderRow> {
+  const listed = projectsDrafts(drafts)
+  return listed.length ? findDraftHeaders(rows, listed, useAppStore.getState()) : NO_HEADERS
+}
+
 export function ProjectDraftHeaders({
   rows,
   children
@@ -175,10 +183,7 @@ export function ProjectDraftHeaders({
   children: React.ReactNode
 }): React.JSX.Element {
   const drafts = useDraftPlaces()
-  const headers = useMemo(() => {
-    const listed = projectsDrafts(drafts)
-    return listed.length ? findDraftHeaders(rows, listed, useAppStore.getState()) : NO_HEADERS
-  }, [rows, drafts])
+  const headers = useMemo(() => readDraftHeaders(rows, drafts), [rows, drafts])
   return <HeadersContext value={headers}>{children}</HeadersContext>
 }
 
