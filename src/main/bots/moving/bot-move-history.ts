@@ -1,12 +1,13 @@
 // Carrying a moved bot's chat records: with the package of a move, and later, for a bot moved before
 // packages held them, with `orca bot move pack-history` and `repair-history`.
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rm } from 'node:fs/promises'
-import { dirname, isAbsolute, join, sep } from 'node:path'
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises'
+import { isAbsolute, join, sep } from 'node:path'
 import * as z from 'zod'
 import { errorMessage } from '../../../shared/errors/error-message'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { Bot } from '../../../shared/bot-types'
+import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable-file-write'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botHomeFolder } from '../bot-home'
@@ -22,10 +23,10 @@ import {
 import {
   botMoveBackupPath,
   repairBotMoveChat,
-  type BotMoveRepairMode,
+  undoBotMoveChat,
   type BotMoveRepairResult
 } from './bot-move-chat-repair'
-import { botMoveRecordsHere, replacementOfRow } from './bot-move-chat-records'
+import { botMoveRecordsHere } from './bot-move-chat-records'
 import { BotMoveChatsSchema, type BotMoveChat, type BotMoveChats } from './bot-move-chats'
 import { botMoveFolder, botMoveSourceName } from './bot-move-folders'
 import { writeBotMovePackage, type BotMovePackageEntry } from './bot-move-package'
@@ -119,7 +120,8 @@ export async function packBotMoveHistory(
         ]
       : []
   })
-  const folder = join(botMoveFolder(move.id), `history-${randomUUID()}`)
+  const historyFolder = join(botMoveFolder(move.id), 'history')
+  const folder = await openedFolder(historyFolder)
   try {
     const records = await botMoveChatRecordEntries(runtime, chats, {
       folder,
@@ -130,7 +132,7 @@ export async function packBotMoveHistory(
       records.some((entry) => entry.path === botMoveChatRecordsPath(chat.sessionId))
     )
     const json = (value: unknown) => Buffer.from(JSON.stringify(value), 'utf8')
-    const path = join(botMoveFolder(move.id), 'history', 'history.orcamove')
+    const path = join(historyFolder, 'history.orcamove')
     const written = await writeBotMovePackage({
       outputPath: path,
       moveId: move.id,
@@ -164,6 +166,41 @@ export async function packBotMoveHistory(
   }
 }
 
+/** A new folder for unencrypted records, clearing any an interrupted run left behind. */
+async function openedFolder(parent: string): Promise<string> {
+  await mkdir(parent, { recursive: true, mode: 0o700 })
+  for (const name of await readdir(parent)) {
+    if (name.startsWith('open-')) {
+      await rm(join(parent, name), { recursive: true, force: true })
+    }
+  }
+  return join(parent, `open-${randomUUID()}`)
+}
+
+/** Each packed chat with the one here on the same conversation; `shared` when either side has more
+ *  than one, since nothing then says whose records are whose. */
+export function pairBotMoveChats<Chat extends Pick<BotMoveChat, 'providerSessionId'>>(
+  packed: readonly Chat[],
+  here: readonly {
+    sessionId: string
+    providerHandleChain: readonly { handle: { nativeId: string } }[]
+  }[]
+): { chat: Chat; sessionId: string; shared: boolean }[] {
+  const pairs = packed.flatMap((chat) =>
+    here
+      .filter((record) =>
+        record.providerHandleChain.some(({ handle }) => handle.nativeId === chat.providerSessionId)
+      )
+      .map(({ sessionId }) => ({ chat, sessionId }))
+  )
+  return pairs.map((pair) => ({
+    ...pair,
+    shared: pairs.some(
+      (other) => other !== pair && (other.chat === pair.chat || other.sessionId === pair.sessionId)
+    )
+  }))
+}
+
 function backupFolder(): string {
   return botMoveFolder('history-backup')
 }
@@ -173,13 +210,19 @@ export async function repairBotMoveHistory(
   runtime: OrcaRuntimeService,
   bot: Bot,
   input: { file: string; keyFile: string; mode: 'check' | 'apply' }
-): Promise<{ chats: BotMoveRepairResult[]; absent: number }> {
+): Promise<{ chats: BotMoveRepairResult[]; absent: string[] }> {
   if (!isAbsolute(input.file) || !isAbsolute(input.keyFile)) {
     throw new Error('Name both files by their full path.')
   }
-  const { sha256, key } = HistoryKeySchema.parse(JSON.parse(await readFile(input.keyFile, 'utf8')))
-  const staging = join(botMoveFolder('history-backup'), `open-${randomUUID()}`)
-  await mkdir(dirname(staging), { recursive: true, mode: 0o700 })
+  const opened = HistoryKeySchema.safeParse(
+    parseJsonObject(await readFile(input.keyFile, 'utf8'))
+  ).data
+  // The parsers' own errors quote what they read.
+  if (!opened) {
+    throw new Error('The key file is damaged, or isn’t one from orca bot move pack-history.')
+  }
+  const { sha256, key } = opened
+  const staging = await openedFolder(backupFolder())
   try {
     const { moveId } = await readBotMovePackage({
       packagePath: input.file,
@@ -192,40 +235,52 @@ export async function repairBotMoveHistory(
       JSON.parse(await readFile(join(staging, 'record', name), 'utf8'))
     const { botId, source } = HistoryRecordSchema.parse(await read('history.json'))
     const packed = BotMoveChatsSchema.parse(await read('chats.json'))
-    const here = botMoveBotChats(runtime, bot)
-    const pairs = packed.chats.flatMap((chat) => {
-      const record = here.find((entry) =>
-        entry.providerHandleChain.some(({ handle }) => handle.nativeId === chat.providerSessionId)
-      )
-      return record ? [{ chat, sessionId: record.sessionId }] : []
-    })
+    const pairs = pairBotMoveChats(packed.chats, botMoveBotChats(runtime, bot))
     const ids = Object.fromEntries([
       [botId, bot.id],
-      ...pairs.map(({ chat, sessionId }) => [chat.sessionId, sessionId])
+      ...pairs
+        .filter(({ shared }) => !shared)
+        .map(({ chat, sessionId }) => [chat.sessionId, sessionId])
     ])
     const host = await requireStructuredHost(runtime)
     const chats: BotMoveRepairResult[] = []
-    for (const { chat, sessionId } of pairs) {
+    for (const { chat, sessionId, shared } of pairs) {
+      if (shared) {
+        const reason = 'another chat is on the same Claude conversation'
+        chats.push({ sessionId, outcome: 'refused', reason })
+        continue
+      }
       const rows = await readBotMoveChatRecords(
         join(staging, ...botMoveChatRecordsPath(chat.sessionId).split('/'))
       )
       chats.push(
         rows
-          ? await repair(host, sessionId, input.mode, [
-              ...botMoveRecordsHere(rows, {
-                oldHome: packed.oldHome,
-                newHome: botHomeFolder(bot),
-                separator: sep,
-                ids,
-                // The move kept no list of the item numbers it changed, so notes keep the old ones.
-                numbers: {}
-              }),
-              botMovedNote(moveId, source, rows.at(-1)!.ts)
-            ])
+          ? await answered(
+              sessionId,
+              repairBotMoveChat(host, sessionId, {
+                mode: input.mode,
+                backup: botMoveBackupPath(backupFolder(), sessionId),
+                moved: [
+                  ...botMoveRecordsHere(rows, {
+                    oldHome: packed.oldHome,
+                    newHome: botHomeFolder(bot),
+                    separator: sep,
+                    ids,
+                    // The move kept no list of the item numbers it changed, so notes keep the old ones.
+                    numbers: {}
+                  }),
+                  botMovedNote(moveId, source, rows.at(-1)!.ts)
+                ]
+              })
+            )
           : { sessionId, outcome: 'refused', reason: 'this Orca can’t read its records' }
       )
     }
-    return { chats, absent: packed.chats.length - pairs.length }
+    const absent = packed.chats.filter((chat) => !pairs.some((pair) => pair.chat === chat))
+    return {
+      chats,
+      absent: absent.map(({ sessionId, home }) => (home ? `${sessionId} (Home chat)` : sessionId))
+    }
   } finally {
     await rm(staging, { recursive: true, force: true })
   }
@@ -235,34 +290,28 @@ export async function repairBotMoveHistory(
 export async function undoBotMoveHistory(
   runtime: OrcaRuntimeService,
   bot: Bot
-): Promise<{ chats: BotMoveRepairResult[]; absent: number }> {
+): Promise<{ chats: BotMoveRepairResult[]; absent: string[] }> {
   const host = await requireStructuredHost(runtime)
   const chats: BotMoveRepairResult[] = []
-  let absent = 0
+  const absent: string[] = []
   for (const { sessionId } of botMoveBotChats(runtime, bot)) {
-    const rows = await readBotMoveChatRecords(botMoveBackupPath(backupFolder(), sessionId))
-    if (rows) {
-      chats.push(await repair(host, sessionId, 'undo', rows.map(replacementOfRow)))
+    const backup = botMoveBackupPath(backupFolder(), sessionId)
+    const result = await answered(sessionId, undoBotMoveChat(host, sessionId, backup))
+    if (result) {
+      chats.push(result)
     } else {
-      absent += 1
+      absent.push(sessionId)
     }
   }
   return { chats, absent }
 }
 
 /** One chat's failure is its own: the others still get their answer. */
-async function repair(
-  host: Parameters<typeof repairBotMoveChat>[0],
+async function answered<T extends BotMoveRepairResult | null>(
   sessionId: string,
-  mode: BotMoveRepairMode,
-  moved: Parameters<typeof repairBotMoveChat>[2]['moved']
-): Promise<BotMoveRepairResult> {
-  await mkdir(backupFolder(), { recursive: true, mode: 0o700 })
-  return await repairBotMoveChat(host, sessionId, {
-    mode,
-    moved,
-    backup: botMoveBackupPath(backupFolder(), sessionId)
-  }).catch((error: unknown) => ({
+  result: Promise<T>
+): Promise<T | BotMoveRepairResult> {
+  return await result.catch((error: unknown) => ({
     sessionId,
     outcome: 'refused' as const,
     reason: errorMessage(error)

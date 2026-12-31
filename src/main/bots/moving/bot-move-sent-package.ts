@@ -67,7 +67,7 @@ export async function writeGrantedAllowance(
  *  once the move ended either way. Whole folders: nothing here needs reading first. */
 export async function forgetSentPackage(moveId: string): Promise<void> {
   const folder = botMoveFolder(moveId)
-  for (const name of ['outbox', 'snapshot', 'snapshot-records']) {
+  for (const name of ['outbox', 'snapshot', 'snapshot-records', 'history']) {
     await rm(join(folder, name), { recursive: true, force: true })
   }
   for (const name of ['sent.json', 'held-mail.json']) {

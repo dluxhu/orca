@@ -77,7 +77,7 @@ export const BOT_MOVE_COMMAND_SPECS: CommandSpec[] = [
     booleanFlags: ['apply', 'undo'],
     notes: [
       'Without --apply it only says what would change. With it, each chat’s rebuilt part is saved, then replaced; everything since the move stays. --undo puts the saved part back.',
-      'A chat that is working, or whose records don’t match exactly, is left as it is, with the reason. --apply and --undo are the owner’s: run them in a terminal of your own, not from an agent.'
+      'A chat that is working, or whose records don’t match exactly, is left as it is, with the reason. --apply and --undo work from any terminal on this computer, an agent’s too, so tell your agents not to run them.'
     ]
   }
 ]

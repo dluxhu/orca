@@ -1,6 +1,9 @@
 // Repairing a chat an earlier move rebuilt from the agent's transcript: the old computer's records go
 // in place of the rebuilt part, only when both are the same chat and it is idle.
+import { existsSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { isAgentSessionContextClear } from '../../../shared/agent-session/conversation-context/agent-session-context-clear'
 import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
 import type {
   AgentJournalItemBody,
@@ -12,10 +15,11 @@ import { serializeJournalRow } from '../../native-chat/agent-session-journal/dur
 import { JOURNAL_READER_REPLY_BYTE_LIMIT } from '../../native-chat/agent-session-journal/sql-reader/journal-sql-reader-reply-limit'
 import type { SqlAgentSessionJournal } from '../../native-chat/agent-session-journal/store/journal-sql-store'
 import type { StructuredAgentSessionHost } from '../../native-chat/agent-session-wire/host/structured-agent-session-host'
-import { botMoveBodyAtRest } from './bot-move-chat-records'
+import { botMoveBodyAtRest, replacementOfRow } from './bot-move-chat-records'
 import {
   botMoveRowAsItWas,
   readBotMoveChatParts,
+  readBotMoveChatRecords,
   replaceBotMovePart,
   type BotMoveChatParts
 } from './bot-move-chat-records-runtime'
@@ -112,6 +116,8 @@ export function botMoveRecordsMismatch(
   return wanted.at(-1) === recorded.at(-1) ? null : 'the records end at another reply'
 }
 
+const UNREADABLE_BACKUP = 'the saved copy of its earlier history can’t be read'
+
 export type BotMoveRepairMode = 'check' | 'apply' | 'undo'
 export type BotMoveRepairResult = {
   sessionId: string
@@ -155,9 +161,12 @@ export async function repairBotMoveChat(
       (await botMoveChatBusy(journal, parts.later)) ??
       (input.moved.some((item) => later.has(agentJournalItemKey(item.identity)))
         ? 'the chat has some of these records since the move'
-        : input.mode === 'undo'
-          ? null
-          : botMoveRecordsMismatch(parts.moved, input.moved))
+        : // Sends keep their old positions, so a clear written after them would hide them from the chat.
+          [...input.moved, ...parts.later].some(({ body }) => isAgentSessionContextClear(body))
+          ? 'the chat was cleared with /clear'
+          : input.mode === 'undo'
+            ? null
+            : botMoveRecordsMismatch(parts.moved, input.moved))
     if (why) {
       return refused(why)
     }
@@ -171,7 +180,9 @@ export async function repairBotMoveChat(
     if (input.mode === 'check') {
       return result
     }
-    if (input.mode === 'apply') {
+    // The first copy is the original: a second package must not replace it.
+    const saved = existsSync(input.backup)
+    if (input.mode === 'apply' && !saved) {
       await writeFileDurable(
         durableWriteTempPath(input.backup),
         input.backup,
@@ -181,9 +192,34 @@ export async function repairBotMoveChat(
         0o600
       )
     }
+    if (input.mode === 'apply' && (await readBotMoveChatRecords(input.backup)) === null) {
+      if (!saved) {
+        await rm(input.backup, { force: true })
+      }
+      return refused(UNREADABLE_BACKUP)
+    }
     await replaceBotMovePart(host, sessionId, journal, parts, input.moved)
     return result
   })
+}
+
+/** Puts back what the first repair replaced; null when the chat has no saved copy. */
+export async function undoBotMoveChat(
+  host: Parameters<typeof repairBotMoveChat>[0],
+  sessionId: string,
+  backup: string
+): Promise<BotMoveRepairResult | null> {
+  if (!existsSync(backup)) {
+    return null
+  }
+  const rows = await readBotMoveChatRecords(backup)
+  return rows
+    ? await repairBotMoveChat(host, sessionId, {
+        mode: 'undo',
+        moved: rows.map(replacementOfRow),
+        backup
+      })
+    : { sessionId, outcome: 'refused', reason: UNREADABLE_BACKUP }
 }
 
 export function botMoveBackupPath(folder: string, sessionId: string): string {

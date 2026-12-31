@@ -52,7 +52,8 @@ type HistoryRepair = {
     to?: number
     kept?: number
   }[]
-  absent: number
+  /** Chats not on this computer, by their old id; on an undo, chats here without a saved copy. */
+  absent: string[]
 }
 
 function formatRepair(
@@ -72,8 +73,14 @@ function formatRepair(
       }
       return chat.sessionId
     }),
-    `${count('change')} ${action === 'check' ? 'would change' : 'changed'}, ${count('unchanged')} already right, ${count('refused')} left as they are, ${absent} ${action === 'undo' ? 'without a saved copy' : 'not on this computer'}.`,
-    ...(action === 'check' && count('change') > 0 ? ['Nothing was changed; add --apply.'] : [])
+    `${count('change')} ${action === 'check' ? 'would change' : 'changed'}, ${count('unchanged')} already right, ${count('refused')} left as they are, ${absent.length} ${action === 'undo' ? 'without a saved copy' : 'not on this computer'}.`,
+    ...(absent.length > 0
+      ? [
+          `${action === 'undo' ? 'Without a saved copy' : 'Not on this computer'}: ${absent.join(', ')}`
+        ]
+      : []),
+    ...(action === 'check' && count('change') > 0 ? ['Nothing was changed; add --apply.'] : []),
+    'When you are done, delete the history file and its key on both computers.'
   ].join('\n')
 }
 
