@@ -68,28 +68,51 @@ async function history(on: Computer, sessionId: string): Promise<HistoryPage> {
   return page
 }
 
-const replies = (items: readonly AgentJournalRenderItem[]) =>
-  items.filter(({ body }) => body.kind === 'message' && body.role === 'assistant').length
+const textOf = ({ body }: AgentJournalRenderItem): string =>
+  body.kind === 'message'
+    ? body.blocks.map((block) => (block.type === 'text' ? block.text : '')).join('')
+    : ''
 
-/** Waits until the chat has `count` replies and nothing runs; its entries then. */
+const replies = (items: readonly AgentJournalRenderItem[]) =>
+  items.filter(
+    (item) => item.body.kind === 'message' && item.body.role === 'assistant' && textOf(item) !== ''
+  ).length
+
+/** Waits until `done` holds for the chat's entries and nothing runs; the entries then. */
 async function settled(
   on: Computer,
   sessionId: string,
-  count: number
+  done: (items: AgentJournalRenderItem[]) => boolean
 ): Promise<AgentJournalRenderItem[]> {
+  let items: AgentJournalRenderItem[] = []
   await expect
     .poll(
       async () => {
-        const { items } = await history(on, sessionId)
-        return {
-          replies: replies(items),
-          running: items.some(({ body }) => body.kind === 'turn' && body.state === 'running')
+        try {
+          ;({ items } = await history(on, sessionId))
+        } catch (error) {
+          // What a read that kept losing to a starting turn answers: ask again.
+          if (String(error).includes('journalUnavailable')) {
+            return false
+          }
+          throw error
         }
+        return (
+          done(items) && !items.some(({ body }) => body.kind === 'turn' && body.state === 'running')
+        )
       },
       { timeout: 60_000 }
     )
-    .toEqual({ replies: count, running: false })
-  return (await history(on, sessionId)).items
+    .toBe(true)
+  return items
+}
+
+const replied = (count: number) => (items: AgentJournalRenderItem[]) => replies(items) === count
+
+/** The moved bot has answered its first turn here, which tells it about MOVED.md. */
+const startedHere = (items: AgentJournalRenderItem[]): boolean => {
+  const told = items.findIndex((item) => textOf(item).includes('MOVED.md in your home'))
+  return told !== -1 && replies(items.slice(told)) === 1
 }
 
 /** The entries as the chat shows them, with this computer's own names for things made neutral. */
@@ -181,8 +204,8 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
     const { ownNames, before } = moved
     await b.call('bots.move.owner', { action: 'unpack', botId: moved.newBot.id })
     const chat = await homeChat(b, moved.newBot.id, moved.newBot.chatSessionId)
-    const after = await settled(b, chat, replies(before) + 1)
-    const here = ownNames(b, moved.newBot, chat)
+    const after = await settled(b, chat, startedHere)
+    const here = ownNames(moved.newBot, chat)
     expect(look(after.slice(0, before.length), here)).toEqual(look(before, moved.there))
     const [note, ...later] = after.slice(before.length)
     expect(note!.body).toEqual({
@@ -205,7 +228,7 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
     )
     await b.call('bots.move.owner', { action: 'unpack', botId: old.newBot.id })
     const oldChat = await homeChat(b, old.newBot.id, old.newBot.chatSessionId)
-    const rebuilt = await settled(b, oldChat, replies(old.before) + 1)
+    const rebuilt = await settled(b, oldChat, startedHere)
     expect(rebuilt.some(({ body }) => body.kind === 'message' && body.role === 'tool')).toBe(true)
 
     // Repaired from the old bot: a dry run changes nothing, and a second run changes nothing more.
@@ -231,7 +254,7 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
     expect((await history(b, oldChat)).items).toEqual(rebuilt)
     expect(repair('--apply')).toMatchObject({ chats: [{ outcome: 'change' }], absent: 0 })
     const repaired = (await history(b, oldChat)).items
-    expect(look(repaired.slice(0, old.before.length), ownNames(b, old.newBot, oldChat))).toEqual(
+    expect(look(repaired.slice(0, old.before.length), ownNames(old.newBot, oldChat))).toEqual(
       look(old.before, old.there)
     )
     const since = (items: readonly AgentJournalRenderItem[], from: number) =>
@@ -304,7 +327,7 @@ async function filledBot(page: Page, a: Computer, name: string, senderChat: stri
     })
   )
   expect(sent).toMatchObject({ ok: true })
-  await settled(a, chat, start + 1)
+  await settled(a, chat, replied(start + 1))
   a.cli(['bot', 'item', 'add', '--title', 'Water the plants'], chat)
   await expect
     .poll(async () =>
@@ -321,7 +344,7 @@ async function filledBot(page: Page, a: Computer, name: string, senderChat: stri
     enabled: false
   })
   a.cli(['automations', 'run', '--id', automation.id])
-  await settled(a, chat, start + 2)
+  await settled(a, chat, replied(start + 2))
   a.cli(
     [
       'orchestration',
@@ -337,7 +360,7 @@ async function filledBot(page: Page, a: Computer, name: string, senderChat: stri
     ],
     senderChat
   )
-  const bodies = (await settled(a, chat, start + 3)).map(({ body }) => body)
+  const bodies = (await settled(a, chat, replied(start + 3))).map(({ body }) => body)
   expect(bodies).toEqual(
     expect.arrayContaining([
       expect.objectContaining({ kind: 'turn', state: 'completed' }),
@@ -365,7 +388,7 @@ async function move(a: Computer, b: Computer, bot: Bot) {
   await homeChat(b, id)
   const newBot = (await made())!
   // The old bot is told of its move in a turn of its own.
-  const before = await settled(a, chat, start + 1)
+  const before = await settled(a, chat, replied(start + 1))
   await b.call('bots.move.owner', {
     action: 'confirm-channel',
     botId: newBot.id,
@@ -373,10 +396,13 @@ async function move(a: Computer, b: Computer, bot: Bot) {
   })
   await a.call('bots.move.owner', { action: 'pack', botId: bot.id })
   await a.call('bots.move.owner', { action: 'carry', botId: bot.id })
-  const ownNames = (on: Computer, own: Bot, sessionId: string): Record<string, string> => ({
+  const names = (on: Computer, own: Bot, sessionId: string): Record<string, string> => ({
     [path.join(on.userData, 'bots', own.folder)]: '<home>',
     [sessionId]: '<chat>',
     [own.id]: '<bot>'
   })
-  return { newBot, before, ownNames, there: ownNames(a, { ...bot, folder }, chat) }
+  const there = names(a, { ...bot, folder }, chat)
+  // A message keeps the old computer's ids in its text and sender: it is history.
+  const ownNames = (own: Bot, sessionId: string) => ({ ...there, ...names(b, own, sessionId) })
+  return { newBot, before, ownNames, there }
 }
