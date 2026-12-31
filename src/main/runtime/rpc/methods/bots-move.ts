@@ -273,12 +273,9 @@ export const BOT_MOVE_METHODS = [
         case 'pack':
           return await packBotMoveHistory(runtime, bot)
         case 'check':
-          return await repairBotMoveHistory(runtime, bot, { ...params, mode: 'check' })
         case 'apply':
-          ownerOnly(context, 'Only your owner changes a chat’s saved history.')
-          return await repairBotMoveHistory(runtime, bot, { ...params, mode: 'apply' })
+          return await repairBotMoveHistory(runtime, bot, { ...params, mode: params.action })
         case 'undo':
-          ownerOnly(context, 'Only your owner changes a chat’s saved history.')
           return await undoBotMoveHistory(runtime, bot)
       }
     }
