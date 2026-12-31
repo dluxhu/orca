@@ -173,7 +173,7 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
       agent: 'claude',
       takingOver: true
     })
-    const senderChat = await homeChat(a, sender.id)
+    const senderChat = await openHomeChat(a, sender.id)
 
     // Moved with its records.
     const carried = await filledBot(page, a, 'carried', senderChat)
@@ -260,6 +260,11 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
 const botOn = async (on: Computer, botId: string): Promise<Bot | undefined> =>
   (await on.call<{ bots: Bot[] }>('bots.list', {})).bots.find((bot) => bot.id === botId)
 
+/** The bot's Home chat, made when it has none yet. */
+async function openHomeChat(on: Computer, botId: string): Promise<string> {
+  return (await on.call<{ sessionId: string }>('bots.chat.open', { botId })).sessionId
+}
+
 /** The bot's Home chat, once it has one other than `not`. */
 async function homeChat(on: Computer, botId: string, not: string | null = null): Promise<string> {
   await expect
@@ -278,7 +283,7 @@ async function filledBot(page: Page, a: Computer, name: string, senderChat: stri
     agent: 'claude',
     takingOver: true
   })
-  const chat = await homeChat(a, bot.id)
+  const chat = await openHomeChat(a, bot.id)
   const start = replies((await history(a, chat)).items)
   const sent = await local<{ ok: boolean }>(
     page,
@@ -311,7 +316,7 @@ async function filledBot(page: Page, a: Computer, name: string, senderChat: stri
     dtstart: Date.now(),
     enabled: false
   })
-  await a.call('automation.runNow', { id: automation.id })
+  a.cli(['automations', 'run', '--id', automation.id])
   await settled(a, chat, start + 2)
   a.cli(
     [
@@ -343,7 +348,7 @@ async function filledBot(page: Page, a: Computer, name: string, senderChat: stri
 
 /** Moves the bot up to its package in the new computer's inbox. */
 async function move(a: Computer, b: Computer, bot: Bot) {
-  const chat = await homeChat(a, bot.id)
+  const chat = await openHomeChat(a, bot.id)
   const start = replies((await history(a, chat)).items)
   await a.call('bots.move.owner', { action: 'start', botId: bot.id, to: 'host-b' })
   const { move: record, folder } = (await botOn(a, bot.id))!

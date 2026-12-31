@@ -50,30 +50,23 @@ export async function botMoveChatBusy(
 
 function stillRuns(body: AgentJournalItemBody): boolean {
   const rested = botMoveBodyAtRest(body)
-  switch (body.kind) {
-    case 'turn':
-    case 'tool-call':
-    case 'approval':
-    case 'question':
-      return rested !== body
-    case 'message':
-      return (
-        rested.kind === 'message' &&
-        (rested.state !== body.state ||
-          rested.blocks.some((block, index) => {
-            const now = body.blocks[index]
-            return (
-              ('state' in block ? block.state : undefined) !==
-                (now && 'state' in now ? now.state : undefined) ||
-              (block.type === 'subagent-group' &&
-                now?.type === 'subagent-group' &&
-                block.agents.some((agent, at) => agent.state !== now.agents[at]?.state))
-            )
-          }))
-      )
-    default:
-      return false
+  if (body.kind !== 'message' || rested.kind !== 'message') {
+    // At rest, a status is always a new object: it never runs.
+    return body.kind !== 'status' && rested !== body
   }
+  return (
+    rested.state !== body.state ||
+    rested.blocks.some((block, index) => {
+      const now = body.blocks[index]
+      return (
+        ('state' in block ? block.state : undefined) !==
+          (now && 'state' in now ? now.state : undefined) ||
+        (block.type === 'subagent-group' &&
+          now?.type === 'subagent-group' &&
+          block.agents.some((agent, at) => agent.state !== now.agents[at]?.state))
+      )
+    })
+  )
 }
 
 function cutOnRead(payload: { truncated: boolean; byteLength: number } | undefined): boolean {

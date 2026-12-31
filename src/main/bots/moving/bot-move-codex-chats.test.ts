@@ -77,7 +77,9 @@ describe('moving a Codex chat', () => {
     }
     // Byte for byte: the fork reads its parent up to a byte offset.
     for (const [index, source] of [fork, parent].entries()) {
-      expect(await readFile(written[index]!.destination)).toEqual(await readFile(source))
+      expect((await readFile(written[index]!.destination)).equals(await readFile(source))).toBe(
+        true
+      )
     }
     // And the new home's lineage reads the same way.
     const moved = await readCodexChatRollouts(written[0]!.destination)
@@ -101,7 +103,7 @@ describe('moving a Codex chat', () => {
     await publishBotMoveChat({ source: parent, written: entry, ...homes, owned: async () => {} })
     expect(entry.placed).toEqual({})
     await unpublishBotMoveChat(entry)
-    expect(await readFile(destination)).toEqual(await readFile(parent))
+    expect((await readFile(destination)).equals(await readFile(parent))).toBe(true)
   })
 
   it('refuses a different conversation in the place a rollout goes', async () => {

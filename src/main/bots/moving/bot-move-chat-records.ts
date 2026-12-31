@@ -138,7 +138,14 @@ export function botMoveBodyAtRest(body: AgentJournalItemBody): AgentJournalItemB
           : {})
       }
     }
-    default:
+    case 'diff':
+    case 'agent-start':
+    case 'agent-handoff':
+    case 'automation-saved':
+    case 'tool-added':
+    case 'wait-ended':
+    case 'automation-run-not-started':
+    case 'bot-item-note':
       return body
   }
 }
