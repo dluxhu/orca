@@ -64,7 +64,7 @@ The release build adds these branches onto the upstream stable tag, in this orde
 37. `dlux/profile-icons-sticker` - upstream candidate: the `sticker` badge style; its golden test has its own limit (design section 8, "`sticker` has its own limit") (fork PR #50). Stacked on `dlux/profile-icons`. Right after `dlux/profile-icons`. It adds nothing after `dlux/profile-manager-icons`, and the release skips it.
 38. `dlux/icon-selector` - upstream candidate: one icon chooser for Settings > Appearance > App icon and the Profile Manager: a base icon (the three built-in icons or an upload) and an optional badge; `set-icon default` for the default app's own icon (fork PR #59). Stacked on `dlux/profile-manager-icons`. Right after `dlux/profile-icons-sticker`.
 39. `dlux/quit-stops-login-job` - upstream candidate: Quit Completely also unloads the profile's "Restart service at login" job, whose supervisor would start a new serve after the quit; Orca still starts at the next login and when opened (fork PR #68). Stacked on `dlux/profile-manager`.
-40. `dlux/profile-updates` - upstream candidate: only the default app installs updates; a profile app checks and opens the default app, which asks to close the running profile apps (Quit Completely) and installs only when all are closed (fork PR #69). Stacked on `dlux/profile-manager`.
+40. `dlux/profile-updates` - upstream candidate: only the default app installs updates; a profile app checks and opens the default app, which asks to close the running profile apps (Quit Completely) and installs only when all are closed; after the update the window and those profile apps open again (fork PR #69). Stacked on `dlux/profile-manager`.
 
 | Branch                            | Base                                                                                               | Kind               | Upstream PR                                                                                                                                                                                                                                             | Files                                                 | Check                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | --------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -348,6 +348,21 @@ bin folder>` puts that Node first in `PATH`.
    file. The workflow then runs again on the published release and pushes the Docker image. The
    notes: what is new, the patch list (one line per fork PR), the known issues.
 
+   **Before the release becomes the newest one, do one real in-app update.** No other check runs
+   that path: up to 1.4.323-dlux.4, an update left Orca without a window.
+   - Start: a Mac with the previous release, the default app with its window open, one profile app
+     with a window, and one that runs only in the background. Install the new version from inside
+     the app.
+   - Then, without a click: the default app's window is back, the profile app with a window has one
+     again, the background one runs without one, and each shows the new version. An update from
+     1.4.323-dlux.4 or older opens only the default app's window; the notes name this known issue
+     (the profile apps need one click).
+   - To offer the build only to that Mac, publish it as a GitHub prerelease: the build picker
+     (Option-click the "About" header in Settings > General) lists prereleases, and the normal
+     check asks only for the newest release. Two limits, both from reading the code: `publish.sh`
+     has no option for it, and `fork-server-release.yml` runs on any published release, so a
+     prerelease already moves the Docker tag `latest`.
+
 ## Glue branches
 
 Two patch branches that are not stacked can change the same lines. The release then stops when
@@ -453,6 +468,13 @@ through its links, so only the default app installs an update (dlux, 2026-12-12)
 checks for a newer release and opens the default app, which offers it. Before it installs, the
 default app asks once to close the running profile apps, runs their Quit Completely, and installs
 only when all are closed. Its PR on the fork holds the description and the check.
+
+After an in-app update the new version opens its window and the profile apps that the old one
+closed (`src/main/app-profiles/app-profile-reopen.ts`; design section 7). ShipIt starts nothing for
+a supervised serve, and upstream's supervisor starts only the serve. The window part reads
+upstream's handoff file (`serve-update-handoff.json`), which the old version writes: after a base
+move, check that upstream still writes it before the install and removes it only once the new serve
+is ready. This part first ships in the release after 1.4.323-dlux.4.
 
 It also owns the restart of a supervised serve, a profile's or the default app's own: every
 `relaunchApp` leaves the start to the supervisor (`app-profile-serve-restart.ts`), and only the
