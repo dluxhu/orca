@@ -1,5 +1,6 @@
 import React from 'react'
 import { SidebarSectionHeader } from '@/components/sidebar/SidebarSectionHeader'
+import { DraftPencil, DraftRow } from '@/components/sidebar/drafts/SidebarDraftPencil'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../shared/bot-types'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
@@ -8,6 +9,7 @@ import type { FolderWorkspace } from '../../../../shared/folder-workspaces/folde
 import { BotCollapsedPreview } from './BotCollapsedPreview'
 import { BotsCollapseAllButton } from './BotsCollapseAllButton'
 import { BotSidebarHeaderTools } from './BotSidebarHeaderTools'
+import { BotDraftHoldsContext } from './bot-draft-holds'
 import { FolderMenuContext } from './BotFolderMenu'
 import { BotSidebarNewMenu } from './BotSidebarNewMenu'
 import type { useBotCollapseAll } from './use-bot-collapse-all'
@@ -63,6 +65,7 @@ export function BotSidebarSectionHeader({
 }): React.JSX.Element {
   const t = useTranslate()
   const folders = React.useContext(FolderMenuContext)
+  const drafts = React.useContext(BotDraftHoldsContext)
   const collapseLabel = collapsed
     ? t('bots.section.expand', 'Expand Bots')
     : t('bots.section.collapse', 'Collapse Bots')
@@ -95,9 +98,14 @@ export function BotSidebarSectionHeader({
             }
       }
       titleAccessory={
-        !collapsed && collapseAll && !searchOpen ? (
-          <BotsCollapseAllButton collapseAll={collapseAll} />
-        ) : null
+        <>
+          {!collapsed && collapseAll && !searchOpen ? (
+            <BotsCollapseAllButton collapseAll={collapseAll} />
+          ) : null}
+          <DraftRow holds={(collapsed ? drafts?.all : drafts?.unlisted) ?? null}>
+            <DraftPencil className="relative" />
+          </DraftRow>
+        </>
       }
       summary={
         collapsed ? (

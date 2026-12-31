@@ -6,6 +6,7 @@ import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { translateHostDisplayLabel } from '../../../../runtime/hosts/display/execution-host-label'
 import type { HostHeaderRow } from '../../../../../../shared/sidebar-list/hosts/host-section-rows'
+import { HeaderDraftPencil } from '../../drafts/project-draft-headers'
 import { HostSectionHeaderMenu } from './HostSectionHeaderMenu'
 import { stopRepoHeaderMenuEvent } from './header-event-guards'
 import { getHostHeaderDetail } from './host-header-detail'
@@ -178,6 +179,7 @@ export function HostSectionHeader({
           ) : null}
           <SectionMetricsBadge count={row.count} />
         </div>
+        <HeaderDraftPencil row={row} />
         <div className="flex size-4 shrink-0 items-center justify-center text-muted-foreground/60 can-hover:opacity-0 transition-opacity group-hover/host-header:opacity-100">
           <ChevronDown
             className={cn('size-3.5 transition-transform', row.collapsed && '-rotate-90')}

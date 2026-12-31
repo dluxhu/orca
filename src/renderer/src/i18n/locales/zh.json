@@ -27265,7 +27265,12 @@
       "startFailed": "无法开始删除",
       "startFailedDetail": "未删除任何内容。请重试"
     },
-    "workspaceChangeNotSaved": "无法保存更改。请重试"
+    "workspaceChangeNotSaved": "无法保存更改。请重试",
+    "drafts": {
+      "unsent": "未发送的草稿",
+      "settingTitle": "标记未发送的草稿",
+      "settingDescription": "在有未发送草稿的聊天上显示铅笔图标。折叠的分组会为其中的聊天显示。"
+    }
   },
   "editor": {
     "richMarkdown": {

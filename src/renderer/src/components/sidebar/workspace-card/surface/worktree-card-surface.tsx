@@ -3,6 +3,14 @@ import { BOT_ROW_END_CLASS_NAME } from '@/components/bots/BotRowText'
 import { LoaderCircle } from 'lucide-react'
 
 import { cn } from '@/lib/class-names'
+import { getWorktreeExecutionHostId } from '#shared/execution-host/execution-host'
+import { lineageIdentities } from '#shared/sidebar-list/worktree-lineage-range'
+import { DraftRow } from '../../drafts/SidebarDraftPencil'
+import {
+  isDraftInIdentities,
+  isDraftInWorkspace,
+  type DraftPlace
+} from '../../drafts/sidebar-draft-places'
 import { WINDOW_MARKER_ROW_SURFACE_CLASS_NAME } from '@/components/window-ownership/WindowMarkerBadge'
 import WorktreeContextMenu from '../../workspace-actions/context-menu/WorktreeContextMenu'
 import { useIsSleepingWorktree } from '../../workspace-actions/sleep/use-worktree-sleep-state'
@@ -82,6 +90,13 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
   const isWindowMarker = Boolean(windowMarkerOwnerKey || windowMarkerLabel)
   const isSleeping = useIsSleepingWorktree(worktree.id) && !isWindowMarker
   const { newCardStyleV2 } = card
+  const { repo, lineageCollapsed, lineageDescendantIdentities: nested } = card
+  // Folded, the card speaks for the workspaces nested under it.
+  const holdsDraft = (place: DraftPlace): boolean =>
+    isDraftInWorkspace(place, worktree.id, getWorktreeExecutionHostId(worktree, repo)) ||
+    (lineageCollapsed &&
+      nested !== undefined &&
+      isDraftInIdentities(place, new Set(lineageIdentities(nested))))
   const geometryFor = (statusLane: boolean) =>
     getWorktreeCardFrameGeometry({
       flushSurface,
@@ -190,7 +205,7 @@ export function WorktreeCardSurface({ card }: { card: WorktreeCardController }):
           newCardStyle && !card.compactLine && isSleeping && !isDeleting ? '' : undefined
         }
       >
-        {parentCardContent}
+        <DraftRow holds={affiliateListMode ? null : holdsDraft}>{parentCardContent}</DraftRow>
       </div>
     </div>
   )

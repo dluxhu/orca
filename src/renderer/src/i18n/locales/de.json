@@ -425,6 +425,11 @@
       "madeWithCli": "Mit der Orca-CLI erstellt",
       "stopPort": "Stoppen",
       "stopNamedPort": "{{name}} stoppen"
+    },
+    "drafts": {
+      "unsent": "Nicht gesendeter Entwurf",
+      "settingTitle": "Nicht gesendete Entwürfe markieren",
+      "settingDescription": "Zeigt einen Stift bei Chats mit einem nicht gesendeten Entwurf. Eine zugeklappte Gruppe zeigt ihn für die Chats darin."
     }
   },
   "app": {

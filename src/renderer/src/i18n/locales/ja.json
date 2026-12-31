@@ -27099,6 +27099,11 @@
       "madeWithCli": "Orca CLI で作成",
       "stopPort": "停止",
       "stopNamedPort": "{{name}} を停止"
+    },
+    "drafts": {
+      "unsent": "未送信の下書き",
+      "settingTitle": "未送信の下書きに印を付ける",
+      "settingDescription": "未送信の下書きがあるチャットに鉛筆アイコンを表示します。閉じたグループには、中のチャットの分を表示します。"
     }
   },
   "editor": {

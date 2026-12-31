@@ -1,5 +1,6 @@
 import {
   useCallback,
+  useContext,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -16,6 +17,7 @@ import {
   useLiftedRowsScroll
 } from '@/lib/list-interaction/lifted-virtual-rows'
 import { WorktreeSidebarDropIndicator } from '@/components/sidebar/worktree-list/drag/WorktreeSidebarDropIndicator'
+import { DraftRow } from '@/components/sidebar/drafts/SidebarDraftPencil'
 import { useLoadingPlaceholder } from '@/components/sidebar/SidebarLoadingStatus'
 import { revealElementInScrollContainer } from '@/components/sidebar/worktree-list/navigation/worktree-sidebar-reveal'
 import { useSidebarRowsVirtualizer } from '@/components/sidebar/worktree-list/viewport/use-virtualizer'
@@ -27,6 +29,7 @@ import {
   botSidebarVirtualScrollers,
   getBotSidebarVirtualIndexes
 } from './bot-sidebar-virtual-scroll'
+import { BotDraftHoldsContext } from './bot-draft-holds'
 import type { BotListDrag } from './use-bot-multi-drag'
 import { findBotsRevealElement } from './bots-sidebar-reveal-dom'
 
@@ -84,7 +87,7 @@ type RenderEntry<Entry> = (
 ) => ReactNode
 
 // Keep the entry's handlers and menus when only the virtual window moves.
-function VirtualEntry<Entry>({
+function VirtualEntry<Entry extends { id: string }>({
   entry,
   index,
   renderEntry,
@@ -97,11 +100,16 @@ function VirtualEntry<Entry>({
   placeholderRef: RefCallback<HTMLDivElement>
   previewRef?: RefCallback<HTMLDivElement>
 }) {
-  return renderEntry(
-    entry,
-    index,
-    <div ref={placeholderRef} style={{ height: ESTIMATED_ENTRY_HEIGHT }} />,
-    previewRef
+  const drafts = useContext(BotDraftHoldsContext)
+  return (
+    <DraftRow holds={drafts?.row(entry.id) ?? null}>
+      {renderEntry(
+        entry,
+        index,
+        <div ref={placeholderRef} style={{ height: ESTIMATED_ENTRY_HEIGHT }} />,
+        previewRef
+      )}
+    </DraftRow>
   )
 }
 

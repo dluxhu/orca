@@ -27808,6 +27808,11 @@
       "madeWithCli": "Créé avec la CLI Orca",
       "stopPort": "Arrêter",
       "stopNamedPort": "Arrêter {{name}}"
+    },
+    "drafts": {
+      "unsent": "Brouillon non envoyé",
+      "settingTitle": "Marquer les brouillons non envoyés",
+      "settingDescription": "Affiche un crayon sur les chats avec un brouillon non envoyé. Un groupe fermé l’affiche pour les chats qu’il contient."
     }
   },
   "editor": {

@@ -113,6 +113,7 @@
                 },
                 { "el": "NotificationsMuted", "when": "!vars.hasWindowMarker" },
                 { "el": "WslBridgeOffline", "when": "!vars.hasWindowMarker" },
+                { "el": "DraftMark", "when": "!vars.hasWindowMarker && !vars.newStyle" },
                 {
                   "el": "HostBadge",
                   "when": "vars.v1 && !vars.metaRow && vars.hostBadge",

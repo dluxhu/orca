@@ -952,6 +952,11 @@
       "madeWithCli": "Criado com a CLI do Orca",
       "stopPort": "Parar",
       "stopNamedPort": "Parar {{name}}"
+    },
+    "drafts": {
+      "unsent": "Rascunho não enviado",
+      "settingTitle": "Marcar rascunhos não enviados",
+      "settingDescription": "Mostra um lápis nos chats com um rascunho não enviado. Um grupo fechado o mostra pelos chats que contém."
     }
   },
   "tray": {

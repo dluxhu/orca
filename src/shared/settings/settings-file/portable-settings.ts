@@ -86,6 +86,7 @@ const PORTABLE_SETTINGS = {
   showAutomationsButton: setting('sidebar.showAutomations', bool),
   showArtifactsButton: setting('sidebar.showArtifacts', bool),
   showSkillsButton: setting('sidebar.showSkills', bool),
+  showSidebarDrafts: setting('sidebar.showDrafts', bool),
   showPinnedWorktreesInGroups: setting('sidebar.keepPinnedInLists', bool),
   compactWorktreeCards: setting('sidebar.compactCards', bool),
 

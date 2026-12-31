@@ -28,10 +28,12 @@ import { useTranslate } from '@/i18n/use-translate'
 import { useFolderAttention, type BotAskPanes, type FolderReview } from './bot-folder-attention'
 import { saveFolders, toggleBotFolder } from './bot-folder-storage'
 import { reorderFolder, type FolderRow } from './bot-sidebar-folders'
+import { DraftPencil, DraftRow } from '@/components/sidebar/drafts/SidebarDraftPencil'
 import { cn } from '@/lib/class-names'
 import { isSecondaryAppWindow } from '@/lib/workspace/ownership/window-ownership-client'
 import { useWindowOwnershipIndex } from '@/lib/workspace/ownership/window-ownership-index'
 import { poppedOutBotEntryKeys } from './bot-sidebar-entry-keys'
+import { BotDraftHoldsContext } from './bot-draft-holds'
 import { FolderMenuContext, FolderGlyph, folderTint, movePinByKey, PinItem } from './BotFolderMenu'
 import { saveBotPins } from './bot-pins'
 import { revealBotSidebarRow } from './reveal-bot-sidebar-row'
@@ -150,6 +152,7 @@ export function BotPinnedHeader({
 }) {
   const t = useTranslate()
   const { pinned, permissions } = list
+  const drafts = useContext(BotDraftHoldsContext)
   if (!pinned) {
     return null
   }
@@ -168,6 +171,9 @@ export function BotPinnedHeader({
         <SectionHeaderCollapseAffordance collapsed={folded} highlightOnRowHover onToggle={toggle} />
       </button>
       {folded && <PinnedNeedsYou members={reached} permissions={permissions} onReview={onReview} />}
+      <DraftRow holds={drafts?.pinned ?? null}>
+        <DraftPencil />
+      </DraftRow>
     </div>
   )
 }

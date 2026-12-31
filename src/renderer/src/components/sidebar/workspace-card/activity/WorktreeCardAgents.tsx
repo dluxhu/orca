@@ -13,6 +13,7 @@ import { useWorktreeAgentDisplay } from './use-worktree-agent-display'
 import { cn } from '@/lib/class-names'
 import { useFocusedAgentPaneKey } from './focused-agent-row-highlight'
 import { CompactAgentExpansion } from './worktree-card-compact-agents'
+import { DraftRow } from '../../drafts/SidebarDraftPencil'
 import { CompactAgentRow } from './worktree-card-compact-agent-row'
 import { revealCompactAgentCard } from '../../worktree-list/navigation/worktree-sidebar-reveal'
 import { useWorktreeAgentExpansionState } from './worktree-card-agents-expansion-state'
@@ -312,26 +313,31 @@ const AgentBranch = React.memo(function AgentBranch({
   )
   return (
     <div className={compact ? cn('min-w-0', root && 'ms-2') : undefined}>
-      {compact ? (
-        <CompactAgentRow
-          {...common}
-          parentConversationDescription={
-            opensClaudeParentConversation(row)
-              ? t('auto.lib.claudeAgentRowView.openParentConversation', 'Open parent conversation')
-              : undefined
-          }
-          cacheTimerActive={timerActive}
-        />
-      ) : (
-        <DashboardAgentRow
-          {...common}
-          now={context.now}
-          onDismiss={context.onDismiss}
-          stateDotSize="sm"
-          hideExpand
-          hideLineageConnectors
-        />
-      )}
+      <DraftRow holds={(place) => place.pane === paneKey} shown={timerActive}>
+        {compact ? (
+          <CompactAgentRow
+            {...common}
+            parentConversationDescription={
+              opensClaudeParentConversation(row)
+                ? t(
+                    'auto.lib.claudeAgentRowView.openParentConversation',
+                    'Open parent conversation'
+                  )
+                : undefined
+            }
+            cacheTimerActive={timerActive}
+          />
+        ) : (
+          <DashboardAgentRow
+            {...common}
+            now={context.now}
+            onDismiss={context.onDismiss}
+            stateDotSize="sm"
+            hideExpand
+            hideLineageConnectors
+          />
+        )}
+      </DraftRow>
       {hasChildren ? (
         compact ? (
           <CompactAgentExpansion expanded={expanded}>

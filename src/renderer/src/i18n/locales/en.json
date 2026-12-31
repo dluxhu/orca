@@ -445,7 +445,12 @@
       "startFailed": "Couldn't start the delete",
       "startFailedDetail": "Nothing was deleted. Try again."
     },
-    "workspaceChangeNotSaved": "Couldn't save the change. Try again."
+    "workspaceChangeNotSaved": "Couldn't save the change. Try again.",
+    "drafts": {
+      "unsent": "Unsent draft",
+      "settingTitle": "Mark unsent drafts",
+      "settingDescription": "Show a pencil on chats with an unsent draft. A closed group shows it for the chats inside."
+    }
   },
   "app": {
     "saving": {

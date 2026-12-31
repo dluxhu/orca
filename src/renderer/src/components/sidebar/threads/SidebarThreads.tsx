@@ -30,6 +30,7 @@ import { useConfirmationDialog } from '@/components/dismiss/confirmation/confirm
 import { useDeleteThread } from './use-delete-thread'
 import { ThreadMenu } from './ThreadMenu'
 import { ThreadList } from './ThreadList'
+import { FoldedThreadsDraft } from './thread-drafts'
 import { selectFrontTab } from '@/store/slices/tabs/active-tab-selection'
 import {
   useAppStoreEntry,
@@ -308,6 +309,7 @@ export default function SidebarThreads({
         title={t('threads.title', 'Threads')}
         sectionId="threads"
         reorderable={!standalone}
+        titleAccessory={folded && <FoldedThreadsDraft {...history} />}
         fold={
           standalone
             ? undefined

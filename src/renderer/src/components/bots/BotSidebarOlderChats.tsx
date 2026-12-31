@@ -5,6 +5,7 @@ import type React from 'react'
 import { useLayoutEffect, useRef } from 'react'
 import { ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DraftPencil } from '@/components/sidebar/drafts/SidebarDraftPencil'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import type { BotSidebarChatView } from '#shared/bots/bot-sidebar-tree'
@@ -71,6 +72,7 @@ export function BotSidebarOlderToggle({
       {open
         ? t('bots.chats.hideOlder', 'Hide older')
         : t('bots.chats.older', 'Show {{count}} older', { count })}
+      <DraftPencil className="ml-1.5" />
     </Button>
   )
 }

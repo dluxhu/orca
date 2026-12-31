@@ -4,6 +4,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { SidebarHeaderActions } from './sidebar-header-actions'
 import { cancelPendingProjectsReveal } from '../worktree-list/navigation/pending-reveal-inputs'
 import { SidebarSectionHeader } from '../SidebarSectionHeader'
+import { ProjectsSectionDraftPencil } from '../drafts/project-draft-headers'
 import { PROJECTS_SECTION_GROUP_KEY } from '../../../../../shared/sidebar-list/sections/group-keys'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor } from '@/components/ui/popover'
@@ -190,7 +191,9 @@ const SidebarHeader = React.memo(function SidebarHeader({
       tourTarget={groupBy === 'repo' && !inboxShowing ? 'projects-collapse-all' : undefined}
       // Removing the portal target also dismisses the collapse-all tour when folded.
       titleAccessory={
-        projectsCollapsed ? null : (
+        projectsCollapsed ? (
+          <ProjectsSectionDraftPencil />
+        ) : (
           <div
             ref={projectsCollapseTarget}
             className="relative flex shrink-0 items-center empty:hidden"

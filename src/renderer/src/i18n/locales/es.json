@@ -28385,6 +28385,11 @@
       "madeWithCli": "Creado con la CLI de Orca",
       "stopPort": "Detener",
       "stopNamedPort": "Detener {{name}}"
+    },
+    "drafts": {
+      "unsent": "Borrador sin enviar",
+      "settingTitle": "Marcar borradores sin enviar",
+      "settingDescription": "Muestra un lápiz en los chats con un borrador sin enviar. Un grupo cerrado lo muestra por los chats que contiene."
     }
   },
   "rendererRecovery": {

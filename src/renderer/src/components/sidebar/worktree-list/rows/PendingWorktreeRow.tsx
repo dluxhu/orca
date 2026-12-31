@@ -8,6 +8,7 @@ import {
   type PendingWorktreeCreation
 } from '@/lib/workspace/creation/pending-worktree-creation'
 import { translate } from '@/i18n/i18n'
+import { DraftPencil, DraftRow } from '../../drafts/SidebarDraftPencil'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 
 function statusLabel(entry: PendingWorktreeCreation, t: Translate = translate): string {
@@ -96,6 +97,9 @@ export function PendingWorktreeRow({
             {statusLabel(entry, t)}
           </span>
         </span>
+        <DraftRow holds={(place) => place.creation === creationId}>
+          <DraftPencil />
+        </DraftRow>
       </button>
       <button
         type="button"

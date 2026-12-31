@@ -12,6 +12,7 @@ import type { AgentPickerDraft } from '../../../../../shared/agent-launch/picker
 import { sameNativeChatComposerDraftDocument } from './native-chat-composer-draft-comparison'
 import type { NativeChatComposerDraftAddition } from './native-chat-composer-draft-addition'
 import { reconcileNativeChatStagedDraft } from './native-chat-draft-attachment-staging'
+import { noteNativeChatDraftRecord } from './native-chat-draft-record-observer'
 // Memory owns drafts; storage keeps a copy shared by the API and persistence modules.
 
 import type {
@@ -78,6 +79,7 @@ export function installNativeChatDraftRecord(
     records.delete(scope)
   }
   reconcileNativeChatStagedDraft(scope, draft)
+  noteNativeChatDraftRecord(scope, draft)
 }
 
 // Changed in memory with no write issued yet; a refused write comes back here for the next flush.
