@@ -220,6 +220,8 @@ export type JournalWriterContextOperation =
       fence: number
       items: readonly JournalReplacementItem[]
       providerHandle?: JournalEpochRow['providerHandle']
+      /** Refused once anything was written after this position: the caller restates what it read. */
+      expectedSequence?: number
     }
 
 export type JournalWriterSettlementOperation =

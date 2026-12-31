@@ -104,6 +104,9 @@ export function botUpdateTimeoutMs(method: string, params: unknown): number {
 }
 
 function botMoveStepTimeoutMs(method: string, params: unknown): number {
+  if (method === 'bots.move.history') {
+    return BOT_MOVE_STEP_TIMEOUT_MS
+  }
   const step =
     method === 'bots.move.step' && typeof params === 'object' && params !== null && 'step' in params
       ? params.step

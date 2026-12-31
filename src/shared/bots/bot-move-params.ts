@@ -133,3 +133,19 @@ export const BotMoveRead = lazyZodSchema(() =>
   ])
 )
 export type BotMoveReadParams = z.infer<typeof BotMoveRead>
+
+/** `bots.move.history`: the records of chats moved before packages held them. `pack` on the old bot's
+ *  computer; the rest on the new bot's, where only `apply` and `undo` write. */
+export const BotMoveHistory = lazyZodSchema(() =>
+  z.discriminatedUnion('action', [
+    z.object({ action: z.literal('pack'), bot: z.string().trim().min(1).max(200) }),
+    z.object({
+      action: z.enum(['check', 'apply']),
+      bot: z.string().trim().min(1).max(200),
+      file: z.string().min(1).max(4096),
+      keyFile: z.string().min(1).max(4096)
+    }),
+    z.object({ action: z.literal('undo'), bot: z.string().trim().min(1).max(200) })
+  ])
+)
+export type BotMoveHistoryParams = z.infer<typeof BotMoveHistory>

@@ -2,6 +2,7 @@ import type Database from '../../../sqlite/sync-database'
 import { agentSessionJournalProviderHandle } from '../../../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle-encoding'
 import type { JournalWriterCommand } from '../writing/journal-writer-command'
 import { applyJournalDomainContextCommand } from './journal-domain-context-command'
+import { readJournalDomainContextHead } from './journal-domain-context-replacement'
 import { finishJournalSqlCommand } from '../journal-sql-command-result'
 
 export function applyJournalSqlContextCommand(
@@ -20,6 +21,13 @@ export function applyJournalSqlContextCommand(
   const { operation, target } = command
   if (operation.kind === 'epoch-replace' && !operation.providerHandle && !command.facts) {
     throw new Error('journal context replacement omitted its identity facts')
+  }
+  if (
+    operation.kind === 'epoch-replace' &&
+    operation.expectedSequence !== undefined &&
+    operation.expectedSequence !== readJournalDomainContextHead(db, target).lastSequence
+  ) {
+    throw new Error('journal context replacement lost to a newer write')
   }
   const result = applyJournalDomainContextCommand(
     db,
