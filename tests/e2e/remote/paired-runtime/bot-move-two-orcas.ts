@@ -38,7 +38,7 @@ export function claudeStub(folder: string, transcripts = false): string {
 export type Server = {
   app: ElectronApplication
   userDataDir: string
-  env: NodeJS.ProcessEnv
+  env: Record<string, string>
   pairingUrl: string
   /** What the server wrote to its error output so far. */
   errors: () => string
@@ -63,6 +63,25 @@ export async function startServer(root: string, stub: string, port: string): Pro
     extraEnv: {},
     userDataDir
   })
+  const env = Object.fromEntries(
+    Object.entries(isolation.env).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined
+    )
+  )
+  return await launchServer(userDataDir, env, port)
+}
+
+/** The same computer B, started again with the profile, home and port it had. */
+export async function restartServer(server: Server, port: string): Promise<Server> {
+  await stopServeElectronAppForE2E(server.app)
+  return await launchServer(server.userDataDir, server.env, port)
+}
+
+async function launchServer(
+  userDataDir: string,
+  env: Server['env'],
+  port: string
+): Promise<Server> {
   const app = await electron.launch({
     args: [
       ...getOrcaElectronLaunchArgs(path.join(process.cwd(), 'out', 'main', 'index.js'), false),
@@ -73,11 +92,7 @@ export async function startServer(root: string, stub: string, port: string): Pro
       '--serve-pairing-address',
       '127.0.0.1'
     ],
-    env: Object.fromEntries(
-      Object.entries(isolation.env).filter(
-        (entry): entry is [string, string] => entry[1] !== undefined
-      )
-    )
+    env
   })
   // A server that never says it is ready is stopped here, since the caller never gets it back.
   try {
@@ -98,7 +113,7 @@ export async function startServer(root: string, stub: string, port: string): Pro
         }
       })
     })
-    return { app, userDataDir, env: isolation.env, pairingUrl, errors: () => errors }
+    return { app, userDataDir, env, pairingUrl, errors: () => errors }
   } catch (error) {
     await stopServeElectronAppForE2E(app).catch(() => undefined)
     throw error

@@ -3,14 +3,14 @@
  * output and a compaction, an item note, an automation's run and mail from another bot; after the
  * move it is compared with the old computer's, entry by entry. A second bot moves with a package from
  * before packages held those records: its chat is rebuilt from the transcript, goes on, and is then
- * repaired from the old bot, twice, and put back.
+ * repaired from the old bot, twice, goes on across a restart of its Orca, and is put back.
  */
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { expect, type Page } from '@stablyai/playwright-test'
+import { expect } from '@stablyai/playwright-test'
 import { test } from '../../desktop/electron-fixtures/orca-app'
 import { stopServeElectronAppForE2E } from '../../desktop/electron-fixtures/electron-process-shutdown'
 import type { AgentJournalRenderItem } from '../../../../src/shared/agent-session/journal/agent-session-journal-types'
@@ -24,13 +24,14 @@ import {
   local,
   onB,
   pairToHostB,
+  restartServer,
   startServer,
   type Bot,
   type Server
 } from './bot-move-two-orcas'
 
 type HistoryPage = { fence: number; items: AgentJournalRenderItem[] }
-type Repair = { chats: { outcome: string; reason?: string; kept?: number }[]; absent: number }
+type Repair = { chats: { outcome: string; reason?: string; kept?: number }[]; absent: string[] }
 
 /** One computer's calls, and its own CLI: as the owner, or as an agent's chat with `chat`. */
 type Computer = {
@@ -109,6 +110,34 @@ async function settled(
 
 const replied = (count: number) => (items: AgentJournalRenderItem[]) => replies(items) === count
 
+/** Sends as the chat's composer does. */
+async function sendTo(on: Computer, sessionId: string, text: string): Promise<void> {
+  const sent = await on.call<{ ok: boolean }>(
+    'agentSession.send',
+    structuredAgentSessionMessageSendMutation({
+      sessionId,
+      clientOperationId: createStructuredAgentSessionOperationId(randomUUID),
+      expectedRuntimeFence: (await history(on, sessionId)).fence,
+      body: { kind: 'message', role: 'user', blocks: [{ type: 'text', text }] }
+    })
+  )
+  expect(sent).toMatchObject({ ok: true })
+}
+
+/** The arguments of the agent process that got the last prompt. */
+function lastPromptedLaunch(stubFolder: string): string {
+  const lines = (name: string) =>
+    readFileSync(path.join(stubFolder, name), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line))
+  const { pid } = lines('launches.jsonl.requests.jsonl').findLast(({ type }) => type === 'user')
+  return lines('launches.jsonl')
+    .findLast((launch) => launch.pid === pid)
+    .args.join(' ')
+    .replaceAll('=', ' ')
+}
+
 /** The moved bot has answered its first turn here, which tells it about MOVED.md. */
 const startedHere = (items: AgentJournalRenderItem[]): boolean => {
   const told = items.findIndex((item) => textOf(item).includes('MOVED.md in your home'))
@@ -166,8 +195,8 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
   orcaPage: page,
   electronApp
 }) => {
-  // Two Orcas start and two bots move, each through several turns.
-  test.setTimeout(420_000)
+  // Two Orcas start, one twice, and two bots move, each through several turns.
+  test.setTimeout(480_000)
   const root = mkdtempSync(path.join(os.tmpdir(), 'orca-bot-move-history-'))
   const stubFolder = path.join(root, 'stub')
   mkdirSync(stubFolder)
@@ -199,7 +228,7 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
     const senderChat = await openHomeChat(a, sender.id)
 
     // Moved with its records.
-    const carried = await filledBot(page, a, 'carried', senderChat)
+    const carried = await filledBot(a, 'carried', senderChat)
     const moved = await move(a, b, carried)
     const { before } = moved
     await b.call('bots.move.owner', { action: 'unpack', botId: moved.newBot.id })
@@ -218,7 +247,7 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
     ])
 
     // Moved with a package that has none: rebuilt from the transcript, and it goes on.
-    const early = await filledBot(page, a, 'early', senderChat)
+    const early = await filledBot(a, 'early', senderChat)
     const old = await move(a, b, early)
     const moveId = old.newBot.move!.id
     await withoutRecords(
@@ -250,9 +279,9 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
         ...(flags.includes('--undo') ? [] : ['--file', packed.path, '--key-file', packed.keyPath]),
         ...flags
       ])
-    expect(repair()).toMatchObject({ chats: [{ outcome: 'change' }], absent: 0 })
+    expect(repair()).toMatchObject({ chats: [{ outcome: 'change' }], absent: [] })
     expect((await history(b, oldChat)).items).toEqual(rebuilt)
-    expect(repair('--apply')).toMatchObject({ chats: [{ outcome: 'change' }], absent: 0 })
+    expect(repair('--apply')).toMatchObject({ chats: [{ outcome: 'change' }], absent: [] })
     const repaired = (await history(b, oldChat)).items
     expect(look(repaired.slice(0, old.before.length), old.ownNames(old.newBot, oldChat))).toEqual(
       look(old.before, old.there)
@@ -269,8 +298,36 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
     expect(since(repaired, repaired.length - kept)).toEqual(since(rebuilt, rebuilt.length - kept))
     expect(repair('--apply')).toMatchObject({ chats: [{ outcome: 'unchanged' }] })
     expect((await history(b, oldChat)).items).toEqual(repaired)
-    expect(repair('--undo')).toMatchObject({ chats: [{ outcome: 'change' }] })
-    expect(since((await history(b, oldChat)).items, 0)).toEqual(since(rebuilt, 0))
+
+    // It goes on, also after its Orca restarts: the same Claude conversation, with nothing twice.
+    const conversation = repaired.flatMap(
+      ({ itemId }) => /^claude:([^:]+):/.exec(itemId)?.[1] ?? []
+    )
+    expect(new Set(conversation).size).toBe(1)
+    await sendTo(b, oldChat, 'after the repair')
+    await settled(b, oldChat, replied(replies(repaired) + 1))
+    server = await restartServer(server, '6812')
+    await expect
+      .poll(async () => (await botOn(b, old.newBot.id).catch(() => undefined))?.id, {
+        timeout: 60_000
+      })
+      .toBe(old.newBot.id)
+    await sendTo(b, oldChat, 'after the restart')
+    const goneOn = await settled(b, oldChat, replied(replies(repaired) + 2))
+    expect(lastPromptedLaunch(stubFolder)).toContain(`--resume ${conversation[0]}`)
+    expect(since(goneOn.slice(0, repaired.length), 0)).toEqual(since(repaired, 0))
+    const added = goneOn.slice(repaired.length)
+    expect(
+      added.flatMap((item) =>
+        item.body.kind === 'message' && item.body.role === 'user' ? [textOf(item)] : []
+      )
+    ).toEqual(['after the repair', 'after the restart'])
+
+    expect(repair('--undo')).toMatchObject({ chats: [{ outcome: 'change' }], absent: [] })
+    expect(since((await history(b, oldChat)).items, 0)).toEqual([
+      ...since(rebuilt, 0),
+      ...since(added, 0)
+    ])
   } catch (error) {
     // The server is this test's own process, so only this shows why it refused.
     console.log(`host-b errors:\n${server?.errors().slice(-30_000)}`)
@@ -304,7 +361,7 @@ async function homeChat(on: Computer, botId: string, not: string | null = null):
 }
 
 /** A bot on this desktop whose Home chat holds one of everything a chat shows. */
-async function filledBot(page: Page, a: Computer, name: string, senderChat: string): Promise<Bot> {
+async function filledBot(a: Computer, name: string, senderChat: string): Promise<Bot> {
   const { bot } = await a.call<{ bot: Bot }>('bots.create', {
     name,
     agent: 'claude',
@@ -312,21 +369,7 @@ async function filledBot(page: Page, a: Computer, name: string, senderChat: stri
   })
   const chat = await openHomeChat(a, bot.id)
   const start = replies((await history(a, chat)).items)
-  const sent = await local<{ ok: boolean }>(
-    page,
-    'agentSession.send',
-    structuredAgentSessionMessageSendMutation({
-      sessionId: chat,
-      clientOperationId: createStructuredAgentSessionOperationId(randomUUID),
-      expectedRuntimeFence: (await history(a, chat)).fence,
-      body: {
-        kind: 'message',
-        role: 'user',
-        blocks: [{ type: 'text', text: 'use-tool, then compact-here' }]
-      }
-    })
-  )
-  expect(sent).toMatchObject({ ok: true })
+  await sendTo(a, chat, 'use-tool, then compact-here')
   await settled(a, chat, replied(start + 1))
   a.cli(['bot', 'item', 'add', '--title', 'Water the plants'], chat)
   await expect
