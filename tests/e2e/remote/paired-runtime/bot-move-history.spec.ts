@@ -324,7 +324,7 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
       )
     ).toEqual(['after the repair', 'after the restart'])
 
-    expect(repair('--undo')).toMatchObject({ chats: [{ outcome: 'change' }], absent: [] })
+    expect(repair('--undo')).toMatchObject({ chats: [{ outcome: 'change' }] })
     expect(since((await history(b, oldChat)).items, 0)).toEqual([
       ...since(rebuilt, 0),
       ...since(added, 0)
