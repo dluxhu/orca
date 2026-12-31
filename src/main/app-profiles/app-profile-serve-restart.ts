@@ -32,14 +32,18 @@ export function registerServeRestart(): boolean {
   if (supervisor === null) {
     return false
   }
+  openWindowWhenServing(String(process.pid), supervisor)
+  return true
+}
+
+/** Opens this app's window once a serve with another pid than `before` answers, however long that takes. */
+export function openWindowWhenServing(before: string, supervisor: number): void {
   const bundle = resolve(dirname(process.execPath), '..', '..')
   const runtime = getRuntimeMetadataPath(app.getPath('userData'))
-  const own = String(process.pid)
   spawnProcess({
     program: '/bin/sh',
-    args: ['-c', OPEN_WHEN_SERVING_SCRIPT, bundle, runtime, own, String(supervisor), 'long'],
+    args: ['-c', OPEN_WHEN_SERVING_SCRIPT, bundle, runtime, before, String(supervisor), 'long'],
     detached: true,
     stdio: 'ignore'
   }).unref()
-  return true
 }

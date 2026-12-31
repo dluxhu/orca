@@ -26,7 +26,8 @@ vi.mock('../releases/updater-changelog', () => ({ fetchChangelog: async () => nu
 // The profile apps of the Mac that runs the test must not change its staging or install.
 const profiles = vi.hoisted(() => ({
   registered: false,
-  close: vi.fn(async (): Promise<unknown> => ({ kind: 'closed' }))
+  close: vi.fn(async (): Promise<unknown> => ({ kind: 'closed' })),
+  reopenAfterFailure: vi.fn(async () => {})
 }))
 vi.mock('../../../shared/app-profiles/app-profile-paths', async (original) => ({
   ...(await original<object>()),
@@ -34,6 +35,9 @@ vi.mock('../../../shared/app-profiles/app-profile-paths', async (original) => ({
 }))
 vi.mock('../../app-profiles/app-profile-update', () => ({
   closeRunningAppProfilesForUpdate: profiles.close
+}))
+vi.mock('../../app-profiles/app-profile-reopen', () => ({
+  reopenAfterFailedInstall: profiles.reopenAfterFailure
 }))
 
 const version = '1.4.273'
@@ -86,5 +90,7 @@ it.runIf(process.platform === 'darwin')(
       message: expect.stringContaining('Orca work')
     })
     expect(updater.isQuittingForUpdate()).toBe(false)
+    // Uses up the note, so that no later start opens anything.
+    expect(profiles.reopenAfterFailure).toHaveBeenCalled()
   }
 )

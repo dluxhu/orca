@@ -15,7 +15,8 @@ import { DEFAULT_APP_ID, startProfileServe } from './app-profile-serve-start'
 
 type ServeChange = Extract<AppProfileChange, { kind: 'stop' | 'start' }>
 
-async function runtimePid(userDataPath: string): Promise<number> {
+/** The pid that the profile's runtime file names, else NaN. */
+export async function runtimePid(userDataPath: string): Promise<number> {
   try {
     const runtime: unknown = JSON.parse(
       await readFile(getRuntimeMetadataPath(userDataPath), 'utf8')

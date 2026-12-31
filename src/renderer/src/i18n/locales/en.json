@@ -3657,7 +3657,7 @@
   },
   "profileUpdate": {
     "closeTitle": "Close the profile apps to update Orca?",
-    "closeDetail": "These profile apps run Orca and must close before the update: {{names}}. Each one asks, then stops its terminals and agents.",
+    "closeDetail": "These profile apps run Orca and must close before the update: {{names}}. Each one asks, then stops its terminals and agents. They open again after the update.",
     "closeAndUpdate": "Close Them and Update",
     "later": "Later",
     "restartTitle": "Restart to finish the Orca update?",

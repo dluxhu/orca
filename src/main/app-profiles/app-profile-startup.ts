@@ -28,6 +28,7 @@ import {
   waitingServePid
 } from './app-profile-serve-start'
 import { markProfileServe } from './app-profile-dock'
+import { isServeStartAfterUpdate } from '../updater/serve-update-handoff'
 
 /** Pins the profile's own userData and writes its marker when it is missing (orcad reads only the marker). */
 export function configureAppProfileStartup(isDev: boolean): AppProfile | null {
@@ -157,6 +158,11 @@ function endsDefaultAppStart(serveMode: boolean): boolean {
         (error: unknown) => console.warn('[profiles] app serve marker:', error)
       )
       void import('./app-profile-update').then((update) => update.offerRestartAfterUpdate())
+      // Read now: the supervisor removes the handoff once this serve is ready.
+      const afterUpdate = isServeStartAfterUpdate()
+      void import('./app-profile-reopen')
+        .then((reopen) => reopen.reopenAfterUpdate(afterUpdate))
+        .catch((error: unknown) => console.warn('[profiles] reopen after an update:', error))
     }
     return false
   }

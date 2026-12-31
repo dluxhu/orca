@@ -22,12 +22,14 @@ import { AUTO_UPDATE_CHECK_INTERVAL_MS } from '../updater/lifecycle/updater-stat
 import { compareVersions } from '../updater/releases/updater-fallback'
 import { fetchLatestStableReleaseTag } from '../updater/releases/updater-latest-stable-release'
 import { loadUpdaterService } from '../updater/updater-service-slot'
+import { isProcessAlive } from '../../cli/app-profiles/app-profile-registry'
 import { getAppProfile } from './app-profile'
+import { noteForReopen } from './app-profile-reopen'
 import { findServeSupervisor, serveSupervisorPid } from './app-profile-serve-restart'
 import { DEFAULT_APP_ID } from './app-profile-serve-start'
 import { readAppProfilesState } from './profile-manager'
 import { profilesRoot } from './profile-manager-cli'
-import { changeProfileServe } from './profile-manager-serve'
+import { changeProfileServe, runtimePid } from './profile-manager-serve'
 
 /** A profile app's Quit Completely asks first, so this leaves a person time to answer. */
 const CLOSE_WAIT_MS = 60_000
@@ -36,7 +38,8 @@ const FIRST_CHECK_DELAY_MS = 60_000
 const ASK_RESTART_AGAIN_MS = 24 * 60 * 60_000
 
 export type CloseForUpdateResult =
-  | { kind: 'closed' }
+  /** `apps`: the profile apps it closed, as they were before. */
+  | { kind: 'closed'; apps: readonly AppProfileRow[] }
   | { kind: 'later' }
   | { kind: 'open'; names: string[] }
 
@@ -44,6 +47,9 @@ export type CloseForUpdateDeps = {
   list: () => Promise<readonly AppProfileRow[]>
   ask: (names: readonly string[]) => Promise<boolean>
   stop: (row: AppProfileRow, rows: readonly AppProfileRow[]) => Promise<AppProfileReply>
+  /** The pid of its server, else NaN. */
+  pid: (row: AppProfileRow) => Promise<number>
+  isAlive?: (pid: number) => boolean
   sleep?: (ms: number) => Promise<void>
   waitMs?: number
 }
@@ -55,7 +61,8 @@ function openProfiles(rows: readonly AppProfileRow[]): AppProfileRow[] {
 
 /**
  * Before the default app installs: asks once to close the profile apps that run, then runs each
- * one's Quit Completely and waits until all are stopped. "open" names the ones still running.
+ * one's Quit Completely and waits until all are stopped and their processes have ended. "open"
+ * names the ones still running.
  */
 export async function closeAppProfilesForUpdate(
   deps: CloseForUpdateDeps
@@ -63,11 +70,12 @@ export async function closeAppProfilesForUpdate(
   const rows = await deps.list()
   const open = openProfiles(rows)
   if (open.length === 0) {
-    return { kind: 'closed' }
+    return { kind: 'closed', apps: [] }
   }
   if (!(await deps.ask(open.map((row) => row.name)))) {
     return { kind: 'later' }
   }
+  const pids = await Promise.all(open.map(deps.pid))
   // A failed request shows up below: that app is still running.
   await Promise.all(open.map((row) => deps.stop(row, rows)))
   const sleep = deps.sleep ?? ((ms: number) => new Promise((done) => setTimeout(done, ms)))
@@ -76,7 +84,11 @@ export async function closeAppProfilesForUpdate(
     await sleep(CLOSE_POLL_MS)
     left = openProfiles(await deps.list())
     if (left.length === 0) {
-      return { kind: 'closed' }
+      // A server counts as stopped once it clears its runtime file, some time before it ends.
+      left = open.filter((_row, index) => (deps.isAlive ?? isProcessAlive)(pids[index]))
+    }
+    if (left.length === 0) {
+      return { kind: 'closed', apps: open }
     }
   }
   return { kind: 'open', names: left.map((row) => row.name) }
@@ -88,7 +100,7 @@ async function askCloseForUpdate(names: readonly string[]): Promise<boolean> {
     message: translateMain('profileUpdate.closeTitle', 'Close the profile apps to update Orca?'),
     detail: translateMain(
       'profileUpdate.closeDetail',
-      'These profile apps run Orca and must close before the update: {{names}}. Each one asks, then stops its terminals and agents.',
+      'These profile apps run Orca and must close before the update: {{names}}. Each one asks, then stops its terminals and agents. They open again after the update.',
       { names: names.join(', ') }
     ),
     buttons: [
@@ -101,16 +113,26 @@ async function askCloseForUpdate(names: readonly string[]): Promise<boolean> {
   return response === 0
 }
 
-/** The default app's step before an install; "closed" at once without running profile apps. */
-export function closeRunningAppProfilesForUpdate(): Promise<CloseForUpdateResult> {
-  if (getAppProfile() || !hasAppProfiles()) {
-    return Promise.resolve({ kind: 'closed' })
+/**
+ * The default app's step before an install; "closed" at once without running profile apps. Then it
+ * notes what opens again after the update.
+ */
+export async function closeRunningAppProfilesForUpdate(): Promise<CloseForUpdateResult> {
+  if (getAppProfile()) {
+    return { kind: 'closed', apps: [] }
   }
-  return closeAppProfilesForUpdate({
-    list: async () => (await readAppProfilesState()).rows,
-    ask: askCloseForUpdate,
-    stop: (row, rows) => changeProfileServe({ kind: 'stop', id: row.id }, rows)
-  })
+  const result: CloseForUpdateResult = hasAppProfiles()
+    ? await closeAppProfilesForUpdate({
+        list: async () => (await readAppProfilesState()).rows,
+        ask: askCloseForUpdate,
+        stop: (row, rows) => changeProfileServe({ kind: 'stop', id: row.id }, rows),
+        pid: (row) => runtimePid(row.userDataPath)
+      })
+    : { kind: 'closed', apps: [] }
+  if (result.kind === 'closed') {
+    await noteForReopen(result.apps)
+  }
+  return result
 }
 
 /** The default app, started or asked again by a profile app: check for updates as the menu does. */

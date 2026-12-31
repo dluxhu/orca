@@ -23,7 +23,8 @@ vi.mock('../startup/main-window/main-window-actions', () => ({
 }))
 vi.mock('../i18n/main-i18n', () => ({ translateMain: (_key: string, text: string) => text }))
 vi.mock('./profile-manager', () => ({ readAppProfilesState: vi.fn() }))
-vi.mock('./profile-manager-serve', () => ({ changeProfileServe: vi.fn() }))
+vi.mock('./profile-manager-serve', () => ({ changeProfileServe: vi.fn(), runtimePid: vi.fn() }))
+vi.mock('./app-profile-reopen', () => ({ noteForReopen: vi.fn() }))
 vi.mock('./app-profile', () => ({ getAppProfile: () => h.profile }))
 vi.mock('../updater/updater-service-slot', () => ({
   loadUpdaterService: async () => ({ checkForUpdatesFromMenu: h.checkFromMenu })
@@ -56,15 +57,17 @@ afterEach(() => {
 
 describe('closeAppProfilesForUpdate (default app, before install)', () => {
   const ok = { ok: true as const, result: {} }
+  const pid = async () => Number.NaN
 
   it('installs at once when no profile app runs; the default app itself does not count', async () => {
     const ask = vi.fn()
     const result = await closeAppProfilesForUpdate({
       list: async () => [row('default', 'running'), row('work', 'stopped')],
       ask,
-      stop: vi.fn()
+      stop: vi.fn(),
+      pid
     })
-    expect(result).toEqual({ kind: 'closed' })
+    expect(result).toEqual({ kind: 'closed', apps: [] })
     expect(ask).not.toHaveBeenCalled()
   })
 
@@ -78,7 +81,8 @@ describe('closeAppProfilesForUpdate (default app, before install)', () => {
         row('home', 'background')
       ],
       ask,
-      stop
+      stop,
+      pid
     })
     expect(result).toEqual({ kind: 'later' })
     expect(ask).toHaveBeenCalledTimes(1)
@@ -97,9 +101,13 @@ describe('closeAppProfilesForUpdate (default app, before install)', () => {
       list: async () => lists.shift() ?? [],
       ask: async () => true,
       stop,
+      pid,
       sleep: async () => {}
     })
-    expect(result).toEqual({ kind: 'closed' })
+    expect(result).toEqual({
+      kind: 'closed',
+      apps: [row('work', 'running'), row('home', 'background')]
+    })
     expect(stop.mock.calls.map(([target]) => target.id)).toEqual(['work', 'home'])
   })
 
@@ -108,10 +116,30 @@ describe('closeAppProfilesForUpdate (default app, before install)', () => {
       list: async () => [row('work', 'stopped'), row('home', 'running')],
       ask: async () => true,
       stop: async () => ({ ok: false as const, error: { message: 'cancelled' } }),
+      pid,
       sleep: async () => {},
       waitMs: 3_000
     })
     expect(result).toEqual({ kind: 'open', names: ['Orca home'] })
+  })
+
+  it('waits for the end of a process that counts as stopped already, up to the limit', async () => {
+    const close = (endsAfter: number) => {
+      const lists = [[row('work', 'running')]]
+      let checks = 0
+      return closeAppProfilesForUpdate({
+        list: async () => lists.shift() ?? [row('work', 'stopped')],
+        ask: async () => true,
+        stop: async () => ok,
+        pid: async () => 4321,
+        isAlive: (target) => target === 4321 && ++checks <= endsAfter,
+        sleep: async () => {},
+        waitMs: 3_000
+      })
+    }
+    expect(await close(2)).toMatchObject({ kind: 'closed' })
+    // The swap must not happen under a profile app that still quits.
+    expect(await close(3)).toEqual({ kind: 'open', names: ['Orca work'] })
   })
 })
 

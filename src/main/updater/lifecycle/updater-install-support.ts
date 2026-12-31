@@ -4,6 +4,7 @@ import { prepareRendererForUpdate } from '../../window/renderer-relays/native-un
 import { wslMoveInstallHold } from './updater-wsl-move-install-hold'
 import { app } from 'electron'
 import { hasAppProfiles } from '../../../shared/app-profiles/app-profile-paths'
+import { reopenAfterFailedInstall } from '../../app-profiles/app-profile-reopen'
 import { recordUpdaterLifecycle } from '../updater-lifecycle-diagnostics'
 import { disarmUpdateInstallExitWatchdog } from '../update-install-exit-watchdog'
 import { resetMacInstallState } from '../mac-install/updater-mac-install'
@@ -213,6 +214,8 @@ export abstract class UpdaterInstallSupport extends UpdaterCheckState {
     resetMacInstallState()
     resumeWindowListAfterInstallerAbort()
     void releaseServeSupervisorPark()
+    // Fork patch (app profiles): no install follows, so the profile apps that it closed open again.
+    void reopenAfterFailedInstall()
   }
 
   protected clearMacDeferredStagingTimer(): void {
