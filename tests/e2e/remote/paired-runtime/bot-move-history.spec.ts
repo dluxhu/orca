@@ -289,7 +289,8 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
     const since = (items: readonly AgentJournalRenderItem[], from: number) =>
       items.slice(from).map(({ itemId, body, observedAt, turnScope }) => ({
         itemId,
-        body,
+        // An agent that starts again marks the newest turn's usage as unknown.
+        body: body.kind === 'turn' ? { ...body, contextUsage: undefined } : body,
         observedAt,
         turnScope
       }))

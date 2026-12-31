@@ -1,7 +1,6 @@
 // Repairing a chat an earlier move rebuilt from the agent's transcript: the old computer's records go
 // in place of the rebuilt part, only when both are the same chat and it is idle.
-import { existsSync } from 'node:fs'
-import { rm } from 'node:fs/promises'
+import { access, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { isAgentSessionContextClear } from '../../../shared/agent-session/conversation-context/agent-session-context-clear'
 import { agentJournalItemKey } from '../../../shared/agent-session/journal/agent-session-journal-item-key'
@@ -9,6 +8,7 @@ import type {
   AgentJournalItemBody,
   AgentJournalRenderItem
 } from '../../../shared/agent-session/journal/agent-session-journal-types'
+import { isFileMissing } from '../../../shared/errors/errno-code'
 import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable-file-write'
 import type { JournalReplacementItem } from '../../native-chat/agent-session-journal/context-epochs/journal-epoch-replacement'
 import { serializeJournalRow } from '../../native-chat/agent-session-journal/durable-rows/journal-row-encoding'
@@ -181,7 +181,7 @@ export async function repairBotMoveChat(
       return result
     }
     // The first copy is the original: a second package must not replace it.
-    const saved = existsSync(input.backup)
+    const saved = await exists(input.backup)
     if (input.mode === 'apply' && !saved) {
       await writeFileDurable(
         durableWriteTempPath(input.backup),
@@ -203,13 +203,25 @@ export async function repairBotMoveChat(
   })
 }
 
+async function exists(path: string): Promise<boolean> {
+  try {
+    await access(path)
+    return true
+  } catch (error) {
+    if (isFileMissing(error)) {
+      return false
+    }
+    throw error
+  }
+}
+
 /** Puts back what the first repair replaced; null when the chat has no saved copy. */
 export async function undoBotMoveChat(
   host: Parameters<typeof repairBotMoveChat>[0],
   sessionId: string,
   backup: string
 ): Promise<BotMoveRepairResult | null> {
-  if (!existsSync(backup)) {
+  if (!(await exists(backup))) {
     return null
   }
   const rows = await readBotMoveChatRecords(backup)

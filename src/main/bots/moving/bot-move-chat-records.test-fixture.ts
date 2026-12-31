@@ -33,12 +33,12 @@ export const orca = (clientMessageId: string): AgentJournalItemIdentity => ({
   provider: 'orca',
   clientMessageId
 })
-export const TURN: AgentJournalItemIdentity = {
+export const TURN = {
   provider: 'legacy',
   agent: 'claude',
   sessionId: CLAUDE,
   recordId: 'turn-1'
-}
+} satisfies AgentJournalItemIdentity
 export const inTurn: AgentJournalTurnScope = {
   kind: 'turn',
   turnItemId: `legacy:claude:${CLAUDE}:turn-1`

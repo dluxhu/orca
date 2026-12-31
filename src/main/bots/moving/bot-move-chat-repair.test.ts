@@ -137,9 +137,9 @@ it.each([
     (journal: SqlAgentSessionJournal) =>
       journal.queuedMessages.insert({ messageId: 'queued-1', body: prompt('queued-1') })
   ]
-])('refuses a chat with %s', async (_what, wait) => {
+])('refuses a chat with %s', async (_what, leave) => {
   const { journal, moved } = await chats()
-  await wait(journal)
+  await leave(journal)
   const before = await shown(journal)
   expect(await apply(journal, moved)).toMatchObject({
     outcome: 'refused',
