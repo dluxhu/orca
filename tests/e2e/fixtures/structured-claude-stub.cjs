@@ -2,6 +2,8 @@
 const { execFileSync } = require('node:child_process')
 const { randomUUID } = require('node:crypto')
 const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
 
 const [launchLog, ...args] = process.argv.slice(2)
 fs.appendFileSync(launchLog, `${JSON.stringify({ pid: process.pid, args })}\n`)
@@ -22,6 +24,79 @@ function argValue(name) {
 
 const sessionId = argValue('--session-id') ?? argValue('--resume') ?? randomUUID()
 const write = (frame) => process.stdout.write(`${JSON.stringify(frame)}\n`)
+
+// With STUB_CLAUDE_TRANSCRIPT set, the conversation is saved where Claude saves it, so a spec can
+// move or resume it.
+const transcriptPath = process.env.STUB_CLAUDE_TRANSCRIPT
+  ? path.join(
+      process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'),
+      'projects',
+      process.cwd().replace(/[^a-zA-Z0-9]/g, '-'),
+      `${sessionId}.jsonl`
+    )
+  : null
+let lastUuid = null
+if (transcriptPath && fs.existsSync(transcriptPath)) {
+  lastUuid = JSON.parse(fs.readFileSync(transcriptPath, 'utf8').trim().split('\n').at(-1)).uuid
+}
+function save(line) {
+  if (!transcriptPath) {
+    return
+  }
+  fs.mkdirSync(path.dirname(transcriptPath), { recursive: true })
+  const saved = {
+    parentUuid: lastUuid,
+    isSidechain: false,
+    sessionId,
+    cwd: process.cwd(),
+    timestamp: new Date().toISOString(),
+    ...line
+  }
+  fs.appendFileSync(transcriptPath, `${JSON.stringify(saved)}\n`)
+  lastUuid = saved.uuid
+}
+
+function say(type, message) {
+  const uuid = randomUUID()
+  write({ type, uuid, session_id: sessionId, parent_tool_use_id: null, message })
+  save({ type, uuid, message })
+}
+
+function sayAssistant(block) {
+  say('assistant', {
+    id: randomUUID(),
+    role: 'assistant',
+    model: 'claude-fake',
+    content: [block]
+  })
+}
+
+function runTool() {
+  const id = `toolu_${randomUUID()}`
+  sayAssistant({ type: 'tool_use', id, name: 'Read', input: { file_path: 'README.md' } })
+  say('user', {
+    role: 'user',
+    content: [{ type: 'tool_result', tool_use_id: id, content: 'read ok', is_error: false }]
+  })
+}
+
+function compact() {
+  const uuid = randomUUID()
+  const boundary = { type: 'system', subtype: 'compact_boundary', uuid }
+  write({
+    ...boundary,
+    session_id: sessionId,
+    compact_metadata: { trigger: 'auto', pre_tokens: 1000, post_tokens: 100 }
+  })
+  save({
+    ...boundary,
+    parentUuid: null,
+    logicalParentUuid: lastUuid,
+    content: 'Conversation compacted',
+    compactMetadata: { trigger: 'auto', preTokens: 1000, postTokens: 100 }
+  })
+}
+
 const initializeResponse = {
   commands: [],
   models: [{ value: 'default', displayName: 'Default', description: '' }],
@@ -32,6 +107,7 @@ const initializeResponse = {
 
 // A prompt containing "slow" runs until it is interrupted; one containing "plugin-ui" first gets the
 // frames a plugin's `$.ui.status` and `$.ui.toast` calls produce in stream-json mode; one containing
+// "use-tool" reads a file first, and "compact-here" compacts before its reply; one containing
 // "stream-load" streams continuous text deltas and periodic tool steps until interrupted.
 const TURN_MS = 500
 const SLOW_TURN_MS = 60_000
@@ -232,6 +308,7 @@ function startTurn(frame) {
   )
   // The CLI's --replay-user-messages echo, which opens the turn.
   write({ ...frame, isReplay: true })
+  save({ type: 'user', uuid: frame.uuid ?? randomUUID(), message: frame.message })
   runPromptCommands(promptText(frame.message))
   const prompt = JSON.stringify(frame.message ?? '')
   if (prompt.includes('stream-load')) {
@@ -240,6 +317,8 @@ function startTurn(frame) {
   }
   const slow = prompt.includes('slow')
   const pluginUi = prompt.includes('plugin-ui')
+  const tool = prompt.includes('use-tool')
+  const compacts = prompt.includes('compact-here')
   const replyText = prompt.includes('long-reply') ? longReply() : 'Stub reply.'
   if (prompt.includes('plugin-focus')) {
     write({
@@ -273,18 +352,13 @@ function startTurn(frame) {
           uuid: randomUUID()
         })
       }
-      write({
-        type: 'assistant',
-        uuid: randomUUID(),
-        session_id: sessionId,
-        parent_tool_use_id: null,
-        message: {
-          id: randomUUID(),
-          role: 'assistant',
-          model: 'claude-fake',
-          content: [{ type: 'text', text: replyText }]
-        }
-      })
+      if (tool) {
+        runTool()
+      }
+      if (compacts) {
+        compact()
+      }
+      sayAssistant({ type: 'text', text: replyText })
       write({
         type: 'result',
         subtype: 'success',

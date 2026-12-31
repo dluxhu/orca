@@ -1,0 +1,373 @@
+/**
+ * What a moved bot's chat shows on the new computer. The chat holds a folded turn with a tool's
+ * output and a compaction, an item note, an automation's run and mail from another bot; after the
+ * move it is compared with the old computer's, entry by entry. A second bot moves with a package from
+ * before packages held those records: its chat is rebuilt from the transcript, goes on, and is then
+ * repaired from the old bot, twice, and put back.
+ */
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { spawnSync } from 'node:child_process'
+import { randomUUID } from 'node:crypto'
+import { expect, type Page } from '@stablyai/playwright-test'
+import { test } from '../../desktop/electron-fixtures/orca-app'
+import { stopServeElectronAppForE2E } from '../../desktop/electron-fixtures/electron-process-shutdown'
+import type { AgentJournalRenderItem } from '../../../../src/shared/agent-session/journal/agent-session-journal-types'
+import { createStructuredAgentSessionOperationId } from '../../../../src/shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
+import { structuredAgentSessionMessageSendMutation } from '../../../../src/shared/agent-session/requests/structured-agent-session-send-mutation'
+import { BOT_ITEMS_MIGRATIONS } from '../../../../src/main/bots/bot-items-schema'
+import { writeBotMovePackage } from '../../../../src/main/bots/moving/bot-move-package'
+import { readBotMovePackage } from '../../../../src/main/bots/moving/bot-move-package-read'
+import {
+  claudeStub,
+  local,
+  onB,
+  pairToHostB,
+  startServer,
+  type Bot,
+  type Server
+} from './bot-move-two-orcas'
+
+type HistoryPage = { fence: number; items: AgentJournalRenderItem[] }
+type Repair = { chats: { outcome: string; reason?: string; kept?: number }[]; absent: number }
+
+/** One computer's calls, and its own CLI: as the owner, or as an agent's chat with `chat`. */
+type Computer = {
+  call: <T>(method: string, params: unknown) => Promise<T>
+  cli: <T>(args: string[], chat?: string) => T
+  userData: string
+}
+
+function cliOn(env: NodeJS.ProcessEnv, userData: string): Computer['cli'] {
+  return <T>(args: string[], chat?: string): T => {
+    const { ORCA_AGENT_SESSION_ID: _chat, ...rest } = env
+    const ran = spawnSync(
+      process.execPath,
+      [path.join(process.cwd(), 'out', 'cli', 'index.js'), ...args, '--json'],
+      {
+        env: {
+          ...rest,
+          ORCA_USER_DATA_PATH: userData,
+          ...(chat ? { ORCA_AGENT_SESSION_ID: chat } : {})
+        },
+        encoding: 'utf8'
+      }
+    )
+    expect(ran.status, ran.stdout + ran.stderr).toBe(0)
+    return JSON.parse(ran.stdout).result
+  }
+}
+
+async function history(on: Computer, sessionId: string): Promise<HistoryPage> {
+  const { page } = await on.call<{ page: HistoryPage }>('agentSession.history', {
+    sessionId,
+    direction: 'tail',
+    limit: 200
+  })
+  return page
+}
+
+const replies = (items: readonly AgentJournalRenderItem[]) =>
+  items.filter(({ body }) => body.kind === 'message' && body.role === 'assistant').length
+
+/** Waits until the chat has `count` replies and nothing runs; its entries then. */
+async function settled(
+  on: Computer,
+  sessionId: string,
+  count: number
+): Promise<AgentJournalRenderItem[]> {
+  await expect
+    .poll(
+      async () => {
+        const { items } = await history(on, sessionId)
+        return {
+          replies: replies(items),
+          running: items.some(({ body }) => body.kind === 'turn' && body.state === 'running')
+        }
+      },
+      { timeout: 60_000 }
+    )
+    .toEqual({ replies: count, running: false })
+  return (await history(on, sessionId)).items
+}
+
+/** The entries as the chat shows them, with this computer's own names for things made neutral. */
+function look(items: readonly AgentJournalRenderItem[], own: Record<string, string>): unknown[] {
+  const turns = items.map(({ itemId }) => itemId)
+  const text = Object.entries(own).reduce(
+    (json, [from, to]) => json.replaceAll(from, to),
+    JSON.stringify(
+      items.map(({ body, observedAt, turnScope }) => ({
+        body,
+        observedAt,
+        turn: turnScope?.kind === 'turn' ? turns.indexOf(turnScope.turnItemId) : turnScope?.kind
+      }))
+    )
+  )
+  // The card that started the move can't be pressed on the new computer.
+  return JSON.parse(text, (key, value: unknown) =>
+    key === 'uid' || key === 'botMove' ? undefined : value
+  )
+}
+
+/** The package as an Orca from before chat records packed it, put in the new computer's inbox. */
+async function withoutRecords(folderOnA: string, folderOnB: string, root: string): Promise<void> {
+  const sent = JSON.parse(readFileSync(path.join(folderOnA, 'sent.json'), 'utf8'))
+  const opened = path.join(root, 'opened')
+  const manifest = await readBotMovePackage({
+    packagePath: sent.path,
+    sha256: sent.sha256,
+    key: sent.key,
+    destinationDirectory: opened,
+    rowSchemas: { items: BOT_ITEMS_MIGRATIONS.length, work: 1 }
+  })
+  const kept = manifest.files.filter((file) => !file.path.endsWith('/records.jsonl'))
+  expect(kept.length).toBeLessThan(manifest.files.length)
+  const { sha256, key, bytes } = await writeBotMovePackage({
+    outputPath: path.join(folderOnB, 'inbox', 'package.orcamove'),
+    moveId: manifest.moveId,
+    botName: manifest.botName,
+    rowSchemas: manifest.rowSchemas,
+    entries: kept.map((file) => ({
+      path: file.path,
+      sourcePath: path.join(opened, ...file.path.split('/'))
+    }))
+  })
+  const statePath = path.join(folderOnB, 'state.json')
+  const state = JSON.parse(readFileSync(statePath, 'utf8'))
+  writeFileSync(statePath, JSON.stringify({ ...state, package: { sha256, key, bytes } }))
+}
+
+test('a moved chat looks as it did, and an earlier move is repaired to the same look', async ({
+  orcaPage: page,
+  electronApp
+}) => {
+  // Two Orcas start and two bots move, each through several turns.
+  test.setTimeout(420_000)
+  const root = mkdtempSync(path.join(os.tmpdir(), 'orca-bot-move-history-'))
+  const stubFolder = path.join(root, 'stub')
+  mkdirSync(stubFolder)
+  const stub = claudeStub(stubFolder, true)
+  let server: Server | null = null
+  try {
+    await page.evaluate(async (command) => {
+      await window.__store!.getState().updateSettings({ agentCmdOverrides: { claude: command } })
+    }, stub)
+    server = await startServer(root, stub, '6812')
+    const environmentId = await pairToHostB(page, server)
+    const userData = await electronApp.evaluate(({ app }) => app.getPath('userData'))
+    const a: Computer = {
+      call: (method, params) => local(page, method, params),
+      cli: cliOn(process.env, userData),
+      userData
+    }
+    const b: Computer = {
+      call: (method, params) => onB(page, environmentId, method, params),
+      cli: cliOn(server.env, server.userDataDir),
+      userData: server.userDataDir
+    }
+
+    const { bot: sender } = await a.call<{ bot: Bot }>('bots.create', {
+      name: 'sender',
+      agent: 'claude',
+      takingOver: true
+    })
+    const senderChat = await homeChat(a, sender.id)
+
+    // Moved with its records.
+    const carried = await filledBot(page, a, 'carried', senderChat)
+    const moved = await move(a, b, carried)
+    const { ownNames, before } = moved
+    await b.call('bots.move.owner', { action: 'unpack', botId: moved.newBot.id })
+    const chat = await homeChat(b, moved.newBot.id, moved.newBot.chatSessionId)
+    const after = await settled(b, chat, replies(before) + 1)
+    const here = ownNames(b, moved.newBot, chat)
+    expect(look(after.slice(0, before.length), here)).toEqual(look(before, moved.there))
+    const [note, ...later] = after.slice(before.length)
+    expect(note!.body).toEqual({
+      kind: 'status',
+      text: expect.stringMatching(/^Moved from [^\n]{1,200}\.$/)
+    })
+    expect(later.flatMap(({ body }) => (body.kind === 'message' ? [body.role] : []))).toEqual([
+      'user',
+      'assistant'
+    ])
+
+    // Moved with a package that has none: rebuilt from the transcript, and it goes on.
+    const early = await filledBot(page, a, 'early', senderChat)
+    const old = await move(a, b, early)
+    const moveId = old.newBot.move!.id
+    await withoutRecords(
+      path.join(a.userData, 'bot-moves', moveId),
+      path.join(b.userData, 'bot-moves', moveId),
+      root
+    )
+    await b.call('bots.move.owner', { action: 'unpack', botId: old.newBot.id })
+    const oldChat = await homeChat(b, old.newBot.id, old.newBot.chatSessionId)
+    const rebuilt = await settled(b, oldChat, replies(old.before) + 1)
+    expect(rebuilt.some(({ body }) => body.kind === 'message' && body.role === 'tool')).toBe(true)
+
+    // Repaired from the old bot: a dry run changes nothing, and a second run changes nothing more.
+    const packed = a.cli<{ path: string; keyPath: string }>([
+      'bot',
+      'move',
+      'pack-history',
+      '--bot',
+      early.id
+    ])
+    const repair = (...flags: string[]) =>
+      server &&
+      b.cli<Repair>([
+        'bot',
+        'move',
+        'repair-history',
+        '--bot',
+        old.newBot.id,
+        ...(flags.includes('--undo') ? [] : ['--file', packed.path, '--key-file', packed.keyPath]),
+        ...flags
+      ])
+    expect(repair()).toMatchObject({ chats: [{ outcome: 'change' }], absent: 0 })
+    expect((await history(b, oldChat)).items).toEqual(rebuilt)
+    expect(repair('--apply')).toMatchObject({ chats: [{ outcome: 'change' }], absent: 0 })
+    const repaired = (await history(b, oldChat)).items
+    expect(look(repaired.slice(0, old.before.length), ownNames(b, old.newBot, oldChat))).toEqual(
+      look(old.before, old.there)
+    )
+    const since = (items: readonly AgentJournalRenderItem[], from: number) =>
+      items.slice(from).map(({ itemId, body, observedAt, turnScope }) => ({
+        itemId,
+        body,
+        observedAt,
+        turnScope
+      }))
+    const kept = repaired.length - old.before.length - 1
+    expect(kept).toBeGreaterThan(1)
+    expect(since(repaired, repaired.length - kept)).toEqual(since(rebuilt, rebuilt.length - kept))
+    expect(repair('--apply')).toMatchObject({ chats: [{ outcome: 'unchanged' }] })
+    expect((await history(b, oldChat)).items).toEqual(repaired)
+    expect(repair('--undo')).toMatchObject({ chats: [{ outcome: 'change' }] })
+    expect(since((await history(b, oldChat)).items, 0)).toEqual(since(rebuilt, 0))
+  } finally {
+    if (server) {
+      await stopServeElectronAppForE2E(server.app).catch(() => undefined)
+      rmSync(server.userDataDir, { recursive: true, force: true })
+    }
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+const botOn = async (on: Computer, botId: string): Promise<Bot | undefined> =>
+  (await on.call<{ bots: Bot[] }>('bots.list', {})).bots.find((bot) => bot.id === botId)
+
+/** The bot's Home chat, once it has one other than `not`. */
+async function homeChat(on: Computer, botId: string, not: string | null = null): Promise<string> {
+  await expect
+    .poll(async () => {
+      const chat = (await botOn(on, botId))?.chatSessionId ?? null
+      return chat !== null && chat !== not
+    })
+    .toBe(true)
+  return (await botOn(on, botId))!.chatSessionId!
+}
+
+/** A bot on this desktop whose Home chat holds one of everything a chat shows. */
+async function filledBot(page: Page, a: Computer, name: string, senderChat: string): Promise<Bot> {
+  const { bot } = await a.call<{ bot: Bot }>('bots.create', {
+    name,
+    agent: 'claude',
+    takingOver: true
+  })
+  const chat = await homeChat(a, bot.id)
+  const start = replies((await history(a, chat)).items)
+  const sent = await local<{ ok: boolean }>(
+    page,
+    'agentSession.send',
+    structuredAgentSessionMessageSendMutation({
+      sessionId: chat,
+      clientOperationId: createStructuredAgentSessionOperationId(randomUUID),
+      expectedRuntimeFence: (await history(a, chat)).fence,
+      body: {
+        kind: 'message',
+        role: 'user',
+        blocks: [{ type: 'text', text: 'use-tool, then compact-here' }]
+      }
+    })
+  )
+  expect(sent).toMatchObject({ ok: true })
+  await settled(a, chat, start + 1)
+  a.cli(['bot', 'item', 'add', '--title', 'Water the plants'], chat)
+  await expect
+    .poll(async () =>
+      (await history(a, chat)).items.some(({ body }) => body.kind === 'bot-item-note')
+    )
+    .toBe(true)
+  const { automation } = await a.call<{ automation: { id: string } }>('automation.create', {
+    name: `Digest for ${name}`,
+    prompt: 'Sum up yesterday',
+    agentId: 'claude',
+    bot: { botId: bot.id, runsIn: 'chat', resultsTo: 'chat' },
+    rrule: 'FREQ=DAILY;BYHOUR=9',
+    dtstart: Date.now(),
+    enabled: false
+  })
+  await a.call('automation.runNow', { id: automation.id })
+  await settled(a, chat, start + 2)
+  a.cli(
+    [
+      'orchestration',
+      'send',
+      '--to',
+      `bot:${name}`,
+      '--type',
+      'question',
+      '--subject',
+      'Any news?',
+      '--body',
+      'Tell me what changed.'
+    ],
+    senderChat
+  )
+  const bodies = (await settled(a, chat, start + 3)).map(({ body }) => body)
+  expect(bodies).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ kind: 'turn', state: 'completed' }),
+      expect.objectContaining({ kind: 'tool-call', output: expect.anything() }),
+      expect.objectContaining({ kind: 'bot-item-note' }),
+      expect.objectContaining({ kind: 'message', role: 'user', origin: 'automation-run' }),
+      expect.objectContaining({ kind: 'message', role: 'user', from: expect.anything() })
+    ])
+  )
+  return bot
+}
+
+/** Moves the bot up to its package in the new computer's inbox. */
+async function move(a: Computer, b: Computer, bot: Bot) {
+  const chat = await homeChat(a, bot.id)
+  const start = replies((await history(a, chat)).items)
+  await a.call('bots.move.owner', { action: 'start', botId: bot.id, to: 'host-b' })
+  const { move: record, folder } = (await botOn(a, bot.id))!
+  const made = async () =>
+    (await b.call<{ bots: Bot[] }>('bots.list', {})).bots.find(
+      (entry) => entry.move?.id === record!.id
+    )
+  await expect.poll(async () => (await made())?.move?.role).toBe('moving')
+  const { id } = (await made())!
+  await homeChat(b, id)
+  const newBot = (await made())!
+  // The old bot is told of its move in a turn of its own.
+  const before = await settled(a, chat, start + 1)
+  await b.call('bots.move.owner', {
+    action: 'confirm-channel',
+    botId: newBot.id,
+    channel: 'a local copy'
+  })
+  await a.call('bots.move.owner', { action: 'pack', botId: bot.id })
+  await a.call('bots.move.owner', { action: 'carry', botId: bot.id })
+  const ownNames = (on: Computer, own: Bot, sessionId: string): Record<string, string> => ({
+    [path.join(on.userData, 'bots', own.folder)]: '<home>',
+    [sessionId]: '<chat>',
+    [own.id]: '<bot>'
+  })
+  return { newBot, before, ownNames, there: ownNames(a, { ...bot, folder }, chat) }
+}
