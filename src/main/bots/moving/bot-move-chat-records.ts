@@ -60,9 +60,10 @@ function without<T extends object>(value: T, fields: readonly string[]): T {
 
 /** Every string inside a JSON value, rewritten. */
 function mapStrings<T>(value: T, map: (text: string) => string): T {
-  return JSON.parse(JSON.stringify(value), (_key, entry: unknown) =>
+  const mapped: T = JSON.parse(JSON.stringify(value), (_key, entry: unknown) =>
     typeof entry === 'string' ? map(entry) : entry
-  ) as T
+  )
+  return mapped
 }
 
 function messageAtRest(body: AgentJournalMessageItem): AgentJournalMessageItem {

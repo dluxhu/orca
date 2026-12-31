@@ -248,6 +248,10 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
     expect((await history(b, oldChat)).items).toEqual(repaired)
     expect(repair('--undo')).toMatchObject({ chats: [{ outcome: 'change' }] })
     expect(since((await history(b, oldChat)).items, 0)).toEqual(since(rebuilt, 0))
+  } catch (error) {
+    // The server is this test's own process, so only this shows why it refused.
+    console.log(`host-b errors:\n${server?.errors().slice(-30_000)}`)
+    throw error
   } finally {
     if (server) {
       await stopServeElectronAppForE2E(server.app).catch(() => undefined)

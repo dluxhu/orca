@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import { dirname, isAbsolute, join, sep } from 'node:path'
 import * as z from 'zod'
+import { errorMessage } from '../../../shared/errors/error-message'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { Bot } from '../../../shared/bot-types'
 import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable-file-write'
@@ -264,6 +265,6 @@ async function repair(
   }).catch((error: unknown) => ({
     sessionId,
     outcome: 'refused' as const,
-    reason: error instanceof Error ? error.message : String(error)
+    reason: errorMessage(error)
   }))
 }

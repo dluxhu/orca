@@ -200,6 +200,7 @@ async function shown(journal: SqlAgentSessionJournal) {
 
 // Stands in for the installed host: the calls under test are the journal's own.
 const hostOf = (journal: SqlAgentSessionJournal) =>
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the repair calls only these three members.
   ({
     conversation: async () => ({ journal }),
     serialize: async (_id: string, run: () => Promise<unknown>) => await run(),

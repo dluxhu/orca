@@ -40,6 +40,8 @@ export type Server = {
   userDataDir: string
   env: NodeJS.ProcessEnv
   pairingUrl: string
+  /** What the server wrote to its error output so far. */
+  errors: () => string
 }
 
 /** Computer B: a headless server in its own isolated profile, its agent the stub. */
@@ -80,6 +82,10 @@ export async function startServer(root: string, stub: string, port: string): Pro
   // A server that never says it is ready is stopped here, since the caller never gets it back.
   try {
     const stdout = app.process().stdout!
+    let errors = ''
+    app.process().stderr!.on('data', (chunk: Buffer) => {
+      errors += chunk.toString('utf8')
+    })
     let text = ''
     const pairingUrl = await new Promise<string>((resolve, reject) => {
       const timer = setTimeout(() => reject(new Error(`host-b not ready: ${text}`)), 120_000)
@@ -92,7 +98,7 @@ export async function startServer(root: string, stub: string, port: string): Pro
         }
       })
     })
-    return { app, userDataDir, env: isolation.env, pairingUrl }
+    return { app, userDataDir, env: isolation.env, pairingUrl, errors: () => errors }
   } catch (error) {
     await stopServeElectronAppForE2E(app).catch(() => undefined)
     throw error
