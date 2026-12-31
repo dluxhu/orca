@@ -193,6 +193,7 @@ describe('a start of the default app serve', () => {
     targetVersion: '1.4.323-dlux.5',
     servingPid: 4321
   }
+  const NOW = Date.UTC(2027, 0, 1)
   const appStarted = { ORCA_APP_STARTED_SERVE: '1' }
   const loginJob = { XPC_SERVICE_NAME: 'com.stablyai.orca.serve' }
 
@@ -207,7 +208,7 @@ describe('a start of the default app serve', () => {
     const file = join(userData.current, 'serve-update-handoff.json')
     if (handoff) {
       writeFileSync(file, JSON.stringify(handoff))
-      const writtenAt = (Date.now() - ageMs) / 1000
+      const writtenAt = (NOW - ageMs) / 1000
       utimesSync(file, writtenAt, writtenAt)
     }
     vi.stubEnv('XPC_SERVICE_NAME', '0')
@@ -216,17 +217,21 @@ describe('a start of the default app serve', () => {
     for (const [name, value] of Object.entries(env)) {
       vi.stubEnv(name, value)
     }
+    let result: boolean | null = null
     const realPlatform = process.platform
     Object.defineProperty(process, 'platform', { value: platform, configurable: true })
     reopenAfterUpdate.mockClear()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(NOW)
     try {
       expect(endsProfileStart(null, true)).toBe(false)
       await vi.dynamicImportSettled()
+      const call = reopenAfterUpdate.mock.calls[0]
+      result = call ? await call[0] : null
     } finally {
       Object.defineProperty(process, 'platform', { value: realPlatform, configurable: true })
+      clock.mockRestore()
     }
-    const call = reopenAfterUpdate.mock.calls[0]
-    return call ? await call[0] : null
+    return result
   }
 
   it('follows an update when the old version was quit for it', async () => {
