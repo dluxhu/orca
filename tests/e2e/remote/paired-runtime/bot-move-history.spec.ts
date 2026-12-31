@@ -201,11 +201,11 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
     // Moved with its records.
     const carried = await filledBot(page, a, 'carried', senderChat)
     const moved = await move(a, b, carried)
-    const { ownNames, before } = moved
+    const { before } = moved
     await b.call('bots.move.owner', { action: 'unpack', botId: moved.newBot.id })
     const chat = await homeChat(b, moved.newBot.id, moved.newBot.chatSessionId)
     const after = await settled(b, chat, startedHere)
-    const here = ownNames(moved.newBot, chat)
+    const here = moved.ownNames(moved.newBot, chat)
     expect(look(after.slice(0, before.length), here)).toEqual(look(before, moved.there))
     const [note, ...later] = after.slice(before.length)
     expect(note!.body).toEqual({
@@ -254,7 +254,7 @@ test('a moved chat looks as it did, and an earlier move is repaired to the same 
     expect((await history(b, oldChat)).items).toEqual(rebuilt)
     expect(repair('--apply')).toMatchObject({ chats: [{ outcome: 'change' }], absent: 0 })
     const repaired = (await history(b, oldChat)).items
-    expect(look(repaired.slice(0, old.before.length), ownNames(old.newBot, oldChat))).toEqual(
+    expect(look(repaired.slice(0, old.before.length), old.ownNames(old.newBot, oldChat))).toEqual(
       look(old.before, old.there)
     )
     const since = (items: readonly AgentJournalRenderItem[], from: number) =>
