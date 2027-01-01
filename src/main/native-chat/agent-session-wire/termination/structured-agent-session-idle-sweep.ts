@@ -1,16 +1,22 @@
 // Derive owed work each tick, independent of viewers; retire quiet children and cached folds,
 // preserving durable conversations for the next send.
 
-import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../../../../shared/native-chat/settings/native-chat-idle-stop'
-import { isQueuedAgentJournalSubmission } from '../../../../shared/agent-session/requests/agent-session-queued-submission'
+import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '#shared/native-chat/settings/native-chat-idle-stop'
+import { runKeyedSerializedOperation } from '#shared/concurrency/keyed-serialized-operations'
+import { isQueuedAgentJournalSubmission } from '#shared/agent-session/requests/agent-session-queued-submission'
 import type { StructuredAgentSessionTaskQueue } from '../host/structured-agent-session-task-queue'
 import type { StructuredAgentSessionHostSession } from '../host/structured-agent-session-host-types'
+import { holdsOnlyAgentMail } from '../host/structured-agent-session-lease-release'
 import type { AgentSessionIdleConfirmation } from '../providers/structured-agent-session-adapter'
 import type { StructuredAgentSessionLogger } from '../host/structured-agent-session-logger'
 import type { StructuredAgentSessionCurrentWorkHost } from '../observations/structured-agent-session-host-current-work'
 import { readHostStructuredAgentSessionWork as readHostWork } from '../observations/structured-agent-session-read-work'
 import type { JournalWorkAnswer } from '../../agent-session-journal/current-work/journal-work-read'
 import { unchangedStructuredAgentSessionChild } from './structured-agent-session-unchanged-child'
+import {
+  withBackgroundIdleWindow,
+  type StructuredAgentSessionIdleWindowReads
+} from './structured-agent-session-idle-window'
 
 type RunningChild = NonNullable<StructuredAgentSessionHostSession['child']>
 type IdleEviction = 'idle-sweep' | 'idle-release' | 'outside-history-refresh'
@@ -22,7 +28,7 @@ type HistoryCheck = {
 export const STRUCTURED_AGENT_SESSION_IDLE_SWEEP_INTERVAL_MS = 5 * 60_000
 export const STRUCTURED_AGENT_SESSION_IDLE_MS = DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES * 60_000
 
-export type StructuredAgentSessionIdleSweepDeps = {
+export type StructuredAgentSessionIdleSweepDeps = StructuredAgentSessionIdleWindowReads & {
   sessions: ReadonlyMap<string, StructuredAgentSessionHostSession> & {
     lastActivityAt: (sessionId: string) => number | undefined
     touch: (sessionId: string) => void
@@ -33,12 +39,14 @@ export type StructuredAgentSessionIdleSweepDeps = {
   deliveryActive: (sessionId: string) => boolean
   /** Includes provider work not yet recorded. */
   childWorkOpen: (sessionId: string) => boolean
-  hasOpenDispatch: (sessionId: string) => boolean
+  hasOpenDispatch: (sessionId: string, pastDecidedRests?: boolean) => boolean
   /** Provider-retained, unanswered sends. */
   providerHoldsDispatch: (sessionId: string) => boolean
-  /** Provider-declared background work, asked fresh before a running child's idle stop. */
-  confirmIdle: (sessionId: string) => Promise<AgentSessionIdleConfirmation> | undefined
-  /** Settle stale provider child work past its bounded idle hold before checking childWorkOpen. */
+  /** Agent-declared work and jobs it left running, asked fresh before a running child's idle stop. */
+  confirmIdle: (sessionId: string, agentOnly?: boolean) => Promise<AgentSessionIdleConfirmation>
+  /** A provider schedule soon, or at `anyTime`, starts a turn, which stopping the child would lose. */
+  awaitsSchedule?: (sessionId: string, now: number, anyTime?: boolean) => boolean
+  /** Settle provider child work whose process exited or idle hold elapsed, before checking childWorkOpen. */
   reconcileStaleChildWork?: (sessionId: string) => boolean
   /** Bounded wait for provider writes already admitted; never rejects. */
   drainProviderEvidence: (sessionId: string) => Promise<unknown>
@@ -51,10 +59,6 @@ export type StructuredAgentSessionIdleSweepDeps = {
   closeConversation: (sessionId: string) => Promise<boolean>
   logger: StructuredAgentSessionLogger
   intervalMs?: number
-  /** Read every tick so a settings change applies without a restart; null never stops a chat. */
-  idleMs?: () => number | null
-  /** A client is subscribed to the chat; an early release leaves it to the window. */
-  viewed?: (sessionId: string) => boolean
   /** Optional periodic hook piggybacked on the sweep tick (e.g. daily quiet bot-chat close). */
   onTick?: (now: number) => Promise<void> | void
 }
@@ -65,7 +69,7 @@ export type StructuredAgentSessionChildWorkReads = {
   /** Provider evidence; bounded stores may have refused a record. */
   childWorkOpen: () => boolean
   /** Open non-agent child work (background commands, monitors, workflows) that runs without model calls. */
-  nonAgentChildWorkOpen?: () => boolean
+  nonAgentChildWorkOpen?: (atLimit?: boolean) => boolean
   /** Orchestration dispatch custody; omitted when only live child-process work blocks eviction. */
   hasOpenDispatch?: () => boolean
   providerHoldsDispatch: () => boolean
@@ -88,6 +92,7 @@ export function structuredAgentSessionChildHasOpenWork(
 export class StructuredAgentSessionIdleSweep {
   private timer: ReturnType<typeof setInterval> | null = null
   private running = false
+  private readonly confirming = new Map<'sweep', Promise<void>>()
 
   constructor(private readonly deps: StructuredAgentSessionIdleSweepDeps) {}
 
@@ -113,10 +118,9 @@ export class StructuredAgentSessionIdleSweep {
     }
     this.running = true
     try {
-      const agentIdleMs = this.idleWindow()
       await Promise.allSettled(
         [...this.deps.sessions.keys()].map((sessionId) =>
-          this.sweepSession(sessionId, agentIdleMs).catch((error: unknown) =>
+          this.sweepSession(sessionId, this.idleWindow(sessionId)).catch((error: unknown) =>
             this.deps.logger.warn('an idle sweep step failed', {
               scope: 'idle-sweep',
               sessionId,
@@ -140,8 +144,9 @@ export class StructuredAgentSessionIdleSweep {
     }
   }
 
-  /** Stop now what a sweep past the window would, for a finished run nobody watches; Never keeps
-   *  it. `anyway` also stops a viewed or Never chat's idle agent, e.g. after an account switch. */
+  /** Stop now what a sweep past the window would, for a finished run nobody watches, even with a
+   *  schedule pending; Never keeps it. `anyway` also stops a viewed or Never chat's idle agent,
+   *  e.g. after an account switch. */
   async release(sessionId: string, anyway = false, onlyAccountKey?: string): Promise<void> {
     const window = (): 0 | null => (anyway ? 0 : this.releaseWindow(sessionId))
     if (!this.deps.isDisposed() && window() === 0) {
@@ -176,7 +181,8 @@ export class StructuredAgentSessionIdleSweep {
       idle() &&
       (signal || !history ? await journalFree(signal) : await history.initialCheck(journalFree)) &&
       idle()
-    const confirmed = (await free()) && ((await deps.confirmIdle(id)) ?? 'idle') === 'idle'
+    // An update's restart ends the whole tree, as any shutdown does, so left jobs don't hold it.
+    const confirmed = (await free()) && (await deps.confirmIdle(id, !history)) === 'idle'
     if (!confirmed || !idle() || (history && !(await history.revalidate()))) {
       return false
     }
@@ -199,12 +205,16 @@ export class StructuredAgentSessionIdleSweep {
     )
   }
 
-  private idleWindow(): number | null {
-    return this.deps.idleMs ? this.deps.idleMs() : STRUCTURED_AGENT_SESSION_IDLE_MS
-  }
+  private generalWindow = (): number | null =>
+    this.deps.idleMs ? this.deps.idleMs() : STRUCTURED_AGENT_SESSION_IDLE_MS
 
+  private idleWindow = (sessionId: string): number | null =>
+    withBackgroundIdleWindow(this.deps, sessionId, this.generalWindow())
+
+  // The general window gates an early release: Never there keeps a finished run's agent until the
+  // sweep applies the background window.
   private releaseWindow(sessionId: string): 0 | null {
-    return this.idleWindow() === null || this.deps.viewed?.(sessionId) ? null : 0
+    return this.generalWindow() === null || this.deps.viewed?.(sessionId) ? null : 0
   }
 
   /** Ask outside serialization so a slow provider never delays user actions; recheck before stopping. */
@@ -217,7 +227,7 @@ export class StructuredAgentSessionIdleSweep {
     const check = (child: RunningChild | null) =>
       this.tickUnderSerialize(
         sessionId,
-        release ? release() : child ? this.idleWindow() : agentIdleMs,
+        release ? release() : child ? this.idleWindow(sessionId) : agentIdleMs,
         child,
         !!release,
         onlyAccountKey
@@ -226,7 +236,15 @@ export class StructuredAgentSessionIdleSweep {
     if (!unconfirmed || this.deps.isDisposed()) {
       return
     }
-    const answer = (await this.deps.confirmIdle(sessionId)) ?? 'idle'
+    const confirm = () => this.deps.confirmIdle(sessionId)
+    // Each answer can start a process, so chats that fall due together are asked one at a time.
+    const answer = await (release
+      ? confirm()
+      : runKeyedSerializedOperation(this.confirming, 'sweep', async () =>
+          !this.deps.isDisposed() && this.deps.sessions.get(sessionId)?.child === unconfirmed
+            ? confirm()
+            : 'unknown'
+        ))
     if (answer === 'unknown' || this.deps.isDisposed()) {
       return
     }
@@ -272,34 +290,47 @@ export class StructuredAgentSessionIdleSweep {
       this.deps.reconcileStaleChildWork?.(sessionId)
     ) {
       await this.deps.drainProviderEvidence(sessionId)
+      // Work settled here was owed until now, so its wake-up gets the full window too.
+      this.deps.sessions.touch(sessionId)
+      return null
     }
+    const pastDecidedRests = !releasing && (await this.mayStopPastDecidedRests(sessionId, session))
     // Renew owed work every tick to allow a full window for the lead’s post-child wake-up.
     if (
       session.child &&
       session.child.phase !== 'starting' &&
       ((!releasing && this.deps.childWorkOpen(sessionId)) ||
         this.deps.deliveryActive(sessionId) ||
-        (await this.owesWork(sessionId, session)))
+        (await this.owesWork(
+          sessionId,
+          session,
+          undefined,
+          pastDecidedRests ? 'idle-window' : undefined
+        )))
     ) {
       this.deps.sessions.touch(sessionId)
       return null
     }
     // Never only keeps agents running; a handle with no agent still retires on the default window.
-    const idleMs = agentIdleMs ?? (session.child ? null : STRUCTURED_AGENT_SESSION_IDLE_MS)
-    if (idleMs === null) {
-      return null
+    // Read after the owed-work reads, and again before the stop: a viewer may open the chat meanwhile.
+    const pastWindow = (): boolean => {
+      const windowMs = releasing ? agentIdleMs : this.idleWindow(sessionId)
+      const idleMs = windowMs ?? (session.child ? null : STRUCTURED_AGENT_SESSION_IDLE_MS)
+      const lastActivityAt = this.deps.sessions.lastActivityAt(sessionId) ?? this.deps.now()
+      return idleMs !== null && this.deps.now() - lastActivityAt >= idleMs
     }
-    const lastActivityAt = this.deps.sessions.lastActivityAt(sessionId) ?? this.deps.now()
-    if (this.deps.now() - lastActivityAt < idleMs) {
+    if (!pastWindow()) {
       return null
     }
     if (session.child) {
       if (session.child.phase === 'starting') {
         // A start after the run ended is someone's new send.
-        if (releasing) {
-          return null
+        if (!releasing) {
+          await this.deps.stopStartingAgent(sessionId)
         }
-        await this.deps.stopStartingAgent(sessionId)
+        return null
+      }
+      if (!releasing && this.deps.awaitsSchedule?.(sessionId, this.deps.now())) {
         return null
       }
       if (session.child !== confirmed) {
@@ -308,18 +339,36 @@ export class StructuredAgentSessionIdleSweep {
       const evictedBy = releasing ? 'idle-release' : 'idle-sweep'
       const stillIdle = () =>
         unchanged?.() === true &&
+        pastWindow() &&
         !this.deps.deliveryActive(sessionId) &&
-        !structuredAgentSessionChildHasOpenWork(this.workReads(sessionId), null)
+        !structuredAgentSessionChildHasOpenWork(this.workReads(sessionId, pastDecidedRests), null)
       await this.deps.stopAgent(sessionId, evictedBy, unchanged ? stillIdle : undefined)
     }
     await this.deps.closeConversation(sessionId)
     return null
   }
 
-  private workReads(sessionId: string): Omit<StructuredAgentSessionChildWorkReads, 'currentWork'> {
+  /** A failed turn's stop would read as a crash, so its worker keeps its agent.
+   *  So does one with a schedule, which would die with the agent. */
+  private async mayStopPastDecidedRests(
+    sessionId: string,
+    session: StructuredAgentSessionHostSession
+  ): Promise<boolean> {
+    return (
+      session.child !== null &&
+      this.deps.hasOpenDispatch(sessionId) &&
+      !this.deps.awaitsSchedule?.(sessionId, this.deps.now(), true) &&
+      (await holdsOnlyAgentMail(session.journal, (reason) => reason === 'failed'))
+    )
+  }
+
+  private workReads(
+    sessionId: string,
+    pastDecidedRests = false
+  ): Omit<StructuredAgentSessionChildWorkReads, 'currentWork'> {
     return {
       childWorkOpen: () => this.deps.childWorkOpen(sessionId),
-      hasOpenDispatch: () => this.deps.hasOpenDispatch(sessionId),
+      hasOpenDispatch: () => this.deps.hasOpenDispatch(sessionId, pastDecidedRests),
       providerHoldsDispatch: () => this.deps.providerHoldsDispatch(sessionId)
     }
   }
@@ -329,7 +378,7 @@ export class StructuredAgentSessionIdleSweep {
     id: string,
     session: StructuredAgentSessionHostSession,
     signal?: AbortSignal,
-    purpose?: 'history' | 'update'
+    purpose?: 'history' | 'update' | 'idle-window'
   ): Promise<boolean> {
     const { submissions } = await session.journal.reads.input({ kind: 'recoverable-submissions' })
     if (signal?.aborted || submissions.some(isQueuedAgentJournalSubmission)) {
@@ -339,6 +388,9 @@ export class StructuredAgentSessionIdleSweep {
     return purpose === 'history'
       ? work.activeTurn || work.actionablePrompt
       : (purpose === 'update' && work.working) ||
-          structuredAgentSessionChildHasOpenWork(this.workReads(id), work)
+          structuredAgentSessionChildHasOpenWork(
+            this.workReads(id, purpose === 'idle-window'),
+            work
+          )
   }
 }

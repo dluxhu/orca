@@ -5,8 +5,8 @@ import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { NATIVE_CHAT_RESUME_SETTING_SECTION_ID } from './native-chat-resume-setting-target'
 import { NATIVE_CHAT_USAGE_LIMIT_CONTINUE_SETTING_SECTION_ID } from './native-chat-usage-limit-continue-setting-target'
-import { getNativeChatSendShortcutLabel } from '@/lib/keyboard/native-chat-send-shortcut-label'
 import { getChatBehaviorCompactionEntries } from './chat-behavior-compaction-search'
+import { getChatBehaviorKeyboardEntries } from './chat-behavior-keyboard-search'
 
 export const getChatBehaviorTitle = (t: Translate = translate): string =>
   t('components.settings.nativeChat.behaviorTitle', 'Behavior')
@@ -47,12 +47,27 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
     title: translate('components.settings.nativeChat.idleStopTitle', 'Stop idle agents after'),
     description: translate(
       'components.settings.nativeChat.idleStopCopy',
-      'Free memory until your next message restarts the agent. Choose Never for agents that work between turns.'
+      'Free memory until your next message restarts the agent. For agents that work between turns, choose Never here and in the background setting below.'
     ),
     keywords: searchKeywords([
       ['components.settings.nativeChat.idleStopSearchIdle', 'idle'],
       ['components.settings.nativeChat.idleStopSearchTimeout', 'timeout'],
       ['components.settings.nativeChat.idleStopSearchKeepAlive', 'keep alive']
+    ])
+  },
+  backgroundIdleStop: {
+    targetSectionId: 'chat-background-idle-stop',
+    title: translate(
+      'components.settings.nativeChat.backgroundIdleStopTitle',
+      'Stop idle background agents after'
+    ),
+    description: translate(
+      'components.settings.nativeChat.backgroundIdleStopCopy',
+      "Ends the agent of a chat with no tab, such as a bot's background run or a worker, once it has been idle this long. Home Chats, and chats that are working or waiting on a reply, keep theirs. The chat stays, and the next message starts the agent again. Choose Never to use the setting above."
+    ),
+    keywords: searchKeywords([
+      ['components.settings.nativeChat.backgroundIdleStopSearchMemory', 'memory'],
+      ['components.settings.nativeChat.backgroundIdleStopSearchBackground', 'background']
     ])
   },
   ...getChatBehaviorCompactionEntries(),
@@ -69,26 +84,7 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
       ['components.settings.nativeChat.claudeArtifactToolSearchTokens', 'tokens']
     ])
   },
-  sendShortcut: {
-    targetSectionId: 'chat-send-shortcut',
-    title: translate('components.settings.nativeChat.sendShortcutTitle', 'Send messages with'),
-    description: translate(
-      'components.settings.nativeChat.sendShortcutCopy',
-      'Choose {{shortcut}} or {{shiftShortcut}} to add new lines with Enter.',
-      {
-        shortcut: getNativeChatSendShortcutLabel('mod-enter'),
-        shiftShortcut: getNativeChatSendShortcutLabel('shift-enter')
-      }
-    ),
-    keywords: searchKeywords([
-      [
-        'components.settings.nativeChat.sendShortcutSearchNewLine',
-        'new line',
-        { aliases: ['newline', 'enter', 'return', 'cmd+enter', 'ctrl+enter', 'shift+enter'] }
-      ],
-      ['components.settings.nativeChat.sendShortcutSearchShortcut', 'keyboard shortcut']
-    ])
-  },
+  ...getChatBehaviorKeyboardEntries(),
   queueFollowUps: {
     targetSectionId: 'chat-queue-follow-ups',
     title: translate('components.settings.nativeChat.followUpBehaviorTitle', 'Queue follow-ups'),
@@ -221,6 +217,10 @@ export const getChatBehaviorEntriesByKey = createLocalizedCatalog(() => ({
         [
           'components.settings.nativeChat.promptSuggestionsSearchAgents',
           'ACP Antigravity OpenCode Grok'
+        ],
+        [
+          'components.settings.nativeChat.promptSuggestionsFallbackTitle',
+          'Suggest next prompt for other agents'
         ]
       ]),
       // Russian wording for both the old «промпт» and the glossary «запрос» spellings; users search either.
