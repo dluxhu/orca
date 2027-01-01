@@ -1,15 +1,12 @@
 // An automation save that names a webhook: its hook is made (or kept) before the save, and the make
 // is settled after it, or given up when the save fails.
 import { randomUUID } from 'node:crypto'
-import {
-  isWebhookTrigger,
-  type AutomationEventTrigger
-} from '../../shared/automation-event-triggers'
-import type { Automation } from '../../shared/automations/automation-definition'
-import type { Bot } from '../../shared/bot-types'
+import { isWebhookTrigger, type AutomationEventTrigger } from '#shared/automation-event-triggers'
+import type { Automation } from '#shared/automations/automation-definition'
+import type { Bot } from '#shared/bot-types'
 import { WEBHOOKS_NOT_CONNECTED } from './webhook-hooks'
 import type { AutomationWebhooks } from './webhook-host-service'
-import type { OrcaSignInServer } from '../../shared/bots/host-orca-sign-in'
+import type { OrcaSignInServer } from '#shared/bots/hosts/host-orca-sign-in'
 
 export class AutomationWebhookSaves {
   // Only a desktop signed in to Orca Cloud hosts the connector, so only it makes webhooks.
@@ -22,16 +19,20 @@ export class AutomationWebhookSaves {
     this.webhooks = webhooks
   }
 
-  /** The bot, with whether its host's Orca Cloud takes webhooks and whether the host is signed out
-   *  of it, for the event rule check. */
-  hearing(
-    bot: Bot
-  ): Bot & { webhooks: boolean; cloudSignedOut: boolean; signInServer?: string | null } {
+  /** The bot, with whether its host's Orca Cloud takes webhooks, whether the host takes them itself,
+   *  and whether it is signed out of Orca Cloud, for the event rule check. */
+  hearing(bot: Bot): Bot & {
+    webhooks: boolean
+    webhooksLocal: boolean
+    cloudSignedOut: boolean
+    signInServer?: string | null
+  } {
     const signedOut = this.webhooks?.signedOut() ?? false
     const server = signedOut ? this.signInServer() : undefined
     return {
       ...bot,
       webhooks: this.webhooks?.advertised() ?? false,
+      webhooksLocal: this.webhooks?.local() ?? false,
       cloudSignedOut: signedOut,
       ...(server !== undefined ? { signInServer: server } : {})
     }

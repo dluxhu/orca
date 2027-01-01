@@ -1,11 +1,11 @@
 // The machine's webhook routes in Orca Cloud, as calls; the paths and answers are the shared mirror's.
 import { z } from 'zod'
-import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
+import { lazyZodSchema } from '#shared/schema/lazy-zod-schema'
 import {
   WEBHOOK_OPERATIONS,
   WEBHOOK_ROUTES
 } from '../../../cloud/packages/connector-contract/src/webhook-routes'
-import { WebhookCallStartAnswer } from '../../shared/connector-webhook-contract'
+import { WebhookCallStartAnswer } from '#shared/connector-webhook-contract'
 import {
   WebhookCalls,
   WebhookEnvelope,
@@ -14,15 +14,13 @@ import {
   WebhookSampleSent,
   WebhookSecretSet,
   WebhookView
-} from '../../shared/connector-webhook-routes'
-import {
-  automationWebhookTrigger,
-  webhookIsOnlyStart
-} from '../../shared/automation-event-triggers'
-import type { Automation } from '../../shared/automations/automation-definition'
-import type { WebhookSummary } from '../../shared/rpc-contract/webhooks-params'
+} from '#shared/connector-webhook-routes'
+import { automationWebhookTrigger, webhookIsOnlyStart } from '#shared/automation-event-triggers'
+import type { Automation } from '#shared/automations/automation-definition'
+import type { WebhookSummary } from '#shared/rpc-contract/webhooks-params'
 import type { ConnectorCloud } from '../connector-cloud/connector-cloud'
 import type { ConnectorResult } from '../connector-cloud/connector-cloud-request'
+import type { LocalSettledOutcome } from './local/local-webhook-records'
 
 const START_TIMEOUT_MS = 5000
 
@@ -94,7 +92,10 @@ export function webhookCloudCalls(cloud: () => Cloud | null) {
   }
 }
 
-export type WebhookCloudCalls = ReturnType<typeof webhookCloudCalls>
+/** Local webhooks' routes also take each outcome the host settles a call with; Orca Cloud's don't. */
+export type WebhookCloudCalls = ReturnType<typeof webhookCloudCalls> & {
+  settled?: (callId: string, outcome: LocalSettledOutcome) => Promise<void>
+}
 
 /** What the card and row show, from the cloud's hook and the automation that lists it here. */
 export function webhookSummary(
