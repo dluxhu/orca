@@ -1,9 +1,12 @@
 import { useAppStore } from '@/store/index'
 import { nextGitHubItemOpenAct } from '@/lib/work-items/github/github-item-open-act'
 import type { WorktreeNavHistoryViewEntry } from '@/store/slices/ui/workspace-navigation-history'
+import type { WorktreeNavHistoryChatQuoteEntry } from '@/store/slices/ui/workspace-navigation-history-chat-place'
 
 // Replay via setActiveView: open*Page would mutate previousViewBefore* or duplicate history (navigateToIndex).
-export function applyWorktreeNavViewEntry(entry: WorktreeNavHistoryViewEntry): void {
+export function applyWorktreeNavViewEntry(
+  entry: Exclude<WorktreeNavHistoryViewEntry, WorktreeNavHistoryChatQuoteEntry>
+): void {
   if (typeof entry === 'object' && entry.kind === 'start-page') {
     useAppStore.getState().showStartPage(entry.id)
     return

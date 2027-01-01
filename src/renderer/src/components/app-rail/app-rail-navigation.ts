@@ -2,7 +2,10 @@ import type { UISlice } from '@/store/slices/ui/ui-slice-contract'
 import type { AppState } from '@/store/types'
 import { useAppStore } from '@/store/index'
 import { leaveSettingsThen } from '@/components/settings/page/settings-leave-guard'
-import { isLiveEntry, isViewEntry } from '@/store/slices/ui/workspace-navigation-history'
+import {
+  historyEntryWorkspaceId,
+  isLiveEntry
+} from '@/store/slices/ui/workspace-navigation-history'
 import { shownStartPage } from '@/store/slices/ui/start-page-state'
 import { selectRailPageHidesWorkspaceList } from './app-rail-layout'
 import { selectSidebarShowingAgents } from '@/lib/activity-center-enabled'
@@ -42,7 +45,7 @@ const CLOSE_PAGE: Record<Exclude<UISlice['activeView'], 'terminal'>, keyof PageC
 function findPrevLiveWorkspaceHistoryIndex(state: AppState): number | null {
   for (let i = state.worktreeNavHistoryIndex - 1; i >= 0; i--) {
     const entry = state.worktreeNavHistory[i]
-    if (!isViewEntry(entry) && isLiveEntry(entry, state)) {
+    if (historyEntryWorkspaceId(entry) !== null && isLiveEntry(entry, state)) {
       return i
     }
   }
@@ -77,7 +80,7 @@ export function returnToTerminalView(store: RailNavigationStore): void {
     current.kind === 'start-page' &&
     Boolean(state.startPages) &&
     shownStartPage(state.startPages)?.id === current.id
-  if (current !== undefined && isViewEntry(current) && !onShownStartPage) {
+  if (current !== undefined && historyEntryWorkspaceId(current) === null && !onShownStartPage) {
     const index = findPrevLiveWorkspaceHistoryIndex(state)
     if (index !== null) {
       store.setState({ worktreeNavHistoryIndex: index })
