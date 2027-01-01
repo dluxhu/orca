@@ -21,6 +21,8 @@ import { serveServiceArgs } from '../../cli/runtime/serve/supervision/serve-serv
 import { getRuntimeMetadataPath } from '../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import { serveServiceUnitOf } from '../../cli/app-profiles/app-profile-list'
 import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../shared/app-lifecycle/launch/single-instance-exit-code'
+import type { SecondInstanceLaunchKind } from '../startup/profile-startup/single-instance-lock'
+import { isBackgroundLaunch } from '../window/activation/foreground-activation-policy'
 import type { AppProfile } from './app-profile'
 
 /** The start that the open script makes: a serve should hold the profile by then. */
@@ -204,7 +206,8 @@ export function openProfileInServe(
   if (!restarted && waiting === '') {
     // A serve that holds the profile gets this start's request and opens the window.
     // shortcut: a serve started by hand keeps an old bundle until it starts again; restart it then.
-    if (!app.requestSingleInstanceLock()) {
+    const launchKind: SecondInstanceLaunchKind = isBackgroundLaunch() ? 'background' : 'user'
+    if (!app.requestSingleInstanceLock({ launchKind })) {
       // A link or file that came after the request goes to the serve in a start of its own.
       handOver((opened) => {
         if (opened.length > 0) {
