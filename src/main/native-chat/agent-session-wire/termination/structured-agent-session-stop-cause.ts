@@ -1,4 +1,4 @@
-import type { AgentSessionResumeTrigger } from '../../../../shared/agent-session/lifecycle/resume/agent-session-resume-marker'
+import type { AgentSessionResumeTrigger } from '#shared/agent-session/lifecycle/resume/agent-session-resume-marker'
 import type { StructuredAgentSessionAcquireReason } from '../delivery/structured-agent-session-input-admission'
 
 /** Stop causes persist as event reasons; other child-end causes remain memory-only. */
@@ -38,6 +38,7 @@ export type StructuredAgentSessionEvictedBy =
   | 'bot-chat-orphaned'
   | 'bot-take-over-refused'
   | 'bot-request-refused'
+  | 'bot-move-undone'
   | 'bot-group-member-close'
   | 'bot-group-home-move'
   | 'worker-stop'

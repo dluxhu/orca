@@ -1,3 +1,5 @@
+import { useChatMemberReason } from '@/lib/bots/use-bot-member-limit'
+import { BotMemberLimited } from '../bots/BotMemberLimited'
 import { ComposioSetupChatCard } from '../bots/composio/ComposioSetupChatCard'
 import { GoogleSetupChatCard } from '../bots/google/setup-cards/GoogleSetupChatCard'
 import type {
@@ -6,12 +8,14 @@ import type {
   NativeChatMessageBotCard
 } from '../../../../shared/native-chat/bot-cards/native-chat-bot-card-kind'
 import { NativeChatBotCreateOfferCard } from './NativeChatBotCreateOfferCard'
+import { NativeChatBotMoveCard } from './NativeChatBotMoveCard'
 import { NativeChatBotRequestCard } from './NativeChatBotRequestCard'
 import { NativeChatConnectorOfferCard } from './NativeChatConnectorOfferCard'
 import { NativeChatImportDoneCard } from './NativeChatImportDoneCard'
 import { NativeChatImportPlanCard } from './NativeChatImportPlanCard'
 import { NativeChatMemoryUpdatedRow } from './NativeChatMemoryUpdatedRow'
 import { NativeChatToolAddedCard } from './NativeChatToolAddedCard'
+import { NativeChatSentFilesCard } from './NativeChatSentFilesCard'
 import { NativeChatSentSessionRequest } from './messages/events/NativeChatSentSessionRequest'
 
 export type NativeChatBotCardContext = {
@@ -47,6 +51,7 @@ const DESKTOP_BOT_CARDS: {
       fallback={fallback}
     />
   ),
+  sentFiles: (sent) => <NativeChatSentFilesCard sent={sent} />,
   sentSessionRequest: (card, { timestamp }) => (
     <NativeChatSentSessionRequest card={card} timestamp={timestamp} />
   ),
@@ -54,7 +59,8 @@ const DESKTOP_BOT_CARDS: {
   composioSetup: (card, { fallback }) => <ComposioSetupChatCard card={card} fallback={fallback} />,
   createOffer: (offer, { messageId, fallback }) => (
     <NativeChatBotCreateOfferCard offer={offer} messageId={messageId} fallback={fallback} />
-  )
+  ),
+  move: (card) => <NativeChatBotMoveCard card={card} />
 }
 
 function drawCard<K extends NativeChatBlockBotCardKind>(
@@ -75,7 +81,14 @@ export function NativeChatBotBlockCardSurface({
   card: NativeChatBlockBotCard
   context: NativeChatBotCardContext
 }): React.JSX.Element {
-  return drawCard(card, context)
+  const reason = useChatMemberReason()
+  // These only show something, or ask the person who reads them.
+  const open = ['memoryUpdated', 'botRequest', 'sentFiles', 'sentSessionRequest'].includes(
+    card.kind
+  )
+  return (
+    <BotMemberLimited reason={open ? null : reason}>{drawCard(card, context)}</BotMemberLimited>
+  )
 }
 
 export function NativeChatMessageBotCardSurface({
@@ -85,8 +98,13 @@ export function NativeChatMessageBotCardSurface({
   card: NativeChatMessageBotCard
   timestamp: number | null
 }): React.JSX.Element {
+  const reason = useChatMemberReason()
   switch (card.kind) {
     case 'toolAdded':
-      return <NativeChatToolAddedCard added={card.value} timestamp={timestamp} />
+      return (
+        <BotMemberLimited reason={reason}>
+          <NativeChatToolAddedCard added={card.value} timestamp={timestamp} />
+        </BotMemberLimited>
+      )
   }
 }

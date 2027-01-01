@@ -1,20 +1,26 @@
-import { ARTIFACT_CLI_REQUEST_TIMEOUT_MS } from '../../../shared/artifacts/artifacts'
-import { AGENT_MODEL_CATALOG_REQUEST_TIMEOUT_MS } from '../../../shared/agent-session/options/model-catalog/agent-model-catalog-request-timeout'
+import { ARTIFACT_CLI_REQUEST_TIMEOUT_MS } from '#shared/artifacts/artifacts'
+import { AGENT_MODEL_CATALOG_REQUEST_TIMEOUT_MS } from '#shared/agent-session/options/model-catalog/agent-model-catalog-request-timeout'
 import {
   WORKTREE_CREATE_TIMEOUT_MS,
   WORKTREE_SET_TIMEOUT_MS
-} from '../../../shared/worktree/creation/worktree-create-timeout'
+} from '#shared/worktree/creation/worktree-create-timeout'
 import {
   isWorkerStartTimeoutWithinTimerLimit,
   resolveWorkerStartClientTimeoutMs,
   resolveWorkerStartReadinessTimeoutMs
-} from '../../../shared/orchestration/orchestration-timing-budgets'
-import { MAX_TIMER_DELAY_MS } from '../../../shared/concurrency/timer-delay'
+} from '#shared/orchestration/orchestration-timing-budgets'
+import { MAX_TIMER_DELAY_MS } from '#shared/concurrency/timer-delay'
+import { FILE_DOWNLOAD_TIMEOUT_MS } from '#shared/tool-output-limits'
 import { RuntimeClientError } from './types'
 
 const LONG_POLL_CLIENT_GRACE_MS = 10_000
 // The budget desktop and mobile give the same clone.
 const PROJECT_CLONE_TIMEOUT_MS = 10 * 60_000
+// Orca finishes these without the CLI, so an early timeout reports a failure that isn't one; a lost
+// connection still ends the wait at once.
+const BOT_MOVE_STEP_TIMEOUT_MS = 60 * 60_000
+// The host looks the file up before the download's own budget starts.
+const GOOGLE_DOWNLOAD_TIMEOUT_MS = FILE_DOWNLOAD_TIMEOUT_MS + 60_000
 
 /** Give server-side waits time to finish before the client transport times out. */
 export function resolveRuntimeMethodTimeoutMs(
@@ -46,6 +52,7 @@ export function resolveRuntimeMethodTimeoutMs(
   return Math.max(
     artifactMethodTimeoutMs(method),
     botUpdateTimeoutMs(method, params),
+    botMoveStepTimeoutMs(method, params),
     workspaceMutationTimeoutMs(method, params),
     requestTimeoutMs
   )
@@ -57,9 +64,28 @@ export function resolveRemoteReplyTimeoutMs(
   timeoutMs: number,
   explicit?: { timeoutMs?: number }
 ): number | undefined {
-  return method === 'projectHostSetup.clone' && explicit?.timeoutMs === undefined
-    ? Math.max(PROJECT_CLONE_TIMEOUT_MS, timeoutMs)
+  const replyTimeoutMs = extendedReplyTimeoutMs(method)
+  return replyTimeoutMs > 0 && explicit?.timeoutMs === undefined
+    ? Math.max(replyTimeoutMs, timeoutMs)
     : undefined
+}
+
+/** This computer's reply limit; a local connection opens or fails at once, so it needs no other. */
+export function resolveLocalReplyTimeoutMs(
+  method: string,
+  timeoutMs: number,
+  explicit?: { timeoutMs?: number }
+): number {
+  return explicit?.timeoutMs ?? Math.max(extendedReplyTimeoutMs(method), timeoutMs)
+}
+
+function extendedReplyTimeoutMs(method: string): number {
+  if (method === 'projectHostSetup.clone') {
+    return PROJECT_CLONE_TIMEOUT_MS
+  }
+  return method === 'google.gmail.attachment' || method === 'google.drive.download'
+    ? GOOGLE_DOWNLOAD_TIMEOUT_MS
+    : 0
 }
 
 export function isWaitingCheck(params: unknown): boolean {
@@ -97,6 +123,17 @@ export function botUpdateTimeoutMs(method: string, params: unknown): number {
     ('launch' in updates && updates.launch !== undefined && updates.launch !== null)
     ? AGENT_MODEL_CATALOG_REQUEST_TIMEOUT_MS
     : 0
+}
+
+function botMoveStepTimeoutMs(method: string, params: unknown): number {
+  if (method === 'bots.move.history') {
+    return BOT_MOVE_STEP_TIMEOUT_MS
+  }
+  const step =
+    method === 'bots.move.step' && typeof params === 'object' && params !== null && 'step' in params
+      ? params.step
+      : null
+  return step === 'pack' || step === 'carry' || step === 'unpack' ? BOT_MOVE_STEP_TIMEOUT_MS : 0
 }
 
 /** Worktree creation and metadata writes over WSL2/SSH can exceed 60s under load. */

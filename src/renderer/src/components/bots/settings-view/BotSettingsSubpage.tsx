@@ -1,7 +1,7 @@
 // One drill-in of the settings view: each mounts the section component that owns it.
 import { useTranslate } from '@/i18n/use-translate'
-import type { Bot } from '../../../../../shared/bot-types'
-import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
+import type { Bot } from '#shared/bot-types'
+import type { BotUpdateParams } from '#shared/rpc-contract/bots-params'
 import { BotConnectorsSection } from '../../settings/bots/BotConnectorsSection'
 import { BotAgentSettings, BotPermissionSettings } from '../../settings/bots/BotGeneralSettings'
 import type { BotHome } from '../../settings/bots/bot-home-files'
@@ -11,10 +11,11 @@ import { BotSkillsSection } from '../../settings/bots/BotSkillsSection'
 import { BotMemoryBody, BotSoulBody } from '../../settings/bots/BotSoulAndMemoryBodies'
 import { BotTidyUpSection } from '../../settings/bots/BotTidyUpSection'
 import { BotToolsSection } from '../../settings/bots/BotToolsSection'
-import { botFolderDisplay } from '../bot-presentation'
+import { botFolderDisplay } from '../core/bot-presentation'
+import { BotMoveSection } from './BotMoveSection'
 import { BotComputerPage } from './BotComputerPage'
 import { BotMemoryTopicFiles } from './BotMemoryTopicFiles'
-import type { BotSettingsPlace } from './bot-settings-place'
+import type { BotSettingsPlace } from '@/lib/bots/settings/bot-settings-place'
 import { BotSharingPage } from './BotSharingPage'
 import { BotWhoCanAskPage } from './BotWhoCanAskPage'
 
@@ -55,7 +56,12 @@ export function BotSettingsSubpage({
     case 'permissions':
       return <BotPermissionSettings bot={bot} update={update} />
     case 'computer':
-      return <BotComputerPage bot={bot} folderPath={home?.folderPath ?? null} />
+      return (
+        <>
+          <BotComputerPage bot={bot} folderPath={home?.folderPath ?? null} />
+          <BotMoveSection bot={bot} />
+        </>
+      )
     case 'look-around':
       return <BotLookAroundSection bot={bot} update={update} />
     case 'tidy-up':
