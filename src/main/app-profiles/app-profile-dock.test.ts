@@ -32,7 +32,7 @@ describe('the Dock tile of a profile serve', () => {
   it('keeps the tile, and its menu opens a window or quits completely', async () => {
     vi.resetModules()
     const dock = await import('./app-profile-dock')
-    dock.markProfileServe()
+    dock.markProfileServe({ target: 'gui/501/job' })
     expect(dock.isProfileServe()).toBe(true)
     const target = { setActivationPolicy: vi.fn(), dock: { setMenu: vi.fn() } }
     const openWindow = vi.fn()
@@ -59,7 +59,7 @@ describe('recordProfileWindow', () => {
     const data = mkdtempSync(join(tmpdir(), 'window-'))
     dock.recordProfileWindow(true, data)
     expect(existsSync(join(data, 'profile-window-open'))).toBe(false)
-    dock.markProfileServe()
+    dock.markProfileServe({ target: 'gui/501/job' })
     dock.recordProfileWindow(true, data)
     await vi.waitFor(() =>
       expect(readFileSync(join(data, 'profile-window-open'), 'utf8')).toBe(String(process.pid))
@@ -96,5 +96,21 @@ describe('Quit Completely', () => {
     await quitServeCompletely({ run: byHand, kill, quit })
     expect(quit).toHaveBeenCalledTimes(1)
     expect(kill).not.toHaveBeenCalled()
+  })
+
+  it('unloads the login job first, whose supervisor would start a new serve after this one', async () => {
+    vi.resetModules()
+    const dock = await import('./app-profile-dock')
+    dock.markProfileServe({ target: 'gui/501/com.stablyai.orca.serve.abc' })
+    // The login job waits in standby; this serve was started by hand.
+    const byHand = run('-zsh')
+    const kill = vi.fn()
+    const quit = vi.fn()
+    await dock.quitServeCompletely({ run: byHand, kill, quit })
+    expect(byHand.mock.calls[0]).toEqual([
+      '/bin/launchctl',
+      ['bootout', 'gui/501/com.stablyai.orca.serve.abc']
+    ])
+    expect(quit).toHaveBeenCalledTimes(1)
   })
 })
