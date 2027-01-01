@@ -1,9 +1,10 @@
 import { getLinuxDisplayServer } from '../renderer/renderer-runtime'
-import { parseWindowMaterialArgument } from '../../shared/app-lifecycle/windows/window-material'
+import { parseWindowMaterialArgument } from '#shared/app-lifecycle/windows/window-material'
 import {
   readAppProfileDirArgument,
   readOrcaHomeDirArgument
-} from '../../shared/app-profiles/app-profile-dir-argument'
+} from '#shared/app-profiles/app-profile-dir-argument'
+import { parseSystemHourCycleArgument } from '#shared/i18n/system-hour-cycle'
 import type { PreloadApi } from '../api-types'
 
 type PlatformInfo = ReturnType<PreloadApi['platform']['get']>
@@ -22,7 +23,8 @@ function resolvePlatformInfo(): PlatformInfo {
     displayServer: getLinuxDisplayServer(),
     windowMaterial: parseWindowMaterialArgument(process.argv),
     appProfileDir: readAppProfileDirArgument(process.argv),
-    orcaHomeDir: readOrcaHomeDirArgument(process.argv)
+    orcaHomeDir: readOrcaHomeDirArgument(process.argv),
+    hourCycle: parseSystemHourCycleArgument(process.argv)
   })
 }
 
