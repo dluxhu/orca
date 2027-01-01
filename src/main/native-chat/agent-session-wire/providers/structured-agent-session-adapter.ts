@@ -10,7 +10,6 @@ import type { CopyStructuredAgentSessionConversation } from './structured-agent-
 import type { CodexAccountUsageRead } from '../../../rate-limits/providers/codex/codex-rpc-rate-limit-mapper'
 import type { AgentSessionLaunchAccountProof } from '../../../runtime/agent-session/ownership/agent-session-owner-proof'
 import type { StructuredAgentSessionDispatchInput } from './structured-agent-session-dispatch-input'
-import type { StructuredAgentSessionAdapterControls as AdapterControls } from './structured-agent-session-adapter-account'
 import type {
   AgentSessionRewindFork,
   AgentSessionRewindSupport
@@ -37,6 +36,7 @@ import type * as pendingRepair from '../delivery/structured-agent-session-pendin
 /** `unknown` (no timely, correlated answer) skips this idle stop and asks again later. */
 export type AgentSessionIdleConfirmation = 'idle' | 'busy' | 'unknown'
 
+import type { StructuredAgentSessionAdapterControls as AdapterControls } from './structured-agent-session-adapter-remote-control'
 import type {
   AgentSessionCommandAdmission,
   AgentSessionDispatchOutcome

@@ -252,6 +252,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'agentSession.readVisualImage': CALLERS_10,
   'agentSession.regenerateName': CALLERS_11,
   'agentSession.release': CALLERS_10,
+  'agentSession.remoteControl': CALLERS_0,
   'agentSession.rename': CALLERS_10,
   'agentSession.respondToApproval': CALLERS_10,
   'agentSession.respondToQuestion': CALLERS_10,
