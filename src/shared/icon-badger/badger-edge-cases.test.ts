@@ -53,6 +53,7 @@ describe('renderBadgedIcon edge cases', () => {
     }
   })
 
+  // Sizing a badge on a full 1024 px icon in plain TypeScript can take seconds on a busy CI host.
   it('refuses a line too wide for the curl without drawing it', { timeout: 60_000 }, () => {
     for (const style of ['ref-match', 'page-curl'] as const) {
       expect(() => renderBadgedIcon(swirl(), rect(0, 500, 1024, 501, 255), style)).toThrow(
@@ -61,6 +62,7 @@ describe('renderBadgedIcon edge cases', () => {
     }
   })
 
+  // A full 1024 px render in plain TypeScript can take many seconds on a busy CI host.
   it('takes a badge too faint to count as visible under the curl', { timeout: 120_000 }, () => {
     expect(renderBadgedIcon(swirl(), rect(0, 0, 1024, 1024, 15), 'ref-match').width).toBe(1024)
   })
