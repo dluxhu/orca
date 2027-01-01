@@ -21,6 +21,12 @@ import type { BotItemActivityMark } from '../bots/items/bot-item-activity-marks'
 import type { BotItemShown } from '../bots/items/bot-item-question-view'
 import type { BotItemsListRead } from '../bots/items/bot-item-schema'
 import type { BotItem, BotItemEvent, BotItemStatus } from '../bots/items/bot-items'
+import type {
+  BotFullExportResult,
+  BotFullImportReport,
+  BotPlainExportResult
+} from '../bots/bot-migration-full'
+import type { BotMigrationImportReport } from '../bots/bot-migration-report'
 import type { BotAskRow } from '../bots/needs-you/bot-ask-row'
 import type { BotActivityRead } from '../bots/work/bot-activity-schema'
 import type { BotWorkListResult } from '../bots/work/bot-work-list'
@@ -188,6 +194,8 @@ export type BotRpcResults = {
   'bots.createOffer': { offered: boolean; message: string }
   'bots.delete': { deleted: boolean }
   'bots.discord.state': BotSlackResult<ConnectorDiscordState>
+  'bots.export.file': BotPlainExportResult
+  'bots.export.full': BotFullExportResult
   'bots.googleSetup.answer': BotGoogleSetupAnswer
   'bots.googleSetup.importHostKey': BotGoogleSetupAnswer &
     ({ found: true } | { found: false; candidates: GoogleSetupKeyCandidate[] })
@@ -208,6 +216,9 @@ export type BotRpcResults = {
   'bots.groups.turnRows': { items: AgentJournalRenderItem[] }
   'bots.groups.update': { group: BotGroup }
   'bots.import.done': { message: string }
+  'bots.import.file': { report: BotMigrationImportReport }
+  'bots.import.full': { report: BotFullImportReport }
+  'bots.import.look': { full: boolean; encrypted: boolean }
   'bots.import.plan': { message: string }
   'bots.import.sources': { sources: BotImportSource[] }
   'bots.items.add': BotItemWriteAnswer
