@@ -59,7 +59,9 @@ import {
 import type { ChatPeople } from '#shared/connectors/slack-mention-tokens'
 import { NativeChatLinkPeekContext } from '../links/previews/native-chat-link-peek-context'
 import { useNativeChatLinkClick } from '../links/actions/native-chat-link-click-context'
+import { NativeChatQuoteContentContext } from '../selection-quotes/NativeChatSentQuote'
 import { NativeChatMarkdownImageFallback } from './NativeChatMarkdownImageFallback'
+import { withNativeChatQuoteChips } from './native-chat-quote-chips'
 import { withNativeChatAgentMentions } from './native-chat-agent-mentions'
 import type { SentAgentMention } from '#shared/orchestration/mailbox/orchestration-agent-reference'
 import { renderNativeChatFindDrawnSource } from '../viewport/find/NativeChatFindDrawnSource'
@@ -96,11 +98,13 @@ type NativeChatMarkdownProps = Omit<
   streaming?: boolean
   /** The transcript row's identity, so reader choices inside the text outlive the row's mount. */
   rowKey?: string
+  /** Show each blockquote as a quote chip that jumps to the quoted source on click. */
+  quoteChips?: boolean
+  /** The agents a sent message mentions: each `@label` of them shows as a chip. Keep it stable. */
+  agentMentions?: readonly SentAgentMention[]
   imageCount?: number
   /** The content is a Slack message's drawn form: its mention links draw as mentions. */
   slackMentions?: boolean
-  /** The agents a sent message mentions: each `@label` of them shows as a chip. Keep it stable. */
-  agentMentions?: readonly SentAgentMention[]
   /** False keeps the fade's word elements (a held selection's) but animates nothing. */
   fadeAnimates?: boolean
   /** False keeps Markdown images and embedded media as links instead of auto-loading URLs. */
@@ -332,9 +336,10 @@ export function NativeChatMarkdown({
   rowKey,
   content,
   variant,
+  quoteChips = false,
+  agentMentions,
   imageCount = 0,
   slackMentions = false,
-  agentMentions,
   fadeAnimates = true,
   renderImages = true,
   ...props
@@ -358,16 +363,18 @@ export function NativeChatMarkdown({
       renderImages,
       variant === 'document'
     )
-    return withNativeChatAgentMentions(
+    const withMentions = withNativeChatAgentMentions(
       imageCount ? withImageTags(base, imageCount) : base,
       agentMentions
     )
+    return quoteChips ? withNativeChatQuoteChips(withMentions) : withMentions
   }, [
     agentMentions,
     imageCount,
     everyone,
     mentionNames,
     onLinkClick,
+    quoteChips,
     renderImages,
     slackMentions,
     slackPeople,
@@ -396,33 +403,35 @@ export function NativeChatMarkdown({
   )
   return (
     <NativeChatMarkdownCodeBlockContext.Provider value={codeBlockContext}>
-      <CommentMarkdownCarouselImageContext.Provider
-        value={!renderImages ? false : renderNativeChatCarouselImage}
-      >
-        <CommentMarkdown
-          {...props}
-          variant={variant}
-          growing={contentGrowing}
-          githubRepo={githubRepo?.referenceRepo}
-          linkQualifiedGitHubReferences={githubRepo?.linkQualifiedGitHubReferences}
-          onLinkClick={onLinkClick}
-          allowFileUriLinks={onLinkClick !== undefined}
-          content={shown.content}
-          math
-          extension={extension}
-          fileLinkExists={fileLinkExists}
-          fileLinkWindowsHost={fileLinkWindowsHost}
-          fileLinkRootName={fileLinkRootName}
-          fadeFrom={shown.fadeFrom}
-          renderMermaid={!streaming}
-          renderDrawnMermaidSource={renderNativeChatFindDrawnSource}
-          htmlAsText="unpaired"
-          singleTildeStrikethrough={false}
-          data-word-fade={wordFadeArmed ? '' : undefined}
-          data-block-fade={wordFadeArmed && streaming ? '' : undefined}
-          className={cn('native-chat-markdown', className)}
-        />
-      </CommentMarkdownCarouselImageContext.Provider>
+      <NativeChatQuoteContentContext.Provider value={quoteChips ? content : null}>
+        <CommentMarkdownCarouselImageContext.Provider
+          value={!renderImages ? false : renderNativeChatCarouselImage}
+        >
+          <CommentMarkdown
+            {...props}
+            variant={variant}
+            growing={contentGrowing}
+            githubRepo={githubRepo?.referenceRepo}
+            linkQualifiedGitHubReferences={githubRepo?.linkQualifiedGitHubReferences}
+            onLinkClick={onLinkClick}
+            allowFileUriLinks={onLinkClick !== undefined}
+            content={shown.content}
+            math
+            extension={extension}
+            fileLinkExists={fileLinkExists}
+            fileLinkWindowsHost={fileLinkWindowsHost}
+            fileLinkRootName={fileLinkRootName}
+            fadeFrom={shown.fadeFrom}
+            renderMermaid={!streaming}
+            renderDrawnMermaidSource={renderNativeChatFindDrawnSource}
+            htmlAsText="unpaired"
+            singleTildeStrikethrough={false}
+            data-word-fade={wordFadeArmed ? '' : undefined}
+            data-block-fade={wordFadeArmed && streaming ? '' : undefined}
+            className={cn('native-chat-markdown', className)}
+          />
+        </CommentMarkdownCarouselImageContext.Provider>
+      </NativeChatQuoteContentContext.Provider>
     </NativeChatMarkdownCodeBlockContext.Provider>
   )
 }
