@@ -26,6 +26,7 @@ import type {
   readConsumedWorkerReports
 } from '../peer-runs/peer-worker-report-queries'
 import type { InboxReplyArgs, InboxReplyPage } from '../messages/inbox-reply-read'
+import type { readLastQuestionToBotAt } from '../bot-requests/last-question-to-bot-read'
 import type { readWorkerHandoffs } from '../bot-requests/worker-handoff-reports'
 import type { readMailboxesHoldingMail } from '../messages/mailboxes-holding-mail'
 import type {
@@ -108,6 +109,10 @@ export type OrchestrationReads = {
   inboxReply: {
     args: InboxReplyArgs
     value: InboxReplyPage
+  }
+  lastQuestionToBotAt: {
+    args: Parameters<typeof readLastQuestionToBotAt>[1]
+    value: ReturnType<typeof readLastQuestionToBotAt>
   }
   workerHandoffs: {
     args: Parameters<typeof readWorkerHandoffs>[1]

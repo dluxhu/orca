@@ -140,6 +140,7 @@ async function admitBotRequestMail(
           toOtherChat: landsInOtherChat,
           type: params.type,
           fromWorker: acting.worker !== undefined,
+          pairedSenderBot: args.pairedSender ? (args.pairedSender.botName ?? '') : null,
           inGroup
         })
       : botNotFound(receiving.bot.name, runtime.parts.bots.records.list())
