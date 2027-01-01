@@ -19,7 +19,10 @@ import {
 } from './provider-account-order-schema'
 import { PausedAccountsSchema } from './paused-accounts'
 import { HOST_SETTINGS_WRITABLE_WHEN_REPORTED } from './host-setting-write-compatibility'
-import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
+import {
+  DEFAULT_NATIVE_CHAT_BACKGROUND_IDLE_STOP_MINUTES,
+  DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES
+} from '../native-chat/settings/native-chat-idle-stop'
 import { PromptSuggestionPredictorSchema } from '../native-chat/prompt-suggestions/prompt-suggestion-predictor-schema'
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
 import {
@@ -183,6 +186,10 @@ const HOST_OWNED_SETTINGS = {
   nativeChatIdleStopMinutes: hostSetting(
     () => z.number().min(0),
     DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES
+  ),
+  nativeChatBackgroundIdleStopMinutes: hostSetting(
+    () => z.number().min(0),
+    DEFAULT_NATIVE_CHAT_BACKGROUND_IDLE_STOP_MINUTES
   ),
   nativeChatIdleCompaction: hostSwitch(true),
   nativeChatBackgroundCompaction: hostSwitch(false),
