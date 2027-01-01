@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { REMOTE_RUNTIME_MAX_INBOUND_REQUEST_JSON_BYTES } from '../../shared/remote-runtime/remote-runtime-memory-limits'
 import type { HandlerContext } from '../dispatch/dispatch'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { callBots as callBotsInOneRequest } from './bot'
 
 /** Both transports take this much; the rest is left for the request around the bundle. */
 const MAX_IMPORT_REQUEST_BYTES = REMOTE_RUNTIME_MAX_INBOUND_REQUEST_JSON_BYTES - 16 * 1024
@@ -16,7 +15,7 @@ export async function callBots<TResult>(
   params: Record<string, unknown>
 ) {
   if (Buffer.byteLength(JSON.stringify(params)) <= MAX_IMPORT_REQUEST_BYTES) {
-    return callBotsInOneRequest<TResult>(client, method, params)
+    return client.call<TResult>(method, params)
   }
   if (client.isRemote) {
     throw new RuntimeClientError(
@@ -29,7 +28,7 @@ export async function callBots<TResult>(
   try {
     const path = join(folder, 'bundle.json')
     await writeFile(path, JSON.stringify(bundle), { mode: 0o600 })
-    return await callBotsInOneRequest<TResult>(client, 'bots.import.file', { path, ...options })
+    return await client.call<TResult>('bots.import.file', { path, ...options })
   } finally {
     await rm(folder, { recursive: true, force: true })
   }
