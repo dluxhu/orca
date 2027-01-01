@@ -7,18 +7,22 @@ import { beginMacUpdateDownload, isMacInstallerReady } from './updater-mac-insta
 vi.mock('electron', async () => {
   const { EventEmitter } = await import('node:events')
   return {
-    app: Object.assign(new EventEmitter(), { isPackaged: true, getVersion: () => '1.4.272' }),
+    app: Object.assign(new EventEmitter(), {
+      isPackaged: true,
+      commandLine: { getSwitchValue: () => '' },
+      getVersion: () => '1.4.272'
+    }),
     autoUpdater: new EventEmitter(),
     powerMonitor: new EventEmitter()
   }
 })
 vi.mock('./shipit-leftover-recovery', () => ({ prepareThisProcessShipItStaging: () => null }))
 vi.mock('./macos-shipit-scheduling', () => ({ configureMacShipItScheduling: () => {} }))
-vi.mock('../lifecycle/electron-updater-proxy-session', () => ({
-  prepareElectronUpdaterProxySession: () => ({}),
-  handleElectronUpdaterProxyLogin: () => {}
-}))
+vi.mock('../lifecycle/electron-updater-proxy-session')
 vi.mock('../electron-updater-loader', () => ({ loadElectronAutoUpdater: () => jsUpdater }))
+vi.mock('../releases/updater-latest-stable-release', () => ({
+  fetchLatestStableReleaseTag: async () => ({ tag: null })
+}))
 vi.mock('../releases/updater-prerelease-feed', () => ({
   fetchNewerReleaseTagsWithReadiness: async () => ({ state: 'ready', tags: [`v${version}`] })
 }))

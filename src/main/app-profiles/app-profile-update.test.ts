@@ -26,7 +26,8 @@ vi.mock('./profile-manager', () => ({ readAppProfilesState: vi.fn() }))
 vi.mock('./profile-manager-serve', () => ({ changeProfileServe: vi.fn(), runtimePid: vi.fn() }))
 vi.mock('./app-profile-reopen', () => ({ noteForReopen: vi.fn() }))
 vi.mock('./app-profile', () => ({ getAppProfile: () => h.profile }))
-vi.mock('../updater/updater-service-slot', () => ({
+vi.mock('../updater/updater-service-slot', async (original) => ({
+  ...(await original<object>()),
   loadUpdaterService: async () => ({ checkForUpdatesFromMenu: h.checkFromMenu })
 }))
 vi.mock('../updater/releases/updater-latest-stable-release', () => ({

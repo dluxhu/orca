@@ -6,8 +6,8 @@
 #
 # 1. Fetches the tags of the upstream remote (default `upstream`). The base is the newest
 #    stable tag (vX.Y.Z), or the stable tag given with --base.
-# 2. The version is <base version>-dlux.<N>. N is 1 more than the highest N of an existing
-#    v<base version>-dlux.<N> tag. --version overrides it.
+# 2. The version is <base version>+dlux.<N>. N is 1 more than the highest N of an existing
+#    v<base version>+dlux.<N> tag. --version overrides it. A last commit puts it into package.json.
 # 3. Reads the release order from the "## Release order" list in docs/fork/PATCHES.md of the
 #    top patch branch (FORK_PATCHES_REF, default dlux/fork-setup).
 # 4. Makes release/<version> from the base in a new worktree, applies each patch branch in
@@ -67,10 +67,10 @@ fi
 git rev-parse -q --verify "refs/tags/$base_tag" >/dev/null || die "tag not found: $base_tag"
 
 if [ -z "$version" ]; then
-  last=$(git tag -l "$base_tag-dlux.*" | sed -nE "s/^${base_tag//./\\.}-dlux\.([0-9]+)$/\1/p" | sort -n | tail -n 1 || true)
-  version="${base_tag#v}-dlux.$((${last:-0} + 1))"
+  last=$(git tag -l "$base_tag+dlux.*" | sed -nE "s/^${base_tag//./\\.}\+dlux\.([0-9]+)$/\1/p" | sort -n | tail -n 1 || true)
+  version="${base_tag#v}+dlux.$((${last:-0} + 1))"
 fi
-[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || die "not a version: $version"
+[[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+([.+-][0-9A-Za-z.-]+)?$ ]] || die "not a version: $version"
 
 release_branch="release/$version"
 tag="v$version"
@@ -121,6 +121,8 @@ for branch in "${branches[@]}"; do
     # must not bring back what its tip removed. A criss-cross (after the weekly tag merge) has
     # more than one best base; every one of them is folded in.
     for earlier in $(git merge-base --all "$earlier_tip" "$ref" || true); do
+      # An older upstream release that both merged is no patch: the base tag replaces it.
+      git tag --points-at "$earlier" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' && continue
       if git merge-base --is-ancestor "$patch_base" "$earlier"; then
         patch_base=$earlier
       elif ! git merge-base --is-ancestor "$earlier" "$patch_base"; then
@@ -170,6 +172,9 @@ for branch in "${branches[@]}"; do
   git -C "$worktree" commit --quiet --no-verify -m "release $version: $branch ($sha)"
   echo "build-release: applied $ref ($sha) -> $(git -C "$worktree" rev-parse --short HEAD)"
 done
+
+# The server tarball and its `orca --version` read the version from package.json.
+"$(dirname "$0")/release-tools/stamp-version.sh" "$worktree" "$version" || die "cannot set the version. $cleanup"
 
 git -C "$worktree" tag -a "$tag" -m "Orca @dLux $version (upstream $base_tag)"
 echo "build-release: tagged $tag at $(git rev-parse --short "$tag^{commit}")"

@@ -29,10 +29,6 @@ export type AppearanceMenuState = {
 
 export type AppearanceMenuKey = keyof AppearanceMenuState
 
-export function getNextDefaultOnAppearanceSettingValue(current: boolean | undefined): boolean {
-  return !(current !== false)
-}
-
 type RegisterAppMenuOptions = AppMenuQuitHandlers &
   AppMenuProfilesOption & {
     onOpenSettings: () => void

@@ -9,7 +9,7 @@ vi.mock('@orca/process-host', () => ({ spawnProcess: h.spawn }))
 vi.mock('../crash-reporting/breadcrumbs/durable-crash-breadcrumb', () => ({
   recordDurableCrashBreadcrumb: vi.fn()
 }))
-vi.mock('../startup/shell-environment/hydrate-shell-path', () => ({
+vi.mock('../shell-environment/hydrate-shell-path', () => ({
   runWithLaunchPath: (run: () => boolean) => run()
 }))
 vi.mock('../startup/quit/relaunch-without-no-new-privs', () => ({
