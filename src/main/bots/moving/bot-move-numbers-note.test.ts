@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
-import { localBotHomeFilesystem, writeBotHome } from '../bot-home'
+import { localBotHomeFilesystem, writeBotHome } from '../workspaces/bot-home'
 import { resetBotMoveHome } from './bot-move-home'
 import { writeBotMoveNumbersNote } from './bot-move-numbers-note'
 

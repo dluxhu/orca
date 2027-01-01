@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotMove } from '../../../shared/bots/bot-move'
-import { makeTestBot } from '../../../shared/bots/bot.test-fixture'
+import { makeTestBot } from '../../../shared/bots/core/bot.test-fixture'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { orchestrationReader } from '../../runtime/orchestration/db/reader-worker/orchestration-reader-client'
 import { remindAboutOldBots } from './bot-move-reminder'
@@ -26,20 +26,28 @@ function fakeRuntime(during: (state: { move: BotMove; asked?: number }) => void)
     makeTestBot({ id: 'b', name: 'reviewer (old)', folderWorkspaceId: 'f', move: state.move })
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the runtime fields remindAboutOldBots and its owner notice read.
   const runtime = {
-    bots: {
-      list: () => [bot()],
-      update: async (_id: string, edit: (current: Bot) => { move?: BotMove | null } | null) => {
-        during(state)
-        const updates = edit(bot())
-        if (updates?.move) {
-          state.move = updates.move
+    parts: {
+      bots: {
+        records: {
+          list: () => [bot()],
+          update: async (_id: string, edit: (current: Bot) => { move?: BotMove | null } | null) => {
+            during(state)
+            const updates = edit(bot())
+            if (updates?.move) {
+              state.move = updates.move
+            }
+          }
+        }
+      },
+      orchestration: { getOrchestrationDb: () => ({}) },
+      catalog: { isWorkspaceNotificationMuted: () => false },
+      host: { requireStore: () => ({ getSettings: () => ({ notifications: {} }) }) },
+      events: {
+        mobileNotifications: {
+          dispatchOwnerNotice: (notice: { id: string }) => notices.push(notice.id)
         }
       }
-    },
-    getOrchestrationDb: () => ({}),
-    isWorkspaceNotificationMuted: () => false,
-    requireStore: () => ({ getSettings: () => ({ notifications: {} }) }),
-    dispatchOwnerNotice: (notice: { id: string }) => notices.push(notice.id)
+    }
   } as unknown as OrcaRuntimeService
   return { runtime, state, notices }
 }

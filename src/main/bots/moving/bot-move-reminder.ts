@@ -5,18 +5,22 @@ import { folderWorkspaceKey } from '../../../shared/workspace/identity/workspace
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { orchestrationReader } from '../../runtime/orchestration/db/reader-worker/orchestration-reader-client'
 import { runtimeBotOwnerNotice } from '../automations/bot-could-not-finish'
-import { botOwnerNoticeText } from '../bot-owner-notice-copy'
+import { botOwnerNoticeText } from '../core/bot-owner-notice-copy'
 
 /** Read on the reader thread; the reminder runs on the runtime's loop. */
 function lastQuestionAt(runtime: OrcaRuntimeService, botId: string): Promise<number | undefined> {
-  return orchestrationReader().read(runtime.getOrchestrationDb(), 'lastQuestionToBotAt', { botId })
+  return orchestrationReader().read(
+    runtime.parts.orchestration.getOrchestrationDb(),
+    'lastQuestionToBotAt',
+    { botId }
+  )
 }
 
 export async function remindAboutOldBots(
   runtime: OrcaRuntimeService,
   now = Date.now()
 ): Promise<void> {
-  for (const bot of runtime.bots.list()) {
+  for (const bot of runtime.parts.bots.records.list()) {
     const asked = bot.move?.role === 'old' ? await lastQuestionAt(runtime, bot.id) : undefined
     const move =
       asked !== undefined && asked > (bot.move?.lastQuestionAt ?? 0)
@@ -24,7 +28,7 @@ export async function remindAboutOldBots(
         : bot.move
     if (asked !== undefined && move !== bot.move && !oldBotReminderDue(move, now)) {
       // Applied to the move as saved now: a pack or cancel since the read is never undone.
-      await runtime.bots.update(bot.id, (current) =>
+      await runtime.parts.bots.records.update(bot.id, (current) =>
         current.move?.role === 'old' && asked > (current.move.lastQuestionAt ?? 0)
           ? { move: nextBotMove(current.move, { kind: 'question', at: asked }) ?? null }
           : {}
@@ -38,7 +42,7 @@ export async function remindAboutOldBots(
     // the move as saved now, and then for a new question: a keep, a cancel or a question since the
     // list read sends nothing.
     let reminded = false
-    await runtime.bots.update(bot.id, (current) => {
+    await runtime.parts.bots.records.update(bot.id, (current) => {
       const quiet =
         asked !== undefined && asked > (current.move?.lastQuestionAt ?? 0)
           ? nextBotMove(current.move, { kind: 'question', at: asked })

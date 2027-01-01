@@ -4,14 +4,14 @@
 import { lstat, readdir } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { Bot } from '../../../shared/bot-types'
-import { botOfHomeWorkspace } from '../../../shared/bots/bot-homes'
+import { botOfHomeWorkspace } from '../../../shared/bots/workspaces/bot-homes'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { readAgentSessionRecordStore } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { sessionTabPlaceCheck } from '../../runtime/orchestration/mailbox/routing/structured-session-mail-address'
 import { findBotMoveChatFile } from './bot-move-source-chat-files'
-import { botHomeFolder } from '../bot-home'
+import { botHomeFolder } from '../workspaces/bot-home'
 import { isBotBackgroundRun } from '../automations/bot-background-run-records'
-import { isBotOwnChat } from '../bot-own-chat'
+import { isBotOwnChat } from '../chats/bot-own-chat'
 import type { BotMovePackageEntry } from './bot-move-package'
 import { botMoveCodexRolloutPath, readCodexChatRollouts } from './bot-move-codex-chats'
 import {
@@ -28,7 +28,7 @@ export function botMoveBotChats(runtime: OrcaRuntimeService, bot: Bot) {
   if (!store) {
     return []
   }
-  const db = runtime.getOrchestrationDb()
+  const db = runtime.parts.orchestration.getOrchestrationDb()
   return store
     .listRecords()
     .filter(
@@ -61,7 +61,7 @@ export async function readBotMoveTranscripts(runtime: OrcaRuntimeService, bot: B
   const placeOf = store && sessionTabPlaceCheck(store)
   const found: (Omit<BotMoveChat, 'home'> & { files: BotMovePackageEntry[] })[] = []
   for (const record of botMoveBotChats(runtime, bot)) {
-    if (isBotBackgroundRun(runtime.lookAround, record)) {
+    if (isBotBackgroundRun(runtime.parts.bots.lookAround, record)) {
       continue
     }
     const nativeId = record.providerHandleChain.at(-1)?.handle.nativeId

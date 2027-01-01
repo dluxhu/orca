@@ -10,7 +10,6 @@ import {
 } from '../arguments/flags'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { callBots } from './bot'
 
 function requireCaller(): string {
   const callerSessionId = readInjectedAgentSessionId()
@@ -86,7 +85,7 @@ function formatRepair(
 
 export const BOT_MOVE_HANDLERS: Record<string, CommandHandler> = {
   'bot move': async ({ flags, client, json }) => {
-    const result = await callBots<{ message: string }>(client, 'bots.move.propose', {
+    const result = await client.call<{ message: string }>('bots.move.propose', {
       bot: getOptionalStringFlag(flags, 'bot'),
       callerSessionId: readInjectedAgentSessionId() ?? undefined,
       to: getRequiredStringFlag(flags, 'to')
@@ -94,14 +93,14 @@ export const BOT_MOVE_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, (value) => value.message)
   },
   'bot move status': async ({ client, json }) => {
-    const result = await callBots<MoveStatus>(client, 'bots.move.step', {
+    const result = await client.call<MoveStatus>('bots.move.step', {
       step: 'status',
       callerSessionId: requireCaller()
     })
     printResult(result, json, formatStatus)
   },
   'bot move propose-channel': async ({ flags, client, json }) => {
-    const result = await callBots<{ message: string }>(client, 'bots.move.step', {
+    const result = await client.call<{ message: string }>('bots.move.step', {
       step: 'propose-channel',
       callerSessionId: requireCaller(),
       channel: getRequiredStringFlag(flags, 'channel'),
@@ -112,7 +111,7 @@ export const BOT_MOVE_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, (value) => value.message)
   },
   'bot move pack': async ({ client, json }) => {
-    const result = await callBots<{ path: string; bytes: number }>(client, 'bots.move.step', {
+    const result = await client.call<{ path: string; bytes: number }>('bots.move.step', {
       step: 'pack',
       callerSessionId: requireCaller()
     })
@@ -124,7 +123,7 @@ export const BOT_MOVE_HANDLERS: Record<string, CommandHandler> = {
     )
   },
   'bot move carry': async ({ client, json }) => {
-    const result = await callBots<{ bytes: number }>(client, 'bots.move.step', {
+    const result = await client.call<{ bytes: number }>('bots.move.step', {
       step: 'carry',
       callerSessionId: requireCaller()
     })
@@ -136,20 +135,20 @@ export const BOT_MOVE_HANDLERS: Record<string, CommandHandler> = {
     )
   },
   'bot move unpack': async ({ client, json }) => {
-    const result = await callBots<{ started: string }>(client, 'bots.move.step', {
+    const result = await client.call<{ started: string }>('bots.move.step', {
       step: 'unpack',
       callerSessionId: requireCaller()
     })
     printResult(result, json, () => 'Unpacked and started. Your first turn here says what changed.')
   },
   'bot move pack-history': async ({ flags, client, json }) => {
-    const result = await callBots<{
+    const result = await client.call<{
       path: string
       keyPath: string
       bytes: number
       chats: number
       left: number
-    }>(client, 'bots.move.history', { action: 'pack', bot: getRequiredStringFlag(flags, 'bot') })
+    }>('bots.move.history', { action: 'pack', bot: getRequiredStringFlag(flags, 'bot') })
     printResult(
       result,
       json,
@@ -163,8 +162,7 @@ export const BOT_MOVE_HANDLERS: Record<string, CommandHandler> = {
     if (action === 'undo' && (flags.has('apply') || flags.has('file'))) {
       throw new RuntimeClientError('invalid_argument', 'Use --undo alone, with --bot.')
     }
-    const result = await callBots<HistoryRepair>(
-      client,
+    const result = await client.call<HistoryRepair>(
       'bots.move.history',
       action === 'undo'
         ? { action, bot }

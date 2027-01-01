@@ -75,7 +75,7 @@ export async function layKimiIndexLine(
 
 /** The Codex home a bot's new chat resumes from here: the account home a new chat picks. */
 async function botMoveCodexHome(runtime: OrcaRuntimeService): Promise<string | null> {
-  const accountHome = await runtime.resolveStructuredAgentAccountHome('codex')
+  const accountHome = await runtime.parts.chatHost.resolveStructuredAgentAccountHome('codex')
   const store = structuredAgentRuntimeMetadata('codex')?.transcriptImport?.conversationStore({
     accountHome,
     launchEnv: process.env

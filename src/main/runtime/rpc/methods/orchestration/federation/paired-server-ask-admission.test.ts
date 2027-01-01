@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type * as RecipientRouting from '../messaging/recipient-routing'
 import { getPairedServerAsk } from '../../../../orchestration/db/federation/paired-server-asks-store'
 import { admitPairedServerAsks } from '../../../../orchestration/federation/paired-server-asks/paired-server-ask-admission'
-import { makeTestBot } from '../../../../../bots/bot.test-fixture'
+import { makeTestBot } from '../../../../../bots/core/bot.test-fixture'
 import { DOCS_HOME, usePairedServerRig } from './paired-server-rig.test-fixture'
 
 vi.mock(
@@ -17,19 +17,19 @@ vi.mock('../../../../hosts/platform-probe/host-descriptor', async (original) => 
   getPublishedHostDescriptor: () => ({ installationId: 'install_a' })
 }))
 vi.mock(
-  '../../../../../bots/bot-session-tabs',
+  '../../../../../bots/chats/bot-session-tabs',
   async () => (await import('../messaging/bot-recipient.test-fixture')).botSessionTabsMock
 )
 vi.mock(
-  '../../../../../bots/bot-chat-session',
+  '../../../../../bots/chats/bot-chat-session',
   async () => (await import('../messaging/bot-recipient.test-fixture')).botChatSessionMock
 )
 vi.mock(
-  '../../../../../bots/bot-chat-mail-hold',
+  '../../../../../bots/chats/bot-chat-mail-hold',
   async () => (await import('../messaging/bot-recipient.test-fixture')).botChatMailHoldMock
 )
 vi.mock(
-  '../../../../../bots/bot-chat-status-line',
+  '../../../../../bots/chats/bot-chat-status-line',
   async () => (await import('../messaging/bot-recipient.test-fixture')).botChatStatusLineMock
 )
 vi.mock('../messaging/recipient-routing', async (importOriginal) =>
@@ -44,7 +44,9 @@ describe('paired-server ask admission and Off races', () => {
 
   function pauseNextServerNameLookup() {
     const runtime = rig.computer.runtime
-    const resolveServer = runtime.resolveOrchestrationWorkerServer.bind(runtime)
+    const resolveServer = runtime.parts.orchestration.resolveOrchestrationWorkerServer.bind(
+      runtime.parts.orchestration
+    )
     let entered = () => {}
     const atLookup = new Promise<void>((resolve) => {
       entered = resolve
@@ -53,22 +55,23 @@ describe('paired-server ask admission and Off races', () => {
     const gate = new Promise<void>((resolve) => {
       release = resolve
     })
-    vi.spyOn(runtime, 'resolveOrchestrationWorkerServer').mockImplementationOnce(
-      async (selector) => {
-        entered()
-        await gate
-        return resolveServer(selector)
-      }
-    )
+    vi.spyOn(
+      runtime.parts.orchestration,
+      'resolveOrchestrationWorkerServer'
+    ).mockImplementationOnce(async (selector) => {
+      entered()
+      await gate
+      return resolveServer(selector)
+    })
     return { atLookup, release }
   }
 
   it('rolls back delivery atomically if the switch turns Off after name lookup before SQLite commit', async () => {
     await allowed()
     const db = rig.computer.db
-    const originalAdmit = db.admitBotRequest.bind(db)
+    const originalAdmit = db.botRequests.admitBotRequest.bind(db.botRequests)
     let flipped = false
-    vi.spyOn(db, 'admitBotRequest').mockImplementationOnce((input) => {
+    vi.spyOn(db.botRequests, 'admitBotRequest').mockImplementationOnce((input) => {
       // Simulate Off landing right before the admission savepoint commits.
       if (input.message.id) {
         db.db
@@ -85,9 +88,9 @@ describe('paired-server ask admission and Off races', () => {
       expect((await cards()).map((card) => card.messageId)).toEqual([sent.message.id])
     )
 
-    expect(db.getUnreadMessages(DOCS_HOME)).toEqual([])
-    expect(db.getBotRequest(sent.message.id)).toBeUndefined()
-    expect(db.getMessageById(sent.message.id)).toBeUndefined()
+    expect(db.inbox.getUnreadMessages(DOCS_HOME)).toEqual([])
+    expect(db.botRequests.getBotRequest(sent.message.id)).toBeUndefined()
+    expect(db.inbox.getMessageById(sent.message.id)).toBeUndefined()
     expect(getPairedServerAsk(db, sent.message.id)?.state).toBe('card')
   })
 
@@ -110,9 +113,11 @@ describe('paired-server ask admission and Off races', () => {
     release()
     await pass
 
-    await vi.waitFor(() => expect(rig.computer.db.getUnreadMessages(DOCS_HOME)).toHaveLength(2))
+    await vi.waitFor(() =>
+      expect(rig.computer.db.inbox.getUnreadMessages(DOCS_HOME)).toHaveLength(2)
+    )
     expect(
-      rig.computer.db
+      rig.computer.db.inbox
         .getUnreadMessages(DOCS_HOME)
         .map((mail) => mail.id)
         .sort()
@@ -122,7 +127,7 @@ describe('paired-server ask admission and Off races', () => {
   })
 
   it('lets a moved bot’s move rule answer an ask instead of declining it as paused', async () => {
-    vi.mocked(rig.computer.runtime.bots.list).mockReturnValue([
+    vi.mocked(rig.computer.runtime.parts.bots.records.list).mockReturnValue([
       makeTestBot({
         id: 'docs',
         name: 'Docs (old)',
@@ -141,7 +146,7 @@ describe('paired-server ask admission and Off races', () => {
     await allowed()
     await ask({ type: 'handoff', subject: 'Take this over' })
     await vi.waitFor(() => expect(askerMail().join('\n')).toContain('moved to Build Box'))
-    expect(rig.computer.db.getUnreadMessages(DOCS_HOME)).toEqual([])
+    expect(rig.computer.db.inbox.getUnreadMessages(DOCS_HOME)).toEqual([])
   })
 
   it('declines a held ask whose bot is gone rather than deliver it to a bot by that name', async () => {
@@ -150,14 +155,14 @@ describe('paired-server ask admission and Off races', () => {
     const sent = await ask({ subject: 'For the bot with id docs' })
     await atLookup
     // The stored bot is deleted while the server's name is read; another bot is named like its id.
-    vi.mocked(rig.computer.runtime.bots.list).mockReturnValue([
+    vi.mocked(rig.computer.runtime.parts.bots.records.list).mockReturnValue([
       makeTestBot({ id: 'other', name: 'docs' })
     ])
     release()
     await vi.waitFor(() =>
       expect(getPairedServerAsk(rig.computer.db, sent.message.id)).toBeUndefined()
     )
-    expect(rig.computer.db.getUnreadMessages(DOCS_HOME)).toEqual([])
-    expect(rig.computer.db.getMessageById(sent.message.id)).toBeUndefined()
+    expect(rig.computer.db.inbox.getUnreadMessages(DOCS_HOME)).toEqual([])
+    expect(rig.computer.db.inbox.getMessageById(sent.message.id)).toBeUndefined()
   })
 })

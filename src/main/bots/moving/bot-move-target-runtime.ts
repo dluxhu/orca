@@ -13,8 +13,8 @@ import {
 } from './bot-move-target-schemas'
 import type { Bot } from '../../../shared/bot-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from '../bot-home'
-import { closeBotSession, runtimeBotChats } from '../bot-chat-session'
+import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from '../workspaces/bot-home'
+import { closeBotSession, runtimeBotChats } from '../chats/bot-chat-session'
 import {
   EMPTY_BOT_MOVE_UNPACKING,
   type BotMoveTargetDeps,
@@ -86,13 +86,16 @@ async function undoUnpack(
   done: BotMoveUnpacking
 ): Promise<void> {
   if (done.homeChat) {
-    await runtime.bots.setHome(bot.id, 'owner', { sessionId: done.homeChat, agent: bot.agent })
+    await runtime.parts.bots.records.setHome(bot.id, 'owner', {
+      sessionId: done.homeChat,
+      agent: bot.agent
+    })
   }
   if (done.itemUids.length > 0) {
-    await runtime.botItems.store().dropMoveRows(done.itemUids)
+    await runtime.parts.bots.botItems.store().dropMoveRows(done.itemUids)
   }
   if (done.workIds.length > 0) {
-    await runtime.botWork.moveStore().dropMoveRows(done.workIds)
+    await runtime.parts.bots.botWork.moveStore().dropMoveRows(done.workIds)
   }
   await undoBotMoveRegistrations(runtime, bot, done)
   for (const sessionId of done.chats) {
@@ -102,7 +105,7 @@ async function undoUnpack(
     await unpublishBotMoveChat(written)
   }
   await resetBotMoveHome(
-    runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot,
+    runtime.parts.bots.records.list().find((entry) => entry.id === bot.id) ?? bot,
     botHomeFolder(bot)
   )
 }
@@ -208,10 +211,13 @@ async function unpack(
       }
     }
     if (homeChat) {
-      await runtime.bots.setHome(bot.id, 'owner', { sessionId: homeChat, agent: bot.agent })
+      await runtime.parts.bots.records.setHome(bot.id, 'owner', {
+        sessionId: homeChat,
+        agent: bot.agent
+      })
     }
     const fallbackChatId = homeChat ?? bot.chatSessionId ?? ''
-    const latest = runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot
+    const latest = runtime.parts.bots.records.list().find((entry) => entry.id === bot.id) ?? bot
     await writeBotHome(localBotHomeFilesystem, home, latest)
     if (moveRecord.avatarUpload) {
       await layBotMoveAvatar(runtime, bot.id, home)
@@ -223,8 +229,8 @@ async function unpack(
       workIds: work.map((row) => newIds[String(row.id)]!)
     })
     const rekey = { ids, fallbackChatId, newIds, ownerBotId: moveRecord.botId }
-    await runtime.botWork.moveStore().importMoveRows(work, rekey)
-    const numbers = await runtime.botItems.store().importMoveRows(items, rekey)
+    await runtime.parts.bots.botWork.moveStore().importMoveRows(work, rekey)
+    const numbers = await runtime.parts.bots.botItems.store().importMoveRows(items, rekey)
     await layMovedChatRecords(runtime, carried, {
       staging,
       newHome: home,
@@ -275,14 +281,14 @@ async function unpack(
 
 export function botMoveTargetDeps(runtime: OrcaRuntimeService): BotMoveTargetDeps {
   return {
-    bots: () => runtime.bots.list(),
+    bots: () => runtime.parts.bots.records.list(),
     update: (botId, edit) =>
-      runtime.bots.update(botId, (bot) => {
+      runtime.parts.bots.records.update(botId, (bot) => {
         const { move, ...rest } = edit(bot)
         return { ...rest, ...(move !== undefined ? { move } : {}) }
       }),
     delete: async (botId) => {
-      await runtime.bots.delete({ botId, deleteFolder: true })
+      await runtime.parts.bots.records.delete({ botId, deleteFolder: true })
     },
     readState: async (moveId) => {
       // Only a missing file means no move: an unreadable one must never read as abandoned.

@@ -7,9 +7,9 @@ import {
   BotItemsStaleSchema,
   BotMemberSchema,
   BotNotificationsSchema
-} from './bot-record-schemas'
-import { BotLookAroundSchema } from './bot-look-around'
-import { BotTidyUpSchema } from './bot-tidy-up'
+} from './core/bot-record-schemas'
+import { BotLookAroundSchema } from './look-around/bot-look-around'
+import { BotTidyUpSchema } from './soul-memory/bot-tidy-up'
 
 const MoveId = lazyZodSchema(() => z.string().regex(/^[A-Za-z0-9_-]{1,128}$/))
 

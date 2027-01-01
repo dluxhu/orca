@@ -51,7 +51,7 @@ export async function layBotMoveRegistrations(
   }
 ): Promise<void> {
   for (const [index, automation] of registrations.automations.entries()) {
-    const made = await runtime.createAutomation(
+    const made = await runtime.parts.commands.automations.create(
       botMoveAutomationInput(automation, { ...to, index })
     )
     await to.record({ automationIds: [...(to.done.automationIds ?? []), made.id] })
@@ -59,7 +59,7 @@ export async function layBotMoveRegistrations(
   const lookAround = registrations.lookAround
   if (lookAround) {
     await to.record({ lookAround: true })
-    runtime.lookAround.update(to.bot.id, (current) => ({
+    runtime.parts.bots.lookAround.update(to.bot.id, (current) => ({
       state: withBotMoveLookAround(current, lookAround),
       result: undefined
     }))
@@ -73,9 +73,9 @@ export async function undoBotMoveRegistrations(
   done: BotMoveUnpacking
 ): Promise<void> {
   if (done.lookAround) {
-    runtime.lookAround.forget(bot.id)
+    runtime.parts.bots.lookAround.forget(bot.id)
   }
   for (const id of done.automationIds ?? []) {
-    await runtime.deleteAutomation(id)
+    await runtime.parts.commands.automations.delete(id)
   }
 }

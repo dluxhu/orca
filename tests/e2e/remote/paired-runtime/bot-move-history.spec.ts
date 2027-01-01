@@ -16,7 +16,7 @@ import { stopServeElectronAppForE2E } from '../../desktop/electron-fixtures/elec
 import type { AgentJournalRenderItem } from '../../../../src/shared/agent-session/journal/agent-session-journal-types'
 import { createStructuredAgentSessionOperationId } from '../../../../src/shared/agent-session/lifecycle/operations/structured-agent-session-mutation'
 import { structuredAgentSessionMessageSendMutation } from '../../../../src/shared/agent-session/requests/structured-agent-session-send-mutation'
-import { BOT_ITEMS_MIGRATIONS } from '../../../../src/main/bots/bot-items-schema'
+import { BOT_ITEMS_MIGRATIONS } from '../../../../src/main/bots/items/bot-items-schema'
 import { writeBotMovePackage } from '../../../../src/main/bots/moving/bot-move-package'
 import { readBotMovePackage } from '../../../../src/main/bots/moving/bot-move-package-read'
 import {

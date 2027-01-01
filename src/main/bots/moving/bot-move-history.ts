@@ -10,7 +10,7 @@ import type { Bot } from '../../../shared/bot-types'
 import { parseJsonObject } from '../../ai-vault/parsing/session-json-object'
 import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable-file-write'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { botHomeFolder } from '../bot-home'
+import { botHomeFolder } from '../workspaces/bot-home'
 import { requireStructuredHost } from '../hosts/bot-structured-host'
 import { botMoveBotChats } from './bot-move-source-chats'
 import {
