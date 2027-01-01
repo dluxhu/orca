@@ -3,7 +3,7 @@ import {
   APP_RELEASE_REPO,
   getVersionChannel,
   normalizeTagToVersion
-} from '../../../shared/updater/release-channel'
+} from '#shared/updater/release-channel'
 import { compareVersions } from './updater-fallback'
 import {
   getPlatformManifestStatus,
