@@ -551,7 +551,7 @@ describe('agent mail between paired Orca servers', () => {
         senderLabel: label,
         subject: 'Posing'
       })
-      expect(b.db.getMessageById(messageId)?.from_handle).toBe(`Agent ${label}`)
+      expect(b.db.inbox.getMessageById(messageId)?.from_handle).toBe(`Agent ${label}`)
     }
   })
 
