@@ -14,6 +14,7 @@ import type { NativeChatComposerDraftAddition } from './native-chat-composer-dra
 import { markOrcaOpenedChatUsed } from '../orca-opened-chats'
 import { structuredAgentSessionIdOfDraftScope } from './native-chat-draft-scope'
 import { reconcileNativeChatStagedDraft } from './native-chat-draft-attachment-staging'
+import { noteNativeChatDraftRecord } from '../../../components/native-chat/drafts/native-chat-draft-record-observer'
 // Memory owns drafts; storage keeps a copy shared by the API and persistence modules.
 
 import type {
@@ -185,6 +186,7 @@ export function installNativeChatDraftRecord(
   }
   updateDraftImageDirIndex(scope, previous?.images, draft?.images)
   reconcileNativeChatStagedDraft(scope, draft)
+  noteNativeChatDraftRecord(scope, draft)
 }
 
 // Changed in memory with no write issued yet; a refused write comes back here for the next flush.

@@ -16,6 +16,7 @@ import { ThreadDisplayMenu } from './ThreadDisplayMenu'
 import { useHostThreadSync } from './host-sync/use-host-thread-sync'
 import { useThreadHistory } from './thread-history'
 import { ThreadList } from './ThreadList'
+import { FoldedThreadsDraft } from './thread-drafts'
 import { ThreadRow } from './ThreadRow'
 import { useBotWorkspaceCheck } from './use-bot-workspace-check'
 import { useDeleteThread } from './use-delete-thread'
@@ -113,6 +114,7 @@ export default function SidebarThreads({
         title={t('threads.title', 'Threads')}
         sectionId="threads"
         reorderable={!standalone}
+        titleAccessory={folded && <FoldedThreadsDraft {...history} />}
         fold={
           standalone
             ? undefined

@@ -28389,6 +28389,11 @@
       "startFailedDetail": "Rien n'a été supprimé. Réessayez."
     },
     "workspaceChangeNotSaved": "Impossible d'enregistrer la modification. Réessayez.",
+    "drafts": {
+      "unsent": "Brouillon non envoyé",
+      "settingTitle": "Marquer les brouillons non envoyés",
+      "settingDescription": "Affiche un crayon sur les chats avec un brouillon non envoyé. Un groupe fermé l’affiche pour les chats qu’il contient."
+    },
     "unified": {
       "show": "Afficher",
       "agentStatus": "Statut de l’agent",

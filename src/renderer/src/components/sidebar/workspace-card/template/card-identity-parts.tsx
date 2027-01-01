@@ -65,6 +65,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { observeOffscreenAnimation } from '@/lib/window-activity/offscreen-animation-pause'
 import { handleShimmerAnimationStart } from '@/components/ui/shared-animation-clock'
+import { DraftPencil } from '../../drafts/SidebarDraftPencil'
 import { cardElement } from './card-template-compiler'
 
 type Card = WorktreeCardController
@@ -309,13 +310,17 @@ export const CARD_IDENTITY_PARTS = {
   LineProjectName: part([], (_props, _children, card) => (
     <WorktreeCardLineProjectName worktree={card.worktree} />
   )),
-  TitleStatus: part([], (_props, _children, card) =>
-    card.compactLine ? (
-      <CardLineEnd card={card} />
-    ) : (
-      <WorktreeCardTitleStatus moved={Boolean(card.windowMarkerOwnerKey)} />
-    )
-  ),
+  DraftMark: part([], () => <DraftPencil className="ml-auto" />),
+  TitleStatus: part([], (_props, _children, card) => (
+    <>
+      <DraftPencil />
+      {card.compactLine ? (
+        <CardLineEnd card={card} />
+      ) : (
+        <WorktreeCardTitleStatus moved={Boolean(card.windowMarkerOwnerKey)} />
+      )}
+    </>
+  )),
   TitlePrSlot: part(['hasHoverDetails', 'flushEnd'], (props, _children, card) => (
     <CardTitlePrSlot
       card={card}

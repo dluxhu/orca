@@ -36,6 +36,7 @@ import { EMPTY_PROJECT_GROUPS, type VirtualizedWorktreeViewportProps } from './v
 import { useWorktreeDropCommitContext } from '../drag/use-drop-commit-context'
 import { buildWorktreeVirtualRowContext } from './virtual-row-context'
 import { useRepoHeaderProjectActions } from './use-repo-header-project-actions'
+import { ProjectDraftHeaders } from '../../drafts/project-draft-headers'
 import { renderWorktreeVirtualRows } from '../rows/virtual-row-dispatch'
 import { useStartPageFocused } from '../../use-start-page-focused'
 import { selectDrawnWorktreeCardStyle } from '@/store/appearance/worktree-card-style'
@@ -350,7 +351,9 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
           headerDrag,
           worktreeDragState
         })}
-        {renderWorktreeVirtualRows(rowContext, virtualItems, t)}
+        <ProjectDraftHeaders rows={renderRows}>
+          {renderWorktreeVirtualRows(rowContext, virtualItems, t)}
+        </ProjectDraftHeaders>
       </div>
       {showScrollToTop && scrollElement.parentElement
         ? createPortal(

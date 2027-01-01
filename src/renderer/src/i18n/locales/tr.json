@@ -444,6 +444,11 @@
       "startFailedDetail": "Hiçbir şey silinmedi. Yeniden deneyin."
     },
     "workspaceChangeNotSaved": "Değişiklik kaydedilemedi. Yeniden deneyin.",
+    "drafts": {
+      "unsent": "Gönderilmemiş taslak",
+      "settingTitle": "Gönderilmemiş taslakları işaretle",
+      "settingDescription": "Gönderilmemiş taslağı olan sohbetlerde bir kalem gösterir. Kapalı bir grup, içindeki sohbetler için gösterir."
+    },
     "unified": {
       "show": "Göster",
       "agentStatus": "Ajan durumu",

@@ -27665,6 +27665,11 @@
       "startFailedDetail": "何も削除されませんでした。もう一度お試しください。"
     },
     "workspaceChangeNotSaved": "変更を保存できませんでした。もう一度お試しください。",
+    "drafts": {
+      "unsent": "未送信の下書き",
+      "settingTitle": "未送信の下書きに印を付ける",
+      "settingDescription": "未送信の下書きがあるチャットに鉛筆アイコンを表示します。閉じたグループには、中のチャットの分を表示します。"
+    },
     "unified": {
       "show": "表示",
       "agentStatus": "Agent の状態",
