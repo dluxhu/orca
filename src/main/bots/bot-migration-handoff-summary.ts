@@ -1,5 +1,8 @@
 // Deterministic Migration Handoff Summary generator for Orca-to-Orca bot migration.
-import { LOOK_AROUND_EVERY_LABELS, type BotLookAround } from '../../shared/bots/bot-look-around'
+import {
+  LOOK_AROUND_EVERY_LABELS,
+  type BotLookAround
+} from '../../shared/bots/look-around/bot-look-around'
 import type {
   BotMigrationAutomation,
   BotMigrationItem,

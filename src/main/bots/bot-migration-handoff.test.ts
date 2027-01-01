@@ -15,7 +15,7 @@ import {
   rewriteLocalPaths,
   stripOrcaSystemPreambles
 } from '../../shared/bots/bot-migration-sanitize'
-import { localBotHomeFilesystem, writeBotHome } from './bot-home'
+import { localBotHomeFilesystem, writeBotHome } from './workspaces/bot-home'
 import { exportBotMigrationBundle } from './bot-migration-export'
 import { appendMigrationMemoryPointer } from './bot-migration-handoff-import'
 import { importBotMigrationBundle } from './bot-migration-import'

@@ -4,13 +4,13 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Automation } from '../../shared/automations/automation-definition'
 import type { Bot } from '../../shared/bot-types'
-import { BOT_TEXT_LEFT_OUT } from '../../shared/bots/bot-text-scan'
-import { generatedBotHomeFiles, localBotHomeFilesystem, writeBotHome } from './bot-home'
-import { BotItemsStore } from './bot-items-store'
+import { BOT_TEXT_LEFT_OUT } from '../../shared/bots/sharing/bot-text-scan'
+import { generatedBotHomeFiles, localBotHomeFilesystem, writeBotHome } from './workspaces/bot-home'
+import { BotItemsStore } from './items/bot-items-store'
 import { exportBotMigrationBundle } from './bot-migration-export'
 import { importBotMigrationBundle } from './bot-migration-import'
-import { readBotToolServers } from './bot-tools-file'
-import { botToolsPath } from './bot-tools-path'
+import { readBotToolServers } from './tools/bot-tools-file'
+import { botToolsPath } from './tools/bot-tools-path'
 
 const tempDirs: string[] = []
 

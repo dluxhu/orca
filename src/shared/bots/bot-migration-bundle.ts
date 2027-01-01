@@ -7,8 +7,11 @@ import {
   BOT_TOOL_HEADER_NAME_PATTERN,
   BOT_TOOL_NAME_PATTERN
 } from '../bot-tools'
-import { BOT_ITEM_OPEN_STATUSES } from './bot-items'
-import { LOOK_AROUND_EVERY_CHOICES, LOOK_AROUND_FOCUS_MAX_LENGTH } from './bot-look-around'
+import { BOT_ITEM_OPEN_STATUSES } from './items/bot-items'
+import {
+  LOOK_AROUND_EVERY_CHOICES,
+  LOOK_AROUND_FOCUS_MAX_LENGTH
+} from './look-around/bot-look-around'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 export {

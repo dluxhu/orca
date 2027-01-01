@@ -9,15 +9,15 @@ import {
   botMessageBody,
   requireStructuredHost,
   runtimeBotChats
-} from '../../../bots/bot-chat-session'
-import { botsRootFolder } from '../../../bots/bot-home'
+} from '../../../bots/chats/bot-chat-session'
+import { botsRootFolder } from '../../../bots/workspaces/bot-home'
 import { exportBotMigrationBundle } from '../../../bots/bot-migration-export'
 import { importBotMigrationBundle } from '../../../bots/bot-migration-import'
 import { readHomeChatJournalItems } from '../../../bots/bot-migration-transcript'
 import { botOfCaller } from '../../../bots/access/bot-of-caller'
 import { sessionCallerOf } from '../../orchestration/addressing/orchestration-caller-identity'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
-import { readBotChats } from './bots-chats'
+import { readBotChats } from './bots/chats/chat-list'
 
 function refuseBotChatCaller(context: RpcContext, refusal: string): void {
   const sessionId = sessionCallerOf(context.orchestrationCaller)?.sessionId
@@ -31,22 +31,23 @@ export const BOT_MIGRATION_METHODS = [
     name: 'bots.export',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: BotMigrationExportParams,
     handler: async ({ bot: selector, maxFileBytes }, context) => {
       const { runtime } = context
-      runtime.bots.assertEnabled()
+      runtime.parts.bots.records.assertEnabled()
       refuseBotChatCaller(
         context,
         'Run `orca bot export` from your own terminal, not from a bot chat.'
       )
       const key = selector.toLowerCase()
       const bot =
-        runtime.bots.list().find((entry) => entry.id === selector) ??
-        runtime.bots.list().find((entry) => entry.name.toLowerCase() === key)
+        runtime.parts.bots.records.list().find((entry) => entry.id === selector) ??
+        runtime.parts.bots.records.list().find((entry) => entry.name.toLowerCase() === key)
       if (!bot) {
         throw new InvalidArgumentError(`No bot named ${selector}.`)
       }
-      const automations = runtime.listAutomationsForScope({}).automations
+      const automations = runtime.parts.commands.automations.listForScope().automations
       let homeChatItems: readonly AgentJournalRenderItem[] = []
       let homeChatTruncated = false
       if (bot.chatSessionId) {
@@ -64,7 +65,7 @@ export const BOT_MIGRATION_METHODS = [
       const bundle = await exportBotMigrationBundle({
         bot,
         automations,
-        itemsStore: runtime.botItems.store(),
+        itemsStore: runtime.parts.bots.botItems.store(),
         homeChatItems,
         ...(homeChatTruncated ? { homeChatTruncated: true } : {}),
         activeChats,
@@ -77,23 +78,24 @@ export const BOT_MIGRATION_METHODS = [
     name: 'bots.import',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: BotMigrationImportParams,
     handler: async ({ bundle, name, agent, enableAutomations, dryRun, noHandoff }, context) => {
       const { runtime } = context
-      runtime.bots.assertEnabled()
+      runtime.parts.bots.records.assertEnabled()
       refuseBotChatCaller(
         context,
         'Run `orca bot import` from your own terminal, not from a bot chat.'
       )
       const report = await importBotMigrationBundle(
         {
-          bots: runtime.bots,
+          bots: runtime.parts.bots.records,
           botsRoot: () => botsRootFolder(),
           createAutomation: async (input) => {
-            const automation = await runtime.createAutomation(input)
+            const automation = await runtime.parts.commands.automations.create(input)
             return { id: automation.id }
           },
-          itemsStore: runtime.botItems.store(),
+          itemsStore: runtime.parts.bots.botItems.store(),
           homeChatId: (bot) => bot.chatSessionId ?? `bot-home:${bot.id}`,
           hasHandoffBeenPosted: async (bot, message) => {
             if (!bot.chatSessionId) {
@@ -129,7 +131,7 @@ export const BOT_MIGRATION_METHODS = [
         }
       )
       if (!dryRun) {
-        runtime.notifyMcpServersChanged?.()
+        runtime.parts.events.notifyMcpServersChanged()
       }
       return { report }
     }

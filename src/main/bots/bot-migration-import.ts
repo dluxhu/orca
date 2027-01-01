@@ -14,9 +14,9 @@ import {
   type BotMigrationSkippedEntry
 } from '../../shared/bots/bot-migration-bundle'
 import { errorMessage } from '../../shared/errors/error-message'
-import type { BotController } from './bot-controller'
-import { botHomeFolder } from './bot-home'
-import type { BotItemsStore } from './bot-items-store'
+import type { BotController } from './core/bot-controller'
+import { botHomeFolder } from './workspaces/bot-home'
+import type { BotItemsStore } from './items/bot-items-store'
 import { assertReimportStaysInHome, isTargetContained } from './bot-migration-file-safety'
 import { buildMigrationDryRunReport } from './bot-migration-dry-run'
 import {
@@ -24,7 +24,7 @@ import {
   readBotMigrationState
 } from './bot-migration-handoff-import'
 import { importMigrationAutomations, importMigrationOpenItems } from './bot-migration-import-items'
-import { changeBotToolServers } from './bot-tools-file'
+import { changeBotToolServers } from './tools/bot-tools-file'
 
 type MaybePromise<T> = T | Promise<T>
 

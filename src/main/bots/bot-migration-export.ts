@@ -29,7 +29,7 @@ import {
   rewriteLocalPaths,
   type LocalPathRewriteOptions
 } from '../../shared/bots/bot-migration-sanitize'
-import { botHomeFolder } from './bot-home'
+import { botHomeFolder } from './workspaces/bot-home'
 import {
   exportMigrationAutomations,
   recordConnectorRequirements
