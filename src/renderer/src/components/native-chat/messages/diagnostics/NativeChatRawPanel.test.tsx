@@ -7,7 +7,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { NativeChatPaneHeader } from '../../pane/actions/NativeChatPaneHeader'
 import { MessageRow } from '../rows/NativeChatMessageRow'
 import type { NativeChatViewState } from '../../session/status/native-chat-view-state'
-import type { NativeChatComposerHandle } from '../../composer/native-chat-composer-types'
+import type { NativeChatComposerHandle } from '@/store/native-chat/mounted-composers/native-chat-composer-handle'
 import { routeNativeChatRootKeyToInput } from '../../composer/focus/native-chat-root-key-routing'
 import type {
   AgentJournalItemBody,
