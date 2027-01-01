@@ -1,12 +1,15 @@
-import { chmod, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { installServeService, type ServeServiceDeps } from './serve-service'
+import { installServeService, uninstallServeService, type ServeServiceDeps } from './serve-service'
+import { rememberTerminalProfileServe } from './serve-terminal-profile'
 
 describe('orca serve service of an app profile (fork)', () => {
   let home: string
   let bin: string
+  let calls: string[]
 
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), 'orca-serve-service-'))
@@ -14,6 +17,7 @@ describe('orca serve service of an app profile (fork)', () => {
     await mkdir(bin)
     await writeFile(join(bin, 'orca'), '#!/bin/sh\n')
     await chmod(join(bin, 'orca'), 0o755)
+    calls = []
   })
 
   afterEach(async () => {
@@ -29,7 +33,10 @@ describe('orca serve service of an app profile (fork)', () => {
     },
     homeDir: home,
     uid: 501,
-    run: async () => ({ code: 0, out: '' })
+    run: async (program, args) => {
+      calls.push([program, ...args].join(' '))
+      return { code: 0, out: '' }
+    }
   })
 
   it("gives an app profile's LaunchAgent the caller's HOME and agent folders", async () => {
@@ -74,5 +81,40 @@ describe('orca serve service of an app profile (fork)', () => {
     expect(unit).toContain(
       '<key>AssociatedBundleIdentifiers</key>\n  <array>\n    <string>com.example.profile.work</string>\n  </array>'
     )
+  })
+
+  it('a terminal serve of a profile writes its login job (fork)', async () => {
+    const d = deps('darwin')
+    await mkdir(join(home, 'profile'), { recursive: true })
+    await writeFile(join(home, 'profile', 'orca-app-profile.json'), JSON.stringify({ id: 'work' }))
+    await rememberTerminalProfileServe({ port: '6900', bind: null, refusePublic: true }, d)
+    const unit = join(home, 'Library', 'LaunchAgents')
+    const [plist] = await readdir(unit)
+    const content = await readFile(join(unit, plist), 'utf8')
+    expect(content).toContain('<string>6900</string>')
+    expect(content).toContain('<string>--refuse-public</string>')
+    // Written, not started.
+    expect(calls).toEqual([])
+    // Only "Restart service at login": Quit never stops a profile's serve.
+    expect(existsSync(join(home, 'profile', 'keep-running-in-background'))).toBe(false)
+  })
+
+  it('a terminal serve of the default app changes nothing (fork)', async () => {
+    await rememberTerminalProfileServe({ port: null }, deps('darwin'))
+    expect(existsSync(join(home, 'Library', 'LaunchAgents'))).toBe(false)
+    expect(existsSync(join(home, 'profile', 'keep-running-in-background'))).toBe(false)
+  })
+
+  it('changes only the LaunchAgent file with --no-start and --keep-running (fork)', async () => {
+    const d = deps('darwin')
+    const result = await installServeService({ command: null, dryRun: false, start: false }, d)
+    await expect(uninstallServeService(d, { keepRunning: true })).resolves.toMatchObject({
+      removed: true
+    })
+    expect(existsSync(String(result.unitPath))).toBe(false)
+    // No launchctl step: a running server keeps running, a stopped one stays stopped.
+    expect(calls).toEqual([])
+    // No copy of the unit anywhere: the one-off job without a login item is gone.
+    expect(existsSync(join(home, 'profile', 'serve-service-unit.plist'))).toBe(false)
   })
 })
