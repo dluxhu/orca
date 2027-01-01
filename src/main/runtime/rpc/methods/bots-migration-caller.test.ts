@@ -7,7 +7,7 @@ import {
   asStub,
   HOME_FOLDER_ID,
   makeBot
-} from '../../../bots/bot-finished-chat-close.test-fixture'
+} from '../../../bots/chats/bot-finished-chat-close.test-fixture'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
 import type { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { setStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
@@ -47,8 +47,12 @@ it("refuses a bot's own chat and lets another chat through", () => {
     })
   )
   const runtime = asRuntime({
-    bots: { enabled: () => true, list: () => [makeBot()] },
-    lookAround: { botOfLook: () => null }
+    parts: {
+      bots: {
+        records: { enabled: () => true, list: () => [makeBot()] },
+        lookAround: { botOfLook: () => null }
+      }
+    }
   })
   const from = (sessionId: OrcaSessionId) =>
     refuseBotChatCaller(

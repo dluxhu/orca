@@ -1,4 +1,4 @@
-import { BOT_ITEM_LIMITS } from '../../shared/bots/bot-items'
+import { BOT_ITEM_LIMITS } from '../../shared/bots/items/bot-items'
 import type { BotMigrationItem } from '../../shared/bots/bot-migration-bundle'
 
 export function migrationItemCommentChunks(

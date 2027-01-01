@@ -25,7 +25,7 @@ const PEER_READ_TIMEOUT_MS = 5_000
 const PeerState = lazyZodSchema(() => z.object({ step: z.string() }))
 
 function requireBot(runtime: OrcaRuntimeService, botId: string): Bot {
-  const bot = runtime.bots.list().find((entry) => entry.id === botId)
+  const bot = runtime.parts.bots.records.list().find((entry) => entry.id === botId)
   if (!bot) {
     throw new InvalidArgumentError('That bot is gone.')
   }
@@ -41,9 +41,11 @@ export async function botMoveProposal(
   if (bot.move) {
     throw new InvalidArgumentError(`${bot.name} is already in a move.`)
   }
-  const server = await runtime.resolveOrchestrationWorkerServer(to).catch(() => {
-    throw new InvalidArgumentError(`${to} isn’t a computer this one is paired to.`)
-  })
+  const server = await runtime.parts.orchestration
+    .resolveOrchestrationWorkerServer(to)
+    .catch(() => {
+      throw new InvalidArgumentError(`${to} isn’t a computer this one is paired to.`)
+    })
   const blockers = await botMoveSourceDeps(runtime).notReady(bot, { proposing: true })
   const checklist = botMoveChecklist(await readBotMoveFacts(runtime, bot), server.name)
   const bytes = await estimateBotMoveBytes(runtime, bot)
@@ -65,8 +67,8 @@ export async function botMovePeerStep(
     return null
   }
   try {
-    const server = await runtime.resolveOrchestrationWorkerServer(move.peer)
-    const answer = await runtime.callOrchestrationWorkerServer(
+    const server = await runtime.parts.orchestration.resolveOrchestrationWorkerServer(move.peer)
+    const answer = await runtime.parts.orchestration.callOrchestrationWorkerServer(
       server.environmentId,
       'bots.move.peer',
       { action: 'state', moveId: move.id },
@@ -101,12 +103,15 @@ export const BOT_MOVE_READ_METHOD = defineMethod({
   name: 'bots.move.read',
   permission: 'workspace',
   share: 'not-shared',
+  callers: { phone: 'refused', teammate: 'refused' },
   params: BotMoveRead,
   handler: async (params, { runtime }) => {
-    runtime.bots.assertEnabled()
+    runtime.parts.bots.records.assertEnabled()
     switch (params.what) {
       case 'servers': {
-        const servers = await runtime.listOrchestrationWorkerServers().catch(() => [])
+        const servers = await runtime.parts.orchestration
+          .listOrchestrationWorkerServers()
+          .catch(() => [])
         return {
           // By name, as `--on` and the move's messages name it, unless another server shares it.
           servers: servers.map((server): BotMoveServer => ({

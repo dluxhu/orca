@@ -2,7 +2,7 @@ import { access, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { makeBot } from './bot-finished-chat-close.test-fixture'
+import { makeBot } from './chats/bot-finished-chat-close.test-fixture'
 import { importBotMigrationBundle } from './bot-migration-import'
 
 const EXPORTED_AT = '2026-12-20T00:00:00.000Z'

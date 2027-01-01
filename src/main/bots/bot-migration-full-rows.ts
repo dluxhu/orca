@@ -2,7 +2,7 @@
 // with text SQLite can't read as JSON, or a number JavaScript can't read back, would fail item reads for
 // every bot on this computer.
 import * as z from 'zod'
-import { BOT_ITEM_LINK_KINDS, BOT_ITEM_STATUSES } from '../../shared/bots/bot-items'
+import { BOT_ITEM_LINK_KINDS, BOT_ITEM_STATUSES } from '../../shared/bots/items/bot-items'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 
 const MAX_CELL_CHARS = 1_000_000

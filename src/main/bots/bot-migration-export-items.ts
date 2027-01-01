@@ -2,7 +2,7 @@
 // portable links (remapping automation links to bundle IDs and dropping host-bound refs).
 import { isAbsolute } from 'node:path'
 import type { Bot } from '../../shared/bot-types'
-import { BOT_ITEM_OPEN_STATUSES } from '../../shared/bots/bot-items'
+import { BOT_ITEM_OPEN_STATUSES } from '../../shared/bots/items/bot-items'
 import {
   BOT_MIGRATION_ORCA_OWNED_FILES,
   type BotMigrationItem,
@@ -11,8 +11,8 @@ import {
   type BotMigrationSecretRequirement,
   type BotMigrationWarning
 } from '../../shared/bots/bot-migration-bundle'
-import { redactBotText, scanBotText } from '../../shared/bots/bot-text-scan'
-import type { BotItemsStore } from './bot-items-store'
+import { redactBotText, scanBotText } from '../../shared/bots/sharing/bot-text-scan'
+import type { BotItemsStore } from './items/bot-items-store'
 import { addSecretRequirement } from './bot-migration-export-files'
 
 type MaybePromise<T> = T | Promise<T>
@@ -237,6 +237,7 @@ export async function exportMigrationOpenItems(
       title: titleRedacted.text.slice(0, 200),
       ...(descriptionRedacted ? { description: descriptionRedacted.text } : {}),
       ...(doneMeansRedacted ? { doneMeans: doneMeansRedacted.text } : {}),
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the list above asks for open items only.
       status: item.status as BotMigrationItem['status'],
       ...(waitNote ? { waitNote } : {}),
       links: cappedLinks,

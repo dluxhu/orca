@@ -7,8 +7,11 @@ import {
   BOT_TOOL_HEADER_NAME_PATTERN,
   BOT_TOOL_NAME_PATTERN
 } from '../bot-tools'
-import { BOT_ITEM_OPEN_STATUSES } from './bot-items'
-import { LOOK_AROUND_EVERY_CHOICES, LOOK_AROUND_FOCUS_MAX_LENGTH } from './bot-look-around'
+import { BOT_ITEM_OPEN_STATUSES } from './items/bot-items'
+import {
+  LOOK_AROUND_EVERY_CHOICES,
+  LOOK_AROUND_FOCUS_MAX_LENGTH
+} from './look-around/bot-look-around'
 import { lazyZodSchema } from '../schema/lazy-zod-schema'
 
 export {
@@ -164,6 +167,7 @@ export const BotMigrationItemSchema = lazyZodSchema(() =>
     title: z.string().min(1).max(200),
     description: z.string().max(20_000).optional(),
     doneMeans: z.string().max(2_000).optional(),
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: z.enum needs a tuple; these are the members of the list.
     status: z.enum(BOT_ITEM_OPEN_STATUSES as ['planned', 'working', 'waiting', 'needs_you']),
     waitNote: z.string().max(200).optional(),
     links: z.array(BotMigrationItemLinkSchema).max(200),

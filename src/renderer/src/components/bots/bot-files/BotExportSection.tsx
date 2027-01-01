@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
 import { SettingsInsetGroup, SettingsInsetRow } from '../settings-view/BotSettingsRows'
-import { useBotHostLabel } from '../use-bot-host-label'
+import { useBotHostLabel } from '../hosts/use-bot-host-label'
 import { openBotFileExport } from './bot-file-open'
 
 /** Computer page › Export. The file is written on the bot's own computer, so only that one offers it. */

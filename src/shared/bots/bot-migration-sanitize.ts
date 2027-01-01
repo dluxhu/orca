@@ -3,7 +3,7 @@
 // and redacts secrets and pairing codes using Orca's existing redactors.
 import { redactString } from '../observability/redactor'
 import { redactEphemeralVmRecipeDiagnosticText } from '../remote-runtime/ephemeral-vm-recipes/ephemeral-vm-recipe-diagnostic-redaction'
-import { redactBotText } from './bot-text-scan'
+import { redactBotText } from './sharing/bot-text-scan'
 
 const LAUNCH_PREAMBLE_HEADER =
   /^You are .+, a bot that runs in Orca\. Your home is the current folder\.$/

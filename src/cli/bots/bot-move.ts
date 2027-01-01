@@ -9,7 +9,6 @@ import {
 } from '../arguments/flags'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { callBots } from './bot'
 
 function requireCaller(): string {
   const callerSessionId = readInjectedAgentSessionId()
@@ -44,7 +43,7 @@ function formatStatus(status: MoveStatus): string {
 
 export const BOT_MOVE_HANDLERS: Record<string, CommandHandler> = {
   'bot move': async ({ flags, client, json }) => {
-    const result = await callBots<{ message: string }>(client, 'bots.move.propose', {
+    const result = await client.call<{ message: string }>('bots.move.propose', {
       bot: getOptionalStringFlag(flags, 'bot'),
       callerSessionId: readInjectedAgentSessionId() ?? undefined,
       to: getRequiredStringFlag(flags, 'to')
@@ -52,14 +51,14 @@ export const BOT_MOVE_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, (value) => value.message)
   },
   'bot move status': async ({ client, json }) => {
-    const result = await callBots<MoveStatus>(client, 'bots.move.step', {
+    const result = await client.call<MoveStatus>('bots.move.step', {
       step: 'status',
       callerSessionId: requireCaller()
     })
     printResult(result, json, formatStatus)
   },
   'bot move propose-channel': async ({ flags, client, json }) => {
-    const result = await callBots<{ message: string }>(client, 'bots.move.step', {
+    const result = await client.call<{ message: string }>('bots.move.step', {
       step: 'propose-channel',
       callerSessionId: requireCaller(),
       channel: getRequiredStringFlag(flags, 'channel'),
@@ -70,7 +69,7 @@ export const BOT_MOVE_HANDLERS: Record<string, CommandHandler> = {
     printResult(result, json, (value) => value.message)
   },
   'bot move pack': async ({ client, json }) => {
-    const result = await callBots<{ path: string; bytes: number }>(client, 'bots.move.step', {
+    const result = await client.call<{ path: string; bytes: number }>('bots.move.step', {
       step: 'pack',
       callerSessionId: requireCaller()
     })
@@ -82,7 +81,7 @@ export const BOT_MOVE_HANDLERS: Record<string, CommandHandler> = {
     )
   },
   'bot move carry': async ({ client, json }) => {
-    const result = await callBots<{ bytes: number }>(client, 'bots.move.step', {
+    const result = await client.call<{ bytes: number }>('bots.move.step', {
       step: 'carry',
       callerSessionId: requireCaller()
     })
@@ -94,7 +93,7 @@ export const BOT_MOVE_HANDLERS: Record<string, CommandHandler> = {
     )
   },
   'bot move unpack': async ({ client, json }) => {
-    const result = await callBots<{ started: string }>(client, 'bots.move.step', {
+    const result = await client.call<{ started: string }>('bots.move.step', {
       step: 'unpack',
       callerSessionId: requireCaller()
     })

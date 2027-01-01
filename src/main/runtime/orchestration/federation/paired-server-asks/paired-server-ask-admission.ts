@@ -27,11 +27,11 @@ const admitting = new Set<string>()
 class AskNoLongerAdmitted extends Error {}
 
 async function admit(runtime: OrcaRuntimeService, row: PairedServerAskRow): Promise<void> {
-  const db = runtime.getOrchestrationDb()
+  const db = runtime.parts.orchestration.getOrchestrationDb()
   const parsed = ClientAskPayload.safeParse(safeJson(row.payload))
   // The pairing the ask came under, kept here: admitting needs no connection, and the answer goes
   // back when the server is reached again.
-  const pairing = db.getPeerMailConversation(row.conversation_id)?.peer_fingerprint
+  const pairing = db.peerMail.getPeerMailConversation(row.conversation_id)?.peer_fingerprint
   if (!parsed.success || !pairing) {
     declineHeldPairedServerAsk(runtime, row)
     return
@@ -40,12 +40,12 @@ async function admit(runtime: OrcaRuntimeService, row: PairedServerAskRow): Prom
   const decline = (reason?: PairedServerDeclineReason) =>
     declineHeldPairedServerAsk(runtime, row, reason)
   // Its agent is gone: an address by its id would fall back to a name match on another agent.
-  if (!runtime.bots.list().some((bot) => bot.id === row.bot_id)) {
+  if (!runtime.parts.bots.records.list().some((bot) => bot.id === row.bot_id)) {
     decline()
     return
   }
   // Named as this computer's own catalog names it, never as the server says.
-  const server = await runtime
+  const server = await runtime.parts.orchestration
     .resolveOrchestrationWorkerServer(row.environment_id)
     .catch(() => null)
   const serverName = server ? toSafeDisplayLine(pairedServerLabel(server).name) : ''
@@ -59,8 +59,7 @@ async function admit(runtime: OrcaRuntimeService, row: PairedServerAskRow): Prom
   }
   let dropped = false
   try {
-    const runtimeId =
-      typeof runtime.getRuntimeId === 'function' ? runtime.getRuntimeId() : undefined
+    const runtimeId = runtime.parts.host.getRuntimeId()
     const routed = await deliverPeerMailToBot(
       runtime,
       // By the bot id its card showed, so a rename while it waited never sends it to another bot.
@@ -72,9 +71,7 @@ async function admit(runtime: OrcaRuntimeService, row: PairedServerAskRow): Prom
       },
       pairing,
       peerMailSenderSnapshot(ask.senderLabel, ask.sender, {
-        ownInstallationId: runtimeId
-          ? getPublishedHostDescriptor(runtimeId)?.installationId
-          : undefined,
+        ownInstallationId: getPublishedHostDescriptor(runtimeId)?.installationId,
         verifiedHostId,
         teammate: stripBotIdentity
       }),
@@ -88,7 +85,7 @@ async function admit(runtime: OrcaRuntimeService, row: PairedServerAskRow): Prom
             return
           }
           // Checked as it commits: a bot gone since the check above may have been reached by name.
-          if (!runtime.bots.list().some((bot) => bot.id === row.bot_id)) {
+          if (!runtime.parts.bots.records.list().some((bot) => bot.id === row.bot_id)) {
             throw new OrchestrationError('bot_not_found', 'The bot this ask was for is gone.')
           }
           // Reheld on switch off, declined, or settled before commit: roll back this delivery atomically.
@@ -103,7 +100,7 @@ async function admit(runtime: OrcaRuntimeService, row: PairedServerAskRow): Prom
       // Only an agent's bot takes these; anything else is declined.
       decline()
     } else {
-      runtime.notifyBotsChanged({ kinds: ['chats'], botIds: [row.bot_id] })
+      runtime.parts.bots.notifyBotsChanged({ kinds: ['chats'], botIds: [row.bot_id] })
     }
   } catch (error) {
     if (error instanceof AskNoLongerAdmitted) {
@@ -129,7 +126,7 @@ export async function admitPairedServerAsks(
   runtime: OrcaRuntimeService,
   environmentId?: string
 ): Promise<void> {
-  const db = runtime.getOrchestrationDb()
+  const db = runtime.parts.orchestration.getOrchestrationDb()
   for (const row of listPairedServerAsks(db, { state: 'admit', environmentId })) {
     if (admitting.has(row.message_id)) {
       continue

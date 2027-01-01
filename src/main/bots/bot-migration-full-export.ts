@@ -8,8 +8,8 @@ import type { Bot } from '../../shared/bot-types'
 import type { BotFullExportResult } from '../../shared/bots/bot-migration-full'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { isBotBackgroundRun } from './automations/bot-background-run-records'
-import { botTurns } from './bot-automation-sessions'
-import { botHomeFolder } from './bot-home'
+import { botTurns } from './runs/bot-automation-sessions'
+import { botHomeFolder } from './workspaces/bot-home'
 import { rewoundCodexThreads } from './bot-migration-full-codex'
 import {
   botFullExportRecordEntries,
@@ -142,7 +142,7 @@ export async function exportFullBot(
     }
   }
   const carriedChats = new Set(transcripts.map((chat) => chat.sessionId))
-  const all = runtime.requireStore().listAutomations?.() ?? []
+  const all = runtime.parts.host.requireStore().listAutomations?.() ?? []
   const automations = all.map((automation) => ({
     id: automation.id,
     ...botMoveAutomations([automation], bot.id)
@@ -157,14 +157,15 @@ export async function exportFullBot(
     automations: automations.flatMap(({ id, carried }) =>
       carried.map((entry) => ({ id, carried: entry }))
     ),
-    lookAround: botMoveLookAround(runtime.lookAround.get(bot.id)),
-    items: await runtime.botItems.store().exportMoveRows(bot.id),
-    work: await runtime.botWork.moveStore().exportMoveRows(bot.id),
+    lookAround: botMoveLookAround(runtime.parts.bots.lookAround.get(bot.id)),
+    items: await runtime.parts.bots.botItems.store().exportMoveRows(bot.id),
+    work: await runtime.parts.bots.botWork.moveStore().exportMoveRows(bot.id),
     leftOut: [
       ...ownChats
         .filter(
           (record) =>
-            !carriedChats.has(record.sessionId) && !isBotBackgroundRun(runtime.lookAround, record)
+            !carriedChats.has(record.sessionId) &&
+            !isBotBackgroundRun(runtime.parts.bots.lookAround, record)
         )
         .map(
           (record) =>

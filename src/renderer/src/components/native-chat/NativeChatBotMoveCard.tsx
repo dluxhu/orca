@@ -11,9 +11,9 @@ import { useCardBot } from '@/lib/bot-catalog'
 import { callBotRpc } from '@/lib/bot-hosts'
 import { botMoveSetupKind, type BotMoveCard } from '../../../../shared/bots/bot-move-card'
 import type { Bot } from '../../../../shared/bot-types'
-import { openBotConnectorsTab, openBotSettings } from '../bots/bot-settings-open'
+import { openBotConnectorsTab, openBotSettings } from '@/lib/bots/settings/bot-settings-open'
 import type { BotMoveOwnerActionParams } from '../../../../shared/bots/bot-move-params'
-import { botErrorMessage } from '../bots/bot-presentation'
+import { botErrorMessage } from '../bots/core/bot-presentation'
 import {
   NativeChatCardActions,
   NativeChatCardAvatar,

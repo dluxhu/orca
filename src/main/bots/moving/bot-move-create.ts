@@ -5,7 +5,7 @@ import type { BotCreateParams } from '../../../shared/rpc-contract/bots-params'
 import type { BotMoveFromParams } from '../../../shared/bots/bot-move-params'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { InvalidArgumentError } from '../../runtime/rpc/core'
-import { runtimeBotChats } from '../bot-chat-session'
+import { runtimeBotChats } from '../chats/bot-chat-session'
 import { registerMovingBot } from './bot-move-target'
 import { botMoveInbox, botMoveTargetDeps } from './bot-move-target-runtime'
 import { botMoveNewTurn } from './bot-move-texts'
@@ -25,7 +25,7 @@ export async function createMovingBot(
     botMoveTargetDeps(runtime),
     { ...fromMove, sourceDevice: pairedDeviceId, peer: fromMove.sourceName },
     async (move) => {
-      const made = await runtime.bots.create(params, {
+      const made = await runtime.parts.bots.records.create(params, {
         paused: true,
         move,
         // Its soul and memory come in the package, so first-run setup never runs.
@@ -41,7 +41,7 @@ export async function createMovingBot(
         return made
       }
       try {
-        return await runtime.bots.update(made.id, {
+        return await runtime.parts.bots.records.update(made.id, {
           members: settings.members,
           notifications: settings.notifications,
           ...(settings.lookAround ? { lookAround: settings.lookAround } : {}),
@@ -49,7 +49,9 @@ export async function createMovingBot(
           ...(settings.itemsStale !== undefined ? { itemsStale: settings.itemsStale } : {})
         })
       } catch (error) {
-        await runtime.bots.delete({ botId: made.id, deleteFolder: true }).catch(() => undefined)
+        await runtime.parts.bots.records
+          .delete({ botId: made.id, deleteFolder: true })
+          .catch(() => undefined)
         throw error
       }
     }

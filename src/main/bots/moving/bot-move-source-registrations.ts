@@ -7,7 +7,7 @@ import { botMoveLookAround } from './bot-move-look-around'
 import type { BotMovePackageEntry } from './bot-move-package'
 
 export function readBotMoveAutomations(runtime: OrcaRuntimeService, bot: Bot) {
-  return botMoveAutomations(runtime.requireStore().listAutomations?.() ?? [], bot.id)
+  return botMoveAutomations(runtime.parts.host.requireStore().listAutomations?.() ?? [], bot.id)
 }
 
 export function botMoveRegistrationEntries(
@@ -22,7 +22,7 @@ export function botMoveRegistrationEntries(
     },
     {
       path: 'record/look-around.json',
-      bytes: json(botMoveLookAround(runtime.lookAround.get(bot.id)))
+      bytes: json(botMoveLookAround(runtime.parts.bots.lookAround.get(bot.id)))
     }
   ]
 }

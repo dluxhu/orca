@@ -2,7 +2,7 @@
 import { stubBots } from '../../../component-fixtures/fixture-bots'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import type { Bot } from '../../../../../shared/bot-types'
-import { BotSidebarNewMenu } from '../BotSidebarNewMenu'
+import { BotSidebarNewMenu } from '../sidebar/BotSidebarNewMenu'
 import { BotExportDialog } from './BotExportDialog'
 import { BotImportFileDialog } from './BotImportFileDialog'
 

@@ -12,9 +12,9 @@ import {
 } from '../../../../shared/bots/bot-move-params'
 import { botMoveCardBody, type BotMoveCard } from '../../../../shared/bots/bot-move-card'
 import { getStructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-registry'
-import { refuseBotGroupRoomCard } from '../../../bots/bot-group-session-access'
-import { botOfSession } from '../../../bots/bot-session-tabs'
-import { runtimeBotChats } from '../../../bots/bot-chat-session'
+import { refuseBotGroupRoomCard } from '../../../bots/groups/bot-group-session-access'
+import { botOfSession } from '../../../bots/chats/bot-session-tabs'
+import { runtimeBotChats } from '../../../bots/chats/bot-chat-session'
 import { cancelBotMove, packBotMove, startBotMove } from '../../../bots/moving/bot-move-flow'
 import {
   answerBotMovePeer,
@@ -33,7 +33,7 @@ import { forgetSentPackage, readSentPackage } from '../../../bots/moving/bot-mov
 import { carryBotMoveOverOrca } from '../../../bots/moving/bot-move-orca-carry'
 import { BOT_MOVE_READ_METHOD, botMovePeerStep, botMoveProposal } from './bots-move-reads'
 import type { OrcaRuntimeService } from '../../orca-runtime'
-import { ownerOnly } from './bots-caller-gates'
+import { ownerOnly } from './bots/access/caller-gates'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 
 function namedBot(
@@ -41,12 +41,12 @@ function namedBot(
   name: string | undefined,
   callerSessionId?: string
 ): Bot {
-  const bots = runtime.bots.list()
+  const bots = runtime.parts.bots.records.list()
   const key = name?.trim().toLowerCase()
   const bot = key
     ? bots.find((entry) => entry.id === name || entry.name.toLowerCase() === key)
     : callerSessionId
-      ? botOfSession(runtime.bots, callerSessionId)
+      ? botOfSession(runtime.parts.bots.records, callerSessionId)
       : null
   if (!bot) {
     throw new InvalidArgumentError(
@@ -60,7 +60,7 @@ function namedBot(
 function callingBot(context: RpcContext, callerSessionId: string): Bot {
   const bot =
     context.pairedDeviceId === undefined
-      ? botOfSession(context.runtime.bots, callerSessionId)
+      ? botOfSession(context.runtime.parts.bots.records, callerSessionId)
       : null
   if (!bot) {
     throw new InvalidArgumentError("Run this from a bot's chat.")
@@ -94,9 +94,10 @@ export const BOT_MOVE_METHODS = [
     name: 'bots.move.propose',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: BotMovePropose,
     handler: async ({ bot: name, callerSessionId, to }, { runtime }) => {
-      runtime.bots.assertEnabled()
+      runtime.parts.bots.records.assertEnabled()
       const bot = namedBot(runtime, name, callerSessionId)
       const proposal = await botMoveProposal(runtime, bot, to)
       if (proposal.blockers.length > 0) {
@@ -123,10 +124,11 @@ export const BOT_MOVE_METHODS = [
     name: 'bots.move.owner',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: BotMoveOwnerAction,
     handler: async (params, context) => {
       const { runtime } = context
-      runtime.bots.assertEnabled()
+      runtime.parts.bots.records.assertEnabled()
       ownerOnly(context, 'Only your owner moves a bot, on the card in its chat.')
       switch (params.action) {
         case 'start': {
@@ -164,7 +166,7 @@ export const BOT_MOVE_METHODS = [
         case 'unpack':
           return { bot: await unpackBotMove(botMoveTargetDeps(runtime), params) }
         case 'keep-old': {
-          const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
+          const bot = runtime.parts.bots.records.list().find((entry) => entry.id === params.botId)
           // Cleanup first, and only once the new bot is unpacked (until then its package may still be
           // on the way): a failed cleanup leaves Keep to press again.
           if (bot?.move?.role !== 'old') {
@@ -177,7 +179,7 @@ export const BOT_MOVE_METHODS = [
           }
           await forgetSentPackage(bot.move.id)
           return {
-            bot: await runtime.bots.update(params.botId, (current) => ({
+            bot: await runtime.parts.bots.records.update(params.botId, (current) => ({
               move: nextBotMove(current.move, { kind: 'keep' }) ?? null
             }))
           }
@@ -189,10 +191,11 @@ export const BOT_MOVE_METHODS = [
     name: 'bots.move.step',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: BotMoveStep,
     handler: async (params, context) => {
       const { runtime } = context
-      runtime.bots.assertEnabled()
+      runtime.parts.bots.records.assertEnabled()
       const bot = callingBot(context, params.callerSessionId)
       const move = bot.move
       if (!move) {
@@ -254,9 +257,10 @@ export const BOT_MOVE_METHODS = [
     name: 'bots.move.peer',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: BotMovePeer,
     handler: async (params, context) => {
-      context.runtime.bots.assertEnabled()
+      context.runtime.parts.bots.records.assertEnabled()
       // Only the old computer's Orca, over its pairing: never an agent, never this computer's own CLI.
       if (!context.pairedDeviceId || isAgentRpcCaller(context.caller)) {
         throw new InvalidArgumentError('Only the computer that started a move changes it.')
