@@ -1,5 +1,5 @@
 import { PROTOCOL_VERSION } from '../../daemon/protocol/daemon-protocol-version'
-import { getVersionChannel, normalizeTagToVersion } from '../../../shared/updater/release-channel'
+import { getVersionChannel, normalizeTagToVersion } from '#shared/updater/release-channel'
 import { compareVersions } from './updater-fallback'
 import {
   getPlatformManifestStatus,
