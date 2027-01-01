@@ -1,14 +1,15 @@
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, expect, it, vi } from 'vitest'
 import { nativeChatBackgroundIdleStopMs } from '../../../../shared/native-chat/settings/native-chat-idle-stop'
 import {
   createRestTestRig,
-  foundRestTestChat,
   REST_TEST_CALLER,
   restTestSend,
-  sweepOnce,
   type RestTestRig
 } from '../host/testing/structured-agent-session-rest-test-rig.test-fixture'
-import { HOST_TEST_SESSION as SESSION } from '../host/testing/structured-agent-session-host-test-data.test-fixture'
+import {
+  hostTestAttachParams,
+  HOST_TEST_SESSION as SESSION
+} from '../host/testing/structured-agent-session-host-test-data.test-fixture'
 
 // A chat with no tab (a bot's background run, a worker) stops its agent after the shorter
 // background window; a Home Chat and a chat with work owed keep theirs; the next send resumes.
@@ -17,6 +18,18 @@ const settings = { nativeChatIdleStopMinutes: 30, nativeChatBackgroundIdleStopMi
 let rig: RestTestRig
 
 afterEach(() => rig.dispose())
+
+const sweepOnce = () => rig.host.collaboratorsForTests().lifetime.idleSweep.tick()
+
+async function foundChat(): Promise<void> {
+  const attached = await rig.host.attach(REST_TEST_CALLER, hostTestAttachParams(null))
+  if (!attached.ok) {
+    throw new Error(`attach refused: ${attached.refusal.code}`)
+  }
+  const sent = await rig.host.send(REST_TEST_CALLER, restTestSend('hello', attached.fence))
+  expect(sent).toMatchObject({ ok: true })
+  await vi.waitFor(() => expect(rig.adapter.dispatch).toHaveBeenCalled())
+}
 
 async function idleBackgroundChat(
   homeChats: Parameters<typeof nativeChatBackgroundIdleStopMs>[1] = [],
@@ -32,11 +45,11 @@ async function idleBackgroundChat(
         nativeChatBackgroundIdleStopMs(settings, homeChats, sessionId)
     }
   })
-  await foundRestTestChat(rig)
+  await foundChat()
   await rig.store.setSessionTabVisibility(SESSION, false, undefined, { background: true })
   expect(rig.store.isSessionInBackground(SESSION)).toBe(true)
   // A sweep with no idle time stops nothing and lets the founding send's writes land.
-  await sweepOnce(rig.host)
+  await sweepOnce()
   expect(running()).toBeDefined()
 }
 
@@ -46,7 +59,7 @@ const running = () => rig.host.collaboratorsForTests().sessions.get(SESSION)?.ch
 function idleFor(minutes: number): Promise<void> {
   const sessions = rig.host.collaboratorsForTests().sessions
   rig.clock.now = (sessions.lastActivityAt(SESSION) ?? rig.clock.now) + minutes * MINUTE
-  return sweepOnce(rig.host)
+  return sweepOnce()
 }
 
 it('stops a finished background chat after its window and resumes it on the next send', async () => {

@@ -1,4 +1,4 @@
-import { botHomes } from '../../bots/bot-home-of'
+import { botHomes } from '../../bots/chats/bot-home-of'
 
 export type NativeChatIdleStopSettings = {
   /** Minutes a chat sits idle before Orca stops its agent process; 0 never stops it. */
