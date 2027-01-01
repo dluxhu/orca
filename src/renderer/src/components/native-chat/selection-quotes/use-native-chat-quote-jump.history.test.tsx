@@ -76,6 +76,7 @@ function Transcript({
     subagentId: null,
     transcriptKey: CHAT,
     session: { agent: 'claude', sessionId: 'session-1', readPhase: 'ready', returnToLive: none },
+    catchUp: null,
     isVisible: true,
     loadEarlier,
     holdHistory: spies.holdHistory,

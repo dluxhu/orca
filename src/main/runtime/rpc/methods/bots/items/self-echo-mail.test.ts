@@ -163,7 +163,7 @@ async function createRig() {
         isSessionTabRetired: () => false
       },
       turnContext: {
-        mentions: async (_sessionId, message) =>
+        mentions: async (_sessionId: string, message: Parameters<typeof messageWords>[0]) =>
           botMentionContext(
             mentionedBots(messageWords(message), [
               { ...bot, paused: false },
