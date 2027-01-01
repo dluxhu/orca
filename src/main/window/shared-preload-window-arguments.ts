@@ -12,6 +12,7 @@ import {
 import { formatSystemHourCycleArgument } from '#shared/i18n/system-hour-cycle'
 import { mainProcessState as state } from '../startup/main-process-state'
 import { wslHostsWindowArguments } from '../wsl/host-lifecycle/wsl-host-gate'
+import { appProfileWindowArguments } from '../app-profiles/app-profile-window-arguments'
 import { readSystemHourCycle } from './desktop-integration/system-hour-cycle'
 
 /** Argv every window on the shared preload needs from birth; the sandboxed renderer can read neither env nor disk. */
@@ -19,6 +20,7 @@ export function sharedPreloadWindowArguments(fullWindow = false, dashboard = fal
   const backend = isDesktopCoreOwnerBackend() && !state.isServeMode
   const hourCycle = readSystemHourCycle()
   return [
+    ...appProfileWindowArguments(),
     ...wslHostsWindowArguments(),
     ...(hourCycle ? [formatSystemHourCycleArgument(hourCycle)] : []),
     ...(backend ? [BACKEND_OWNER_ARGUMENT] : []),

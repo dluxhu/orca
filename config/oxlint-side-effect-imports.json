@@ -33,6 +33,7 @@
               "**/react-devtools-commit-hook-shim",
               "**/workspace-emoji-shortcode-dataset-eager",
               "**/packaged-cli-interpreter",
+              "**/orcad-app-profile-env",
               "**/mcp-host-list-epoch-sync",
               "**/pane-terminal-output-drain",
               "**/orchestration-db",
