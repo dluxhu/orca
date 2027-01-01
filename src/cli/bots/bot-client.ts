@@ -32,6 +32,7 @@ type HostBot = Bot &
   Pick<
     BotConnectors,
     | 'webhooks'
+    | 'webhooksLocal'
     | 'cloudSignedOut'
     | 'signInServer'
     | 'githubEvents2'
@@ -58,6 +59,7 @@ export async function findBot(
   return {
     ...bot,
     webhooks: result.webhooks,
+    webhooksLocal: result.webhooksLocal === true,
     threadReplies: result.threadReplies,
     githubEvents2: result.githubEvents2 === true,
     githubWorkflows: result.githubWorkflows === true,

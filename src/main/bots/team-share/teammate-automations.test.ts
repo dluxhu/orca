@@ -71,6 +71,7 @@ function host(member: boolean) {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a save asks only these of the webhooks.
   automations.webhooks.set({
     advertised: () => true,
+    local: () => false,
     signedOut: () => false,
     settle: mint,
     saved: () => {}

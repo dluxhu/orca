@@ -27,6 +27,7 @@ import {
   DEFAULT_TERMINAL_THEME_LIGHT,
   TERMINAL_THEME_NAME_MAX_LENGTH
 } from '../terminal-themes/terminal-theme-defaults'
+import { LOCAL_WEBHOOK_HOST_SETTINGS } from '../webhooks/local-webhook-host-settings'
 import { customAcpAgentsSchema } from '../acp/custom-acp-agents'
 import { customCliAgentsSchema } from '../agent-launch/custom-cli-agents'
 
@@ -221,7 +222,8 @@ const HOST_OWNED_SETTINGS = {
   experimentalShallowCloneRepack: hostSwitch(false),
   giteaApiBaseUrl: hostSetting(() => z.string().nullable(), null),
   customAcpAgents: hostSetting(() => customAcpAgentsSchema, []),
-  customCliAgents: hostSetting(() => customCliAgentsSchema, [])
+  customCliAgents: hostSetting(() => customCliAgentsSchema, []),
+  ...LOCAL_WEBHOOK_HOST_SETTINGS
 } satisfies {
   [K in keyof GlobalSettings]?: HostSetting<z.ZodType<Exclude<GlobalSettings[K], undefined>>>
 }
