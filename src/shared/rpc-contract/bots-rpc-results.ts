@@ -21,6 +21,7 @@ import type { BotItemActivityMark } from '../bots/items/bot-item-activity-marks'
 import type { BotItemShown } from '../bots/items/bot-item-question-view'
 import type { BotItemsListRead } from '../bots/items/bot-item-schema'
 import type { BotItem, BotItemEvent, BotItemStatus } from '../bots/items/bot-items'
+import type { BotMovePreview, BotMoveServer, BotMoveStatus } from '../bots/bot-move-view'
 import type { BotAskRow } from '../bots/needs-you/bot-ask-row'
 import type { BotActivityRead } from '../bots/work/bot-activity-schema'
 import type { BotWorkListResult } from '../bots/work/bot-work-list'
@@ -246,6 +247,8 @@ export type BotRpcResults = {
   'bots.memory.forget': { forgot: boolean }
   'bots.memory.history': { rows: BotMemoryHistoryView[] }
   'bots.memory.undo': { undone: boolean }
+  'bots.move.owner': { bot: Bot | null } | { path: string; bytes: number } | { bytes: number }
+  'bots.move.read': { servers: BotMoveServer[] } | BotMovePreview | BotMoveStatus
   'bots.offer.abandon': BotRemoteOfferReceipt
   'bots.offer.answer': { sent: boolean }
   'bots.offer.create': BotRemoteOfferReceipt
