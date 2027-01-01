@@ -61,13 +61,16 @@
 1 src/main/app-profiles/app-profile-dock-icon.ts # app profiles (fork): getAppProfile, memoized before ready
 4 src/main/app-profiles/app-profile-missing-icon.ts # app profiles (fork): once at ready; getAppProfile and ownDockIcon cache their first read, runCli is async
 1 src/main/app-profiles/app-profile-refresh.ts # app profiles (fork): holdProfileKeychain, the lock of the one-shot profile start before ready
+2 src/main/app-profiles/app-profile-reopen.ts # app profiles (fork): once after an update or a failed install, only when profile apps were closed: small local file reads, and one spawn per app that ran without a window; launchctl and ps run async (sign-off: fork tech lead (bot), 2026-12-30)
 1 src/main/app-profiles/app-profile-serve-network.ts # app profiles (fork): getAppProfile, memoized, once when the serve runtime starts
-4 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready: the runtime pid and the LaunchAgent check; app profiles (fork): the one-shot profile start before ready: the runtime pid and the LaunchAgent check, and whether a serve waits
-7 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start; +1 the refresh and the Keychain handoff in one call (prepareProfileApp); app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start
-2 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed, once when the store loads at ready; app profiles (fork): the settings seed and the missing-icon check, once when the store loads at ready
+4 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready: the runtime pid and the LaunchAgent check, and whether a serve waits
+8 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start; +2 the default app's serve start (item 82), one runtime file read (Tech Lead sign-off, 2026-12-05); +1 the refresh and the Keychain handoff in one call (prepareProfileApp); +1 waitingServePid, so that a second serve leaves a waiting one alone; +1 isServeStartAfterUpdate, once when the default app's own serve starts (sign-off: fork tech lead (bot), 2026-12-30)
+2 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed and the missing-icon check, once when the store loads at ready
+8 src/main/app-profiles/app-profile-update.ts # app profiles (fork): the update check and the restart of each profile, a user action or once every 24 hours
 1 src/main/app-profiles/app-profile-window-arguments.ts # app profiles (fork): getAppProfile, memoized before ready
-12 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile reads Info.plist and the marker once, memoized, before ready; app profiles (fork): getAppProfile reads Info.plist and the marker and checks the folder once, memoized, before ready; app profiles (fork): getAppProfile and isProfileManagerApp read Info.plist and the marker once, memoized, before ready
+12 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile and isProfileManagerApp read Info.plist and the marker once, memoized, before ready
 6 src/main/app-profiles/profile-manager-app.ts # app profiles (fork): the Profile Manager app's start, before ready: getAppProfile and the Info.plist read, memoized
+1 src/main/app-profiles/profile-manager-argv.ts # app profiles (fork): the update check that an argument asks for, once at start
 3 src/main/app-profiles/profile-manager-cli.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child
 1 src/main/app-profiles/profile-manager-icon.ts # app profiles (fork): runCli runs the CLI as an async child; its env reads getAppProfile, memoized before ready
 1 src/main/app-profiles/profile-manager-serve.ts # app profiles (fork): Start in background, a user action, runs startProfileServe (one launchctl or one spawn)
@@ -1605,8 +1608,10 @@
 1 src/main/updater/checks/update-check-run.ts # call moved unchanged from lifecycle/updater-check-state.ts
 1 src/main/updater/install/install-handoff.ts # call moved unchanged from lifecycle/updater-install-execution.ts
 1 src/main/updater/install/install-requests.ts # call moved unchanged from lifecycle/updater-remote-status.ts
+1 src/main/updater/install/mac-install-preflight.ts # app profiles (fork): closes the profiles that run, once before an install
 4 src/main/updater/install/update-installer.ts
 2 src/main/updater/lifecycle/main-window-updater.ts
+1 src/main/updater/lifecycle/team-update-rules.ts # app profiles (fork): whether profiles exist, a few times per update
 1 src/main/updater/lifecycle/updater-settings.ts # call moved unchanged from lifecycle/updater-remote-status.ts
 5 src/main/updater/lifecycle/updater-setup.ts # app profiles (fork): +1 getAppProfile, memoized before ready (a profile has no updater)
 1 src/main/updater/lifecycle/windows-update-install-directory.ts
@@ -1616,7 +1621,7 @@
 2 src/main/updater/linux-package/linux-update-package-type.ts
 1 src/main/updater/linux-package/updater-package-recovery.ts
 8 src/main/updater/mac-install/update-reopen-guard.ts # one-shot pre-ready macOS update-restart sentinel reads park.json, Info.plist, and ShipItState.plist
-8 src/main/updater/serve-update-handoff.ts
+9 src/main/updater/serve-update-handoff.ts # app profiles (fork): +1 the path check in isServeStartAfterUpdate, once per serve start (sign-off: fork tech lead (bot), 2026-12-30)
 1 src/main/updater/update-install-exit-watchdog.ts
 2 src/main/updater/updater-events.ts
 2 src/main/updater/windows-bridge-onehop/startup.ts # one-shot Windows signing-bridge startup/shutdown reusing resolveWindowsUpdateInstallDirectory and armUpdateInstallExitWatchdog (#66318)
@@ -1737,7 +1742,7 @@
 1 src/shared/agent-launch/plugins/opencode/opencode-startup-prompt-install.ts
 3 src/shared/agent-launch/plugins/opencode/opencode-tui-config-registration.ts
 9 src/shared/agent-launch/plugins/opencode/opencode-tui-plugin-install.ts
-6 src/shared/app-profiles/app-profile-paths.ts # app profiles (fork): marker reads at start; registry and app id reads in the CLI, and once when a serve starts
+7 src/shared/app-profiles/app-profile-paths.ts # app profiles (fork): marker reads at start; registry and app id reads in the CLI, and once when a serve starts
 2 src/shared/file-write/windows-transient-lock-removal.ts # removeTreeSync repeats removeTreeKeepingLinkTargetsSync
 4 src/shared/plugins/declarative/testing/orca-testing.ts
 7 src/shared/remote-runtime/e2ee/node/remote-runtime-e2ee-v2-host-latch.ts

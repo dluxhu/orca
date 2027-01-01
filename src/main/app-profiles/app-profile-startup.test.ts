@@ -1,19 +1,46 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { setPath, setName, hasSwitch, profile } = vi.hoisted(() => ({
+const { setPath, setName, hasSwitch, profile, userData, reopenAfterUpdate } = vi.hoisted(() => ({
+  userData: { current: '' },
+  reopenAfterUpdate: vi.fn(async (_afterUpdate: Promise<boolean>) => {}),
   setPath: vi.fn(),
   setName: vi.fn(),
   hasSwitch: vi.fn(() => false),
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an initial value that the tests replace.
   profile: { current: null as null | { id: string; userDataPath: string } }
 }))
-vi.mock('electron', () => ({ app: { setPath, setName, commandLine: { hasSwitch } } }))
+vi.mock('electron', () => ({
+  app: {
+    setPath,
+    setName,
+    commandLine: { hasSwitch },
+    isPackaged: true,
+    getVersion: () => '1.4.323-dlux.5'
+  }
+}))
+vi.mock('../persistence/loading-store/user-data-path', () => ({
+  getCanonicalUserDataPath: () => userData.current
+}))
+vi.mock('./app-profile-update', () => ({ offerRestartAfterUpdate: () => {} }))
+vi.mock('./app-profile-reopen', () => ({ reopenAfterUpdate }))
 vi.mock('./app-profile', () => ({ getAppProfile: () => profile.current }))
 
-import { applyAppProfileSettingsSeed, configureAppProfileStartup } from './app-profile-startup'
+import {
+  applyAppProfileSettingsSeed,
+  configureAppProfileStartup,
+  endsProfileStart
+} from './app-profile-startup'
 import { serveServiceUnitOf } from '../../cli/app-profiles/app-profile-list'
 
 let home: string
@@ -154,5 +181,76 @@ describe('isDefaultAppOwnServe', () => {
     expect(isDefaultAppOwnServe({ XPC_SERVICE_NAME: 'com.example.orca-serve' })).toBe(false)
     expect(isDefaultAppOwnServe({ XPC_SERVICE_NAME: 'com.stablyai.orca.serve.abc123' })).toBe(false)
     expect(isDefaultAppOwnServe({ XPC_SERVICE_NAME: '0' })).toBe(false)
+  })
+})
+
+// The handoff file as 1.4.323-dlux.4 writes it: that version cannot change any more.
+describe('a start of the default app serve', () => {
+  const requested = {
+    schemaVersion: 1,
+    phase: 'install-requested',
+    fromVersion: '1.4.323-dlux.4',
+    targetVersion: '1.4.323-dlux.5',
+    servingPid: 4321
+  }
+  const NOW = Date.UTC(2027, 0, 1)
+  const appStarted = { ORCA_APP_STARTED_SERVE: '1' }
+  const loginJob = { XPC_SERVICE_NAME: 'com.stablyai.orca.serve' }
+
+  /** Whether the start follows an update; null: it does not even ask, so nothing can open. */
+  async function start(
+    env: Record<string, string>,
+    handoff: object | null,
+    { platform = 'darwin', ageMs = 0 } = {}
+  ): Promise<boolean | null> {
+    profile.current = null
+    userData.current = mkdtempSync(join(home, 'default-'))
+    const file = join(userData.current, 'serve-update-handoff.json')
+    if (handoff) {
+      writeFileSync(file, JSON.stringify(handoff))
+      const writtenAt = (NOW - ageMs) / 1000
+      utimesSync(file, writtenAt, writtenAt)
+    }
+    vi.stubEnv('XPC_SERVICE_NAME', '0')
+    vi.stubEnv('ORCA_APP_STARTED_SERVE', undefined)
+    vi.stubEnv('ORCA_SERVE_UPDATE_HANDOFF_PATH', file)
+    for (const [name, value] of Object.entries(env)) {
+      vi.stubEnv(name, value)
+    }
+    let result: boolean | null = null
+    const realPlatform = process.platform
+    Object.defineProperty(process, 'platform', { value: platform, configurable: true })
+    reopenAfterUpdate.mockClear()
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(NOW)
+    try {
+      expect(endsProfileStart(null, true)).toBe(false)
+      await vi.dynamicImportSettled()
+      const call = reopenAfterUpdate.mock.calls[0]
+      result = call ? await call[0] : null
+    } finally {
+      Object.defineProperty(process, 'platform', { value: realPlatform, configurable: true })
+      clock.mockRestore()
+    }
+    return result
+  }
+
+  it('follows an update when the old version was quit for it', async () => {
+    expect(await start(appStarted, requested)).toBe(true)
+    expect(await start(loginJob, requested)).toBe(true)
+  })
+
+  it('does not follow one after a restart, a crash, a failed update or a login', async () => {
+    expect(await start(appStarted, null)).toBe(false)
+    expect(await start(loginJob, null)).toBe(false)
+    expect(await start(appStarted, { ...requested, phase: 'failed', reason: 'crash' })).toBe(false)
+    expect(await start(appStarted, { ...requested, targetVersion: '1.4.323-dlux.6' })).toBe(false)
+    // An update that a shutdown cut short: the login start much later opens nothing.
+    expect(await start(loginJob, requested, { ageMs: 60 * 60_000 })).toBe(false)
+  })
+
+  it('opens nothing on Linux, or in a serve that the app did not start', async () => {
+    expect(await start(appStarted, requested, { platform: 'linux' })).toBeNull()
+    expect(await start({}, requested)).toBeNull()
+    expect(await start({ XPC_SERVICE_NAME: 'com.example.orca-serve' }, requested)).toBeNull()
   })
 })
