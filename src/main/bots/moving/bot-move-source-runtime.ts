@@ -2,7 +2,6 @@
 // the allowance that lets the new bot ask, and the package it packs into the move's outbox.
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
-import { hostname } from 'node:os'
 import { join } from 'node:path'
 import * as z from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
@@ -30,6 +29,7 @@ import { writeBotMovePackage, type BotMovePackageEntry } from './bot-move-packag
 import type { BotMoveChats } from './bot-move-chats'
 import { botMoveChecklist, type BotMoveFacts } from './bot-move-texts'
 import { botMoveChatJournalEntries } from './bot-move-chat-journal-runtime'
+import { botMoveChatRecordEntries } from './bot-move-history'
 import { botMoveRegistrationEntries, readBotMoveAutomations } from './bot-move-source-registrations'
 
 /** The row stores a package carries, at the schema version each is written in. */
@@ -37,11 +37,7 @@ export function botMoveRowSchemas(): Record<string, number> {
   return { items: BOT_ITEMS_MIGRATIONS.length, work: 1 }
 }
 
-export { botMoveFolder } from './bot-move-folders'
-
-export function botMoveSourceName(): string {
-  return hostname().replace(/\.local$/, '') || 'another computer'
-}
+export { botMoveFolder, botMoveSourceName } from './bot-move-folders'
 
 async function unpushedWorkspace(folder: string): Promise<boolean> {
   try {
@@ -230,7 +226,12 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
       // Already sent: offered again as it was, so a copy on its way still opens on arrival.
       // Packs run one at a time per bot, so a snapshot here is a stopped pack's: never kept.
       const snapshot = join(botMoveFolder(moveId), 'snapshot')
-      await rm(snapshot, { recursive: true, force: true })
+      const records = `${snapshot}-records`
+      const forget = async () => {
+        await rm(snapshot, { recursive: true, force: true })
+        await rm(records, { recursive: true, force: true })
+      }
+      await forget()
       const sent = await readSentPackage(moveId)
       if (sent) {
         return sent
@@ -238,7 +239,7 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
       try {
         return await packInto(snapshot)
       } finally {
-        await rm(snapshot, { recursive: true, force: true })
+        await forget()
       }
       async function packInto(snapshot: string) {
         const homePath = botHomeFolder(bot)
@@ -279,6 +280,10 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
           },
           ...home.entries,
           ...transcripts.flatMap((chat) => chat.files),
+          ...(await botMoveChatRecordEntries(runtime, transcripts, {
+            folder: records,
+            home: homePath
+          })),
           // An upload a move before already put in the home is in it once.
           ...(await botMoveChatJournalEntries(transcripts.map((chat) => chat.sessionId))).filter(
             (entry) => !home.entries.some((own) => own.path === entry.path)

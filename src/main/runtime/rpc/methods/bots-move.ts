@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import type { Bot } from '../../../../shared/bot-types'
 import { nextBotMove } from '../../../../shared/bots/bot-move'
 import {
+  BotMoveHistory,
   BotMoveOwnerAction,
   BotMovePeer,
   BotMovePropose,
@@ -30,6 +31,11 @@ import { botMoveInbox, botMoveTargetDeps } from '../../../bots/moving/bot-move-t
 import { botMoveOldTurn } from '../../../bots/moving/bot-move-texts'
 import { isAgentRpcCaller } from '../callers/rpc-caller-identity'
 import { forgetSentPackage, readSentPackage } from '../../../bots/moving/bot-move-sent-package'
+import {
+  packBotMoveHistory,
+  repairBotMoveHistory,
+  undoBotMoveHistory
+} from '../../../bots/moving/bot-move-history'
 import { carryBotMoveOverOrca } from '../../../bots/moving/bot-move-orca-carry'
 import { BOT_MOVE_READ_METHOD, botMovePeerStep, botMoveProposal } from './bots-move-reads'
 import type { OrcaRuntimeService } from '../../orca-runtime'
@@ -250,6 +256,31 @@ export const BOT_MOVE_METHODS = [
           const started = await unpackBotMove(botMoveTargetDeps(runtime), { botId: bot.id })
           return { started: started.id }
         }
+      }
+    }
+  }),
+  defineMethod({
+    name: 'bots.move.history',
+    permission: 'workspace',
+    share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
+    params: BotMoveHistory,
+    handler: async (params, context) => {
+      const { runtime } = context
+      runtime.parts.bots.records.assertEnabled()
+      // It reads and writes files on this computer by path.
+      if (context.pairedDeviceId !== undefined) {
+        throw new InvalidArgumentError('Run this on the computer the bot is on.')
+      }
+      const bot = namedBot(runtime, params.bot)
+      switch (params.action) {
+        case 'pack':
+          return await packBotMoveHistory(runtime, bot)
+        case 'check':
+        case 'apply':
+          return await repairBotMoveHistory(runtime, bot, { ...params, mode: params.action })
+        case 'undo':
+          return await undoBotMoveHistory(runtime, bot)
       }
     }
   }),

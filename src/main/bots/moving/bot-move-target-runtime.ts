@@ -15,7 +15,6 @@ import type { Bot } from '../../../shared/bot-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from '../workspaces/bot-home'
 import { closeBotSession, runtimeBotChats } from '../chats/bot-chat-session'
-import { BOT_AVATAR_FILE } from '../../../shared/bot-avatar'
 import {
   EMPTY_BOT_MOVE_UNPACKING,
   type BotMoveTargetDeps,
@@ -29,6 +28,7 @@ import { durableWriteTempPath, writeFileDurable } from '../../filesystem/durable
 import { BotMoveChatsSchema } from './bot-move-chats'
 import { publishBotMoveChat, unpublishBotMoveChat } from './bot-move-chat-publish'
 import { adoptBotMoveChat } from './bot-move-chat-adopt'
+import { layMovedChatRecords } from './bot-move-history'
 import { isCarriedBackgroundRun } from './bot-move-background-runs'
 import { botMoveInboxReceived, receiveBotMoveChunk } from './bot-move-orca-carry'
 import {
@@ -36,7 +36,7 @@ import {
   botMoveChatRootsHere,
   layKimiIndexLine
 } from './bot-move-chat-placements'
-import { resetBotMoveHome } from './bot-move-home'
+import { layBotMoveAvatar, resetBotMoveHome } from './bot-move-home'
 import { writeBotMoveNumbersNote } from './bot-move-numbers-note'
 import {
   layBotMoveRegistrations,
@@ -220,14 +220,7 @@ async function unpack(
     const latest = runtime.parts.bots.records.list().find((entry) => entry.id === bot.id) ?? bot
     await writeBotHome(localBotHomeFilesystem, home, latest)
     if (moveRecord.avatarUpload) {
-      const png = await readFile(join(home, BOT_AVATAR_FILE)).catch(() => null)
-      if (png) {
-        await runtime.parts.bots.records
-          .setAvatarImage(bot.id, png)
-          .catch((error: unknown) =>
-            console.warn('[bots] a moved bot kept its mascot: its picture was refused', error)
-          )
-      }
+      await layBotMoveAvatar(runtime, bot.id, home)
     }
     // The rows' new ids are recorded before they are written, so they can be taken back exactly.
     const newIds = botMoveNewRowIds(items.items, work)
@@ -238,6 +231,14 @@ async function unpack(
     const rekey = { ids, fallbackChatId, newIds, ownerBotId: moveRecord.botId }
     await runtime.parts.bots.botWork.moveStore().importMoveRows(work, rekey)
     const numbers = await runtime.parts.bots.botItems.store().importMoveRows(items, rekey)
+    await layMovedChatRecords(runtime, carried, {
+      staging,
+      newHome: home,
+      moveId: state.moveId,
+      source: state.sourceName,
+      ids: { ...newIds, ...ids },
+      numbers
+    })
     // In the home, so a failed unpack's reset takes it back with the rest.
     const numbersNote = await writeBotMoveNumbersNote(home, {
       source: state.sourceName,

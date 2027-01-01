@@ -10,6 +10,7 @@ import {
 } from '../ai-vault/search/ai-vault-search-contract'
 import { UsageCallParams } from '../backend/backend-service-contract'
 import {
+  BotMoveHistory,
   BotMoveOwnerAction,
   BotMovePeer,
   BotMovePropose,
@@ -1715,6 +1716,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.memory.forget': BotMemoryForget,
   'bots.memory.history': BotChat,
   'bots.memory.undo': BotMemoryUndo,
+  'bots.move.history': BotMoveHistory,
   'bots.move.owner': BotMoveOwnerAction,
   'bots.move.peer': BotMovePeer,
   'bots.move.propose': BotMovePropose,

@@ -4,7 +4,9 @@
 // stops the move, naming the file and line, as sharing does.
 import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import { BOT_AVATAR_FILE } from '../../../shared/bot-avatar'
 import type { Bot } from '../../../shared/bot-types'
+import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { localBotHomeFilesystem, writeBotHome } from '../workspaces/bot-home'
 import { scanBotText } from '../../../shared/bots/sharing/bot-text-scan'
 import type { BotMovePackageEntry } from './bot-move-package'
@@ -87,4 +89,20 @@ export async function resetBotMoveHome(bot: Bot, home: string): Promise<void> {
     }
   }
   await writeBotHome(localBotHomeFilesystem, home, bot)
+}
+
+/** Makes the picture in the moved home the bot's own; a refused one keeps its mascot. */
+export async function layBotMoveAvatar(
+  runtime: OrcaRuntimeService,
+  botId: string,
+  home: string
+): Promise<void> {
+  const png = await readFile(join(home, BOT_AVATAR_FILE)).catch(() => null)
+  if (png) {
+    await runtime.parts.bots.records
+      .setAvatarImage(botId, png)
+      .catch((error: unknown) =>
+        console.warn('[bots] a moved bot kept its mascot: its picture was refused', error)
+      )
+  }
 }

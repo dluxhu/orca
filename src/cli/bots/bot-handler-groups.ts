@@ -62,7 +62,9 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
       'bot move propose-channel',
       'bot move pack',
       'bot move carry',
-      'bot move unpack'
+      'bot move unpack',
+      'bot move pack-history',
+      'bot move repair-history'
     ],
     load: async () => (await import('./bot-move.js')).BOT_MOVE_HANDLERS
   },

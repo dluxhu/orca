@@ -460,6 +460,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'bots.memory.forget': CALLERS_1,
   'bots.memory.history': CALLERS_1,
   'bots.memory.undo': CALLERS_1,
+  'bots.move.history': CALLERS_0,
   'bots.move.owner': CALLERS_0,
   'bots.move.peer': CALLERS_0,
   'bots.move.propose': CALLERS_0,

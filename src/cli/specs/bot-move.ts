@@ -56,5 +56,28 @@ export const BOT_MOVE_COMMAND_SPECS: CommandSpec[] = [
     notes: [
       'The new bot runs it once the package is in its inbox (orca bot move status shows where). A package that fails its check is deleted; carry it again.'
     ]
+  },
+  {
+    path: ['bot', 'move', 'pack-history'],
+    summary:
+      'Pack the chat history of a bot that moved before moves carried it, on the old computer',
+    usage: 'orca bot move pack-history --bot <old bot> [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot'],
+    notes: [
+      'Reads only. It prints two files, the encrypted history and its key: carry both to the new computer, then run repair-history there. Delete both after.',
+      'Answers the old bot gave after its package went out stay out.'
+    ]
+  },
+  {
+    path: ['bot', 'move', 'repair-history'],
+    summary: "Show a moved bot's chats as they were on the old computer",
+    usage:
+      'orca bot move repair-history --bot <bot> (--file <path> --key-file <path> [--apply] | --undo) [--json]',
+    allowedFlags: [...GLOBAL_FLAGS, 'bot', 'file', 'key-file', 'apply', 'undo'],
+    booleanFlags: ['apply', 'undo'],
+    notes: [
+      'Without --apply it only says what would change. With it, each chat’s rebuilt part is saved, then replaced; everything since the move stays. --undo puts the saved part back.',
+      'A chat that is working, or whose records don’t match exactly, is left as it is, with the reason. --apply and --undo work from any terminal on this computer, an agent’s too, so tell your agents not to run them.'
+    ]
   }
 ]
