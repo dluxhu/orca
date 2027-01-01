@@ -9,10 +9,15 @@ import { launchRefusalWithoutEffects } from './agent-launch-create-refusal'
 
 function launch(refusal: AgentLaunchStructuredSessionRefusedError) {
   const createTerminalAgent = vi.fn(async () => ({ handle: 'term_1' }))
-  const runtime: AgentLaunchExecution['runtime'] = {
-    requireStore: () => ({ getSettings: () => ({ nativeChatProviders: EVERY_AGENT_CHAT }) }),
-    getStructuredAgentSessionCreateSupport: async () => ({ supported: true })
-  }
+  const runtime = {
+    parts: {
+      host: {
+        requireStore: () => ({ getSettings: () => ({ nativeChatProviders: EVERY_AGENT_CHAT }) })
+      },
+      chatHost: { getStructuredAgentSessionCreateSupport: async () => ({ supported: true }) }
+    }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a launch into an existing workspace reads only these runtime methods.
+  } as unknown as AgentLaunchExecution['runtime']
   const run = executeAgentLaunch({
     runtime,
     intent: {

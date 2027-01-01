@@ -12,12 +12,7 @@ import { RpcDispatcher } from '../../dispatcher'
 import { RuntimeRpcFailureError } from '../../../../../cli/runtime/connection/types'
 import { withCliAgentLaunchRecovery } from '../../../../../cli/agents/agent-launch-recovery'
 import type { RuntimeRpcFailure } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
-import {
-  methodNamed,
-  runtimeStub,
-  setAgentLaunchRecordStore,
-  STRUCTURED_PREFERENCE
-} from './agent-launch.test-fixture'
+import { EVERY_AGENT_CHAT } from '../../../../../shared/native-chat/every-agent-chat.test-fixture'
 
 vi.mock('../structured-sessions/creation/structured-agent-session-create', () => ({
   createStructuredAgentSessionForWorktree: async () => ({
@@ -27,7 +22,6 @@ vi.mock('../structured-sessions/creation/structured-agent-session-create', () =>
 }))
 
 const { AGENT_LAUNCH_METHODS } = await import('./agent-launch')
-const AGENT_LAUNCH_REPLAY = methodNamed(AGENT_LAUNCH_METHODS, 'agent.launchReplay')
 
 describe('an agent launch with an unknown outcome', () => {
   const OPERATION_ID = `${Date.now()}-000000000000000000000000000000ee`
@@ -37,35 +31,58 @@ describe('an agent launch with an unknown outcome', () => {
   beforeEach(async () => {
     directory = await mkdtemp(join(tmpdir(), 'orca-agent-launch-unknown-'))
     store = await openTestAgentSessionRecordStore(directory)
-    setAgentLaunchRecordStore(store)
   })
 
   afterEach(async () => {
-    setAgentLaunchRecordStore(null)
     await closeTestJournalHostDatabases()
     await rm(directory, { recursive: true, force: true })
   })
 
   it('keeps the unknown code and names the chat refusal in the message', async () => {
-    const runtime = runtimeStub({
-      settings: STRUCTURED_PREFERENCE,
-      createSupport: { supported: true }
-    })
+    const parts = {
+      browser: {
+        browserRpcRouting: {
+          routeToClientPages: async () => ({ handled: false }),
+          routeToDesktopBridge: async () => ({ handled: false })
+        }
+      },
+      host: {
+        getRuntimeId: () => 'runtime-1',
+        requireStore: () => ({ getSettings: () => ({ nativeChatProviders: EVERY_AGENT_CHAT }) }),
+        openAgentSessionRecordStore: async () => store,
+        openedAgentSessionRecordStore: () => store
+      },
+      catalog: {
+        showTerminalWorkspaceLaunchScope: async () => ({
+          id: 'wt-7',
+          path: '/tmp/wt-7',
+          connectionId: null,
+          repo: null,
+          folderWorkspace: null
+        })
+      },
+      layout: { answerLayoutWrite: async (run: () => Promise<object>) => run() },
+      tabs: { callerTabLists: { holderOf: async () => null } },
+      chatHost: {
+        ensureStructuredAgentSessionHost: async () => {},
+        getStructuredAgentSessionCreateSupport: async () => ({ supported: true })
+      }
+    }
     const dispatcher = new RpcDispatcher({
-      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the fixture implements every runtime method reached by agent.launch and dispatcher metadata.
-      runtime: { ...runtime, getRuntimeId: () => 'runtime-1' } as unknown as OrcaRuntimeService,
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a chat launch into an existing workspace reads only these runtime parts.
+      runtime: { parts } as unknown as OrcaRuntimeService,
       methods: AGENT_LAUNCH_METHODS
     })
     const response = await dispatcher.dispatch({
       id: 'request-1',
       authToken: 'token',
       method: 'agent.launchReplay',
-      params: AGENT_LAUNCH_REPLAY.params.parse({
+      params: {
         agent: 'claude',
         target: { kind: 'existing', worktree: 'id:wt-7' },
         surface: 'chat',
         operationId: OPERATION_ID
-      })
+      }
     })
 
     expect(response).toMatchObject({
