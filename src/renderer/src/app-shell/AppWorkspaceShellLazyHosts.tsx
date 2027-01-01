@@ -18,6 +18,7 @@ import { useSidebarResize } from '@/hooks/useSidebarResize'
 import { SidebarToggleIcon } from '@/components/icons/SidebarToggleIcon'
 import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
 import { useBotShareReceiveRequest } from '@/components/bots/sharing/bot-share-receive-open'
+import { useBotFileWindow } from '../components/bots/bot-files/bot-file-open'
 import { useHandToBotRequest } from '@/components/bots/hand-to-bot/hand-to-bot-open'
 import { useSendTaskToBotRequest } from '@/components/bots/send-to-bot/send-task-to-bot-open'
 import { SlackSetupMount } from '@/components/bots/slack/SlackSetupMount'
@@ -57,6 +58,16 @@ const SendTaskToBotFlow = lazy(() =>
   }))
 )
 const BotTemplatesDialog = lazy(() => import('../components/bots/templates/BotTemplatesDialog'))
+const BotExportDialog = lazy(() =>
+  import('../components/bots/bot-files/BotExportDialog').then((module) => ({
+    default: module.BotExportDialog
+  }))
+)
+const BotImportFileDialog = lazy(() =>
+  import('../components/bots/bot-files/BotImportFileDialog').then((module) => ({
+    default: module.BotImportFileDialog
+  }))
+)
 const BotShareReceiveFlow = lazy(() =>
   import('../components/bots/sharing/BotShareReceiveFlow').then((module) => ({
     default: module.BotShareReceiveFlow
@@ -82,6 +93,15 @@ function BotTemplatesMount(): React.JSX.Element | null {
   return open ? (
     <Suspense fallback={null}>
       <BotTemplatesDialog />
+    </Suspense>
+  ) : null
+}
+
+function BotFileMount(): React.JSX.Element | null {
+  const shown = useBotFileWindow()
+  return shown ? (
+    <Suspense fallback={null}>
+      {shown.kind === 'export' ? <BotExportDialog bot={shown.bot} /> : <BotImportFileDialog />}
     </Suspense>
   ) : null
 }
@@ -314,6 +334,7 @@ export const BotDialogMounts = memo(function BotDialogMounts(): React.JSX.Elemen
     <>
       <BotShareReceiveMount />
       <BotTemplatesMount />
+      <BotFileMount />
       <HandToBotMount />
       <SendTaskToBotMount />
       <SlackSetupMount />
