@@ -17,14 +17,14 @@ import { dirname, join } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Bot } from '../../shared/bot-types'
-import { asRuntime, makeBot } from './bot-finished-chat-close.test-fixture'
-import { localBotHomeFilesystem, writeBotHome } from './bot-home'
-import type { BotItemBotActor } from './bot-items-input'
-import { BotItemsStore } from './bot-items-store'
+import { asRuntime, makeBot } from './chats/bot-finished-chat-close.test-fixture'
+import { localBotHomeFilesystem, writeBotHome } from './workspaces/bot-home'
+import type { BotItemBotActor } from './items/bot-items-input'
+import { BotItemsStore } from './items/bot-items-store'
 import { packFullBot } from './bot-migration-full-export'
 import { importFullBot, type BotFullImportDeps } from './bot-migration-full-import'
 import { botFullExportRowSchemas } from './bot-migration-full-record'
-import { BotWorkStore } from './bot-work-store'
+import { BotWorkStore } from './work/bot-work-store'
 import { withKimiFolderHere } from './bot-migration-full-check'
 import type { BotMoveAutomation } from './moving/bot-move-automations'
 import { botMoveChatPlacements, layKimiIndexLine } from './moving/bot-move-chat-placements'
@@ -175,11 +175,9 @@ function computer(over: Partial<BotFullImportDeps['chats']> = {}) {
     homes: unknown[]
     updates: unknown[]
   } = { bots: [], chats: [], automations: [], homes: [], updates: [] }
+  const codexHome = { variable: 'CODEX_HOME', path: join(root, 'codex') }
   const runtime = asRuntime({
-    resolveStructuredAgentAccountHome: async () => ({
-      variable: 'CODEX_HOME',
-      path: join(root, 'codex')
-    })
+    parts: { chatHost: { resolveStructuredAgentAccountHome: async () => codexHome } }
   })
   const bot = () => ({ ...makeBot(), id: 'bot_new', name: 'Atlas', folder: 'atlas' })
   const deps: BotFullImportDeps = {

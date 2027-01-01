@@ -4,13 +4,13 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Automation } from '../../shared/automations/automation-definition'
 import type { Bot } from '../../shared/bot-types'
-import { BOT_TEXT_LEFT_OUT } from '../../shared/bots/bot-text-scan'
-import { generatedBotHomeFiles, localBotHomeFilesystem, writeBotHome } from './bot-home'
-import { BotItemsStore } from './bot-items-store'
+import { BOT_TEXT_LEFT_OUT } from '../../shared/bots/sharing/bot-text-scan'
+import { generatedBotHomeFiles, localBotHomeFilesystem, writeBotHome } from './workspaces/bot-home'
+import { BotItemsStore } from './items/bot-items-store'
 import { exportBotMigrationBundle } from './bot-migration-export'
 import { importBotMigrationBundle } from './bot-migration-import'
-import { readBotToolServers } from './bot-tools-file'
-import { botToolsPath } from './bot-tools-path'
+import { readBotToolServers } from './tools/bot-tools-file'
+import { botToolsPath } from './tools/bot-tools-path'
 
 const tempDirs: string[] = []
 
@@ -25,6 +25,7 @@ afterEach(async () => {
 })
 
 function makeSourceBot(overrides: Partial<Bot> = {}): Bot {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
   return {
     id: 'bot_source_host_id_123',
     name: 'Release Ranger',
@@ -50,6 +51,7 @@ function makeSourceBot(overrides: Partial<Bot> = {}): Bot {
 }
 
 function makeAutomation(overrides: Partial<Automation>): Automation {
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
   return {
     id: 'auto_src_1',
     name: 'Daily release check',
@@ -171,6 +173,7 @@ describe('Orca-to-Orca bot export & import', () => {
       makeAutomation({
         id: 'auto_event_slack',
         name: 'Slack alert responder',
+        // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
         on: [{ source: 'slack', event: 'message', place: 'slack:T123:C01234' } as never]
       }),
       makeAutomation({
@@ -575,6 +578,7 @@ describe('Orca-to-Orca bot export & import', () => {
         makeAutomation({
           id: 'auto_owner_dm',
           name: 'Owner DM digest',
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
           bot: { botId: sourceBot.id, runsIn: 'new', resultsTo: 'owner' as never }
         })
       ]

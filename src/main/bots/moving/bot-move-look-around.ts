@@ -3,8 +3,8 @@
 // The runs stay: their chats are on the old computer, and the new bot looks on its own schedule.
 import type * as z from 'zod'
 import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
-import { BotLookSchema } from '../bot-look-around-store'
-import type { BotLookState } from '../bot-look-around-state'
+import { BotLookSchema } from '../look-around/bot-look-around-store'
+import type { BotLookState } from '../look-around/bot-look-around-state'
 
 export const BotMoveLookAroundSchema = lazyZodSchema(() =>
   BotLookSchema.pick({ suggestions: true, dismissals: true, seenAt: true }).extend({

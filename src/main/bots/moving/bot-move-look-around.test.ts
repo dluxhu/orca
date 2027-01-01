@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { BotLookState } from '../bot-look-around-state'
+import type { BotLookState } from '../look-around/bot-look-around-state'
 import {
   BotMoveLookAroundSchema,
   botMoveLookAround,

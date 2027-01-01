@@ -52,6 +52,7 @@ export const BOT_MIGRATION_FULL_METHODS = [
     name: 'bots.import.file',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: BotImportFileParams,
     handler: async ({ path, ...options }, context) => {
       requireOwnComputer(context, 'import')
@@ -69,12 +70,13 @@ export const BOT_MIGRATION_FULL_METHODS = [
     name: 'bots.export.full',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: BotFullExportParams,
     handler: async ({ bot: selector, path, encrypt }, context) => {
       const { runtime } = context
-      runtime.bots.assertEnabled()
+      runtime.parts.bots.records.assertEnabled()
       requireOwnComputer(context, 'export')
-      const bots = runtime.bots.list()
+      const bots = runtime.parts.bots.records.list()
       const bot =
         bots.find((entry) => entry.id === selector) ??
         bots.find((entry) => entry.name.toLowerCase() === selector.toLowerCase())
@@ -89,10 +91,11 @@ export const BOT_MIGRATION_FULL_METHODS = [
     name: 'bots.import.full',
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: BotFullImportParams,
     handler: async (input, context) => {
       const { runtime } = context
-      runtime.bots.assertEnabled()
+      runtime.parts.bots.records.assertEnabled()
       requireOwnComputer(context, 'import')
       const [{ importFullBot }, { botFullImportDeps }] = await Promise.all([
         import('../../../bots/bot-migration-full-import'),
@@ -100,7 +103,7 @@ export const BOT_MIGRATION_FULL_METHODS = [
       ])
       const report = await importFullBot(botFullImportDeps(runtime), input)
       if (!report.dryRun) {
-        runtime.notifyMcpServersChanged?.()
+        runtime.parts.events.notifyMcpServersChanged()
       }
       return { report }
     }

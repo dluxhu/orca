@@ -5,10 +5,11 @@ import {
   type BotMigrationTool,
   type BotMigrationWarning
 } from '../../shared/bots/bot-migration-bundle'
-import { redactBotText } from '../../shared/bots/bot-text-scan'
+import { redactBotText } from '../../shared/bots/sharing/bot-text-scan'
+import { errorMessage } from '../../shared/errors/error-message'
 import { addSecretRequirement } from './bot-migration-export-files'
-import { botToolCredentialHeaderNames } from './bot-tool-credentials'
-import { readRawBotToolsSnapshot } from './bot-tools-snapshot'
+import { botToolCredentialHeaderNames } from './tools/bot-tool-credentials'
+import { readRawBotToolsSnapshot } from './tools/bot-tools-snapshot'
 
 const SECRET_ARG_FLAG =
   /^(?:--?(?:api[-_]?key|token|access[-_]?token|auth[-_]?token|secret|password|passwd|pwd|bearer|credential|key)|-k)$/i
@@ -25,7 +26,7 @@ export async function exportMigrationTools(
     warnings.push({
       kind: 'tool',
       name: 'mcp-tools',
-      reason: `could not read MCP tool configuration: ${error instanceof Error ? error.message : String(error)}`
+      reason: `could not read MCP tool configuration: ${errorMessage(error)}`
     })
     return []
   }

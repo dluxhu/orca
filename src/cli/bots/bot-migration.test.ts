@@ -144,6 +144,7 @@ describe('bot export/import CLI handlers', () => {
     const outPath = join(dir, 'ranger.orca-bot.json.gz')
     const bundle = sampleBundle()
     const calls: { method: string; params: unknown }[] = []
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
     const client = {
       userDataPath: dir,
       call: vi.fn(async (method: string, params?: unknown) => {
@@ -205,6 +206,7 @@ describe('bot export/import CLI handlers', () => {
     const pairedFactory = vi.fn(() => ({ call: sourceCall }))
 
     vi.spyOn(process.stdout, 'write').mockImplementation(() => true)
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
     const handlers = createBotMigrationHandlers(pairedFactory as never)
 
     await handlers['bot import']({
@@ -214,6 +216,7 @@ describe('bot export/import CLI handlers', () => {
         ['dry-run', true]
       ]),
       cwd: dir,
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
       client: { userDataPath: dir, call: targetCall } as never,
       json: true
     })

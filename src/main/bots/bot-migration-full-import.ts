@@ -10,12 +10,12 @@ import {
   isUploadAvatar,
   MAX_BOT_AVATAR_BYTES
 } from '../../shared/bot-avatar'
-import { botLookAround } from '../../shared/bots/bot-look-around'
+import { botLookAround } from '../../shared/bots/look-around/bot-look-around'
 import type { BotFullImportReport } from '../../shared/bots/bot-migration-full'
 import { copyPath } from '../../shared/copy-path'
 import { errorMessage } from '../../shared/errors/error-message'
-import type { BotController } from './bot-controller'
-import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from './bot-home'
+import type { BotController } from './core/bot-controller'
+import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from './workspaces/bot-home'
 import {
   bringFullImportChat,
   ConversationAlreadyHere,

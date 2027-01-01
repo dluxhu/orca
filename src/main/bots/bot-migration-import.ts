@@ -13,9 +13,10 @@ import {
   type BotMigrationImportReport,
   type BotMigrationSkippedEntry
 } from '../../shared/bots/bot-migration-bundle'
-import type { BotController } from './bot-controller'
-import { botHomeFolder } from './bot-home'
-import type { BotItemsStore } from './bot-items-store'
+import { errorMessage } from '../../shared/errors/error-message'
+import type { BotController } from './core/bot-controller'
+import { botHomeFolder } from './workspaces/bot-home'
+import type { BotItemsStore } from './items/bot-items-store'
 import {
   assertReimportStaysInHome,
   heldHomeFile,
@@ -27,7 +28,7 @@ import {
   readBotMigrationState
 } from './bot-migration-handoff-import'
 import { importMigrationAutomations, importMigrationOpenItems } from './bot-migration-import-items'
-import { changeBotToolServers } from './bot-tools-file'
+import { changeBotToolServers } from './tools/bot-tools-file'
 
 type MaybePromise<T> = T | Promise<T>
 
@@ -239,6 +240,7 @@ export async function importBotMigrationBundle(
 
     const migratedAutomationsResult = reimported
       ? {
+          // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: types an empty list.
           migratedAutomations: [] as BotMigrationImportReport['migrated']['automations'],
           bundleAutomationToTargetId: new Map<string, string>()
         }
@@ -310,9 +312,8 @@ export async function importBotMigrationBundle(
   } catch (error) {
     if (!reimported) {
       await deps.bots.delete({ botId: bot.id, deleteFolder: true }).catch((cleanup: unknown) => {
-        const why = (value: unknown) => (value instanceof Error ? value.message : String(value))
         throw new Error(
-          `${why(error)} Orca couldn't remove the partly imported bot "${bot.name}" (${why(cleanup)}).`,
+          `${errorMessage(error)} Orca couldn't remove the partly imported bot "${bot.name}" (${errorMessage(cleanup)}).`,
           { cause: error }
         )
       })
