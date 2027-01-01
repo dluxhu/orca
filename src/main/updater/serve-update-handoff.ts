@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { readFile, stat } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 import { BROWSER_SIDECAR_OWNER_ENV } from '#shared/browser/runtime/browser-sidecar-lifetime'
 import { app } from 'electron'
@@ -64,6 +65,31 @@ export function requestServeUpdateHandoff(targetVersion: string): boolean {
     targetVersion,
     servingPid: process.pid
   })
+}
+
+/** The supervisor waits two minutes for the new version, so an older request is a left-over one. */
+const START_AFTER_UPDATE_MS = 10 * 60_000
+
+/**
+ * Fork patch (app profiles): true in the serve that starts from a just installed update. The old
+ * version wrote the handoff, and the supervisor removes it once this serve reports ready.
+ */
+export async function isServeStartAfterUpdate(): Promise<boolean> {
+  const handoffPath = getConfiguredHandoffPath()
+  if (!handoffPath) {
+    return false
+  }
+  try {
+    const [raw, { mtimeMs }] = await Promise.all([readFile(handoffPath, 'utf8'), stat(handoffPath)])
+    const state = parseServeUpdateHandoffState(JSON.parse(raw))
+    return (
+      state?.phase === 'install-requested' &&
+      state.targetVersion === app.getVersion() &&
+      Date.now() - mtimeMs < START_AFTER_UPDATE_MS
+    )
+  } catch {
+    return false
+  }
 }
 
 export function failServeUpdateHandoff(reason: string): void {

@@ -1,4 +1,5 @@
 import { app } from 'electron'
+import { hasAppProfiles } from '#shared/app-profiles/app-profile-paths'
 import { updaterCodedMessage } from '#shared/updater/updater-failure-copy'
 import type { UpdateCheckRun } from '../checks/update-check-run'
 import type { UpdateCheckSchedule } from '../checks/update-check-schedule'
@@ -61,7 +62,12 @@ export class TeamUpdateRules {
   }
 
   defersMacStaging(): boolean {
-    return process.platform === 'darwin' && managesUpdates(this.updater.settings.teamPolicy())
+    // Fork patch (app profiles): Squirrel stages only at install, after the profile apps closed,
+    // so a plain quit of this app does not install under a running profile app.
+    return (
+      process.platform === 'darwin' &&
+      (managesUpdates(this.updater.settings.teamPolicy()) || hasAppProfiles())
+    )
   }
 
   /** Withdraws a version the policy does not allow; returns whether it did. */
