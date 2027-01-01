@@ -23,6 +23,7 @@ import {
   settleLaunchPromptDisposal,
   terminalPromptCreateInputs
 } from './agent-launch-prompt-delivery'
+import { isDefinitiveAgentSessionCreateRefusal } from '../../shared/agent-session/failures/agent-session-definitive-refusal'
 import {
   resolveAgentLaunchModeOnHost,
   type AgentLaunchModeSettlement,
@@ -38,6 +39,7 @@ import {
   legacyHostCreateResult
 } from './agent-launch-legacy-host'
 import {
+  AgentLaunchStructuredSessionRefusedError,
   assertTerminalLaunchAdmissible,
   terminalLaunchInputs,
   type AgentLaunchStructuredSurface,
@@ -50,10 +52,7 @@ import {
 } from './agent-launch-created-workspace'
 
 import { opening, type AgentLaunchOpening } from './agent-launch-opening'
-import {
-  isDefinitiveStructuredRefusal,
-  launchRefusalWithoutEffects
-} from './agent-launch-create-refusal'
+import { launchRefusalWithoutEffects } from './agent-launch-create-refusal'
 
 export type { AgentLaunchExecution } from './agent-launch-execution'
 
@@ -174,7 +173,17 @@ export async function openAgentLaunch(
     try {
       created = await createSurface(execution, placed, settled)
     } catch (error) {
-      if (settled.mode !== 'structured' || !isDefinitiveStructuredRefusal(error)) {
+      if (
+        settled.mode !== 'structured' ||
+        !(error instanceof AgentLaunchStructuredSessionRefusedError)
+      ) {
+        throw error
+      }
+      const namedChatRefused =
+        intent.target.kind === 'existing' &&
+        intent.surface === 'chat' &&
+        error.refusal.createAttemptRefusedBeforeCommit
+      if (namedChatRefused || !isDefinitiveAgentSessionCreateRefusal(error.code)) {
         throw launchRefusalWithoutEffects(error, intent.target.kind)
       }
       // Cancellation must prevent a fallback from starting a new agent and argv prompt.

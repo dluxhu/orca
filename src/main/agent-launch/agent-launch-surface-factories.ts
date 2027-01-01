@@ -10,8 +10,8 @@ import type {
   AgentLaunchPrompt,
   AgentLaunchMode
 } from '../../shared/agent-launch/contracts/agent-launch-intent'
+import type { AgentSessionWireRefusal } from '#shared/agent-session/failures/agent-session-wire-refusals'
 import type { StructuredAgentId } from '../../shared/agent-session/lifecycle/provider-handles/agent-session-provider-handle'
-import type { AgentSessionAnyRefusalDetails } from '../../shared/agent-session/failures/agent-session-refusal-details'
 import type { StructuredAgentSessionFirstMessage } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-create'
 import type { TuiAgent } from '../../shared/agent-launch/catalog/tui-agent'
 import type { SetupTrustMismatch } from '../../shared/worktree/create-types'
@@ -57,6 +57,8 @@ export type AgentLaunchSurfaceFactory = {
     viewMode?: 'terminal' | 'chat'
     /** Account routing overrides merged over the agent environment. */
     accountEnv?: Readonly<Record<string, string>>
+    /** Host-only: efforts this host's own listing offers this launch's model. */
+    listedEfforts?: readonly string[]
     /** The launch's caller gave up: the terminal does not spawn. */
     signal?: AbortSignal
   }): Promise<{
@@ -90,21 +92,18 @@ export type AgentLaunchStructuredSurface = {
   tabId?: string
 }
 
-/** Proves no session was committed, permitting terminal fallback. */
+/** A refusal of this attempt alone never authorizes a terminal fallback. */
 export class AgentLaunchStructuredSessionRefusedError extends Error {
   readonly code: string
 
   constructor(
-    code: string,
-    message: string,
+    readonly refusal: AgentSessionWireRefusal,
     /** Refused before attach: the create started nothing. */
-    readonly beforeCommit = false,
-    /** The refusal's reason and facts, such as the chat that holds the conversation. */
-    readonly details?: AgentSessionAnyRefusalDetails
+    readonly beforeCommit = refusal.createAttemptRefusedBeforeCommit === true
   ) {
-    super(message)
+    super(refusal.message)
     this.name = 'AgentLaunchStructuredSessionRefusedError'
-    this.code = code
+    this.code = refusal.code
   }
 }
 
@@ -129,6 +128,8 @@ export type AgentLaunchWorkspaceFactory = {
     options?: Readonly<Record<string, unknown>>
     /** Account routing overrides merged over the startup agent environment. */
     accountEnv?: Readonly<Record<string, string>>
+    /** Host-only: efforts this host's own listing offers this launch's model. */
+    listedEfforts?: readonly string[]
   }): Promise<{
     worktreeId: string
     /** Host-resolved root, available only after creation. */
@@ -188,13 +189,14 @@ export function assertTerminalLaunchAdmissible(
  *  workspace and the terminal of an existing one start the same agent. */
 export function terminalLaunchInputs(intent: AgentLaunchIntent) {
   return {
-    // Projected for this agent by each terminal builder, which keeps only what has a flag.
+    // Projected for this agent by each terminal builder, which keeps only what its terminal supports.
     options: terminalLaunchOptions(intent),
     // `null` is a value the caller meant, so this tests for absence rather than falsiness.
     ...(intent.agentArgs !== undefined ? { agentArgs: intent.agentArgs } : {}),
     ...(intent.cwd ? { cwd: intent.cwd } : {}),
     ...(intent.launchSource ? { launchSource: intent.launchSource } : {}),
     ...(intent.paneKey ? { paneKey: intent.paneKey } : {}),
-    ...(intent.accountEnv ? { accountEnv: intent.accountEnv } : {})
+    ...(intent.accountEnv ? { accountEnv: intent.accountEnv } : {}),
+    ...(intent.listedEfforts ? { listedEfforts: intent.listedEfforts } : {})
   }
 }

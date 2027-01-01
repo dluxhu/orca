@@ -9,6 +9,7 @@ vi.mock('../structured-sessions/creation/structured-agent-session-create', () =>
 
 import { agentLaunchSurfaceFactory } from './agent-launch-surfaces'
 import { launchRefusalWithoutEffects } from '../../../../agent-launch/agent-launch-create-refusal'
+import { AgentLaunchStructuredSessionRefusedError } from '../../../../agent-launch/agent-launch-surface-factories'
 import { mapRuntimeError } from '../../responses/rpc-response'
 
 describe('agent launch chat surface refusal', () => {
@@ -77,6 +78,9 @@ describe('agent launch chat surface refusal', () => {
     const refused = await agentLaunchSurfaceFactory(context)
       .createStructuredSession({ worktreeId: 'wt-1', agent: 'claude' })
       .catch((caught: unknown) => caught)
+    if (!(refused instanceof AgentLaunchStructuredSessionRefusedError)) {
+      throw refused
+    }
     const answer = mapRuntimeError(
       'request-1',
       { runtimeId: 'runtime-1' },
@@ -85,7 +89,7 @@ describe('agent launch chat surface refusal', () => {
     expect(answer.error).toEqual({
       code: 'agent_launch_surface_unavailable',
       message:
-        'Orca cannot open a structured agent chat for this workspace. (agent_session_ownership_unknown, conversationHeldElsewhere, held by chat claude_old)',
+        'Another chat is already working in this conversation. Open that chat to continue. (agent_session_ownership_unknown, conversationHeldElsewhere, held by chat claude_old)',
       data: {
         refusal: {
           code: 'agent_session_ownership_unknown',

@@ -34,8 +34,7 @@ describe('a chat create refused before attach', () => {
   it('fails the launch as one without effects and keeps the refusal message', async () => {
     const { run, createTerminalAgent } = launch(
       new AgentLaunchStructuredSessionRefusedError(
-        'agent_session_identity_required',
-        'Orca cannot find that conversation.',
+        { code: 'agent_session_identity_required', message: 'Orca cannot find that conversation.' },
         true
       )
     )
@@ -52,8 +51,7 @@ describe('a chat create refused before attach', () => {
 
   it('keeps an outcome unknown in a new workspace, which exists before the chat', () => {
     const refusal = new AgentLaunchStructuredSessionRefusedError(
-      'agent_session_identity_required',
-      'Orca cannot find that conversation.',
+      { code: 'agent_session_identity_required', message: 'Orca cannot find that conversation.' },
       true
     )
     const error = launchRefusalWithoutEffects(refusal, 'create-worktree')
@@ -65,7 +63,10 @@ describe('a chat create refused before attach', () => {
 
   it('keeps an outcome unknown when the refusal came after attach', async () => {
     const { run } = launch(
-      new AgentLaunchStructuredSessionRefusedError('agent_session_conflict', 'conflict')
+      new AgentLaunchStructuredSessionRefusedError({
+        code: 'agent_session_conflict',
+        message: 'conflict'
+      })
     )
     const error = await run.catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(AgentLaunchStructuredSessionRefusedError)

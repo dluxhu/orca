@@ -13,10 +13,10 @@ describe('the text of an unknown launch outcome', () => {
   })
 
   it('names only the code of a chat create refusal', () => {
-    const cause = new AgentLaunchStructuredSessionRefusedError(
-      'agent_session_conflict',
-      'host words at /Users/x'
-    )
+    const cause = new AgentLaunchStructuredSessionRefusedError({
+      code: 'agent_session_conflict',
+      message: 'host words at /Users/x'
+    })
     const text = passthroughMessage(new Error(UNKNOWN, { cause }), UNKNOWN)
     expect(text).toContain('agent_session_conflict')
     expect(text).not.toContain('/Users/x')
