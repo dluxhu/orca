@@ -9,6 +9,7 @@ import { getOptionalServeBind, resolveServeBindValue } from '../runtime/commands
 import { formatServeServiceInstall, formatServeServiceStatus } from './serve-service-format'
 import { resolveLaunchUserDataPath } from '../runtime/profile/launch-user-data-path'
 import { getPlatformUserDataPath } from '../runtime/profile/metadata'
+import { appProfileBundleIds, appProfileServiceEnv } from './serve-service-profile'
 import {
   clearServeSupervisorBrake,
   readServeSupervisorBrake
@@ -78,6 +79,7 @@ async function serviceSpec(
     refusePublic?: boolean
   }
 ): Promise<ServeServiceSpec> {
+  const userDataPath = resolveLaunchUserDataPath(deps.env)
   const systemdUnitDir =
     deps.platform === 'linux'
       ? await resolveSystemdServeUnitDirectory(deps.homeDir, deps.env.XDG_RUNTIME_DIR, deps.run)
@@ -87,7 +89,9 @@ async function serviceSpec(
     homeDir: deps.homeDir,
     systemdUnitDir,
     command: options.command,
-    userDataPath: resolveLaunchUserDataPath(deps.env),
+    userDataPath,
+    env: appProfileServiceEnv(userDataPath, deps.env),
+    associatedBundleIds: appProfileBundleIds(userDataPath),
     defaultUserDataPath: getPlatformUserDataPath(deps.platform, deps.homeDir),
     path: resolveServicePath(deps.env),
     port: options.port,
