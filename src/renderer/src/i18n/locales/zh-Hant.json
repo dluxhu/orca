@@ -443,6 +443,11 @@
       "startFailedDetail": "未刪除任何內容。請再試一次。"
     },
     "workspaceChangeNotSaved": "無法儲存變更。請再試一次。",
+    "drafts": {
+      "unsent": "未傳送的草稿",
+      "settingTitle": "標示未傳送的草稿",
+      "settingDescription": "在有未傳送草稿的聊天上顯示鉛筆圖示。收合的群組會為其中的聊天顯示。"
+    },
     "unified": {
       "show": "顯示",
       "agentStatus": "代理程式狀態",

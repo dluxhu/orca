@@ -444,6 +444,11 @@
       "startFailedDetail": "Es wurde nichts gelöscht. Erneut versuchen."
     },
     "workspaceChangeNotSaved": "Die Änderung konnte nicht gespeichert werden. Erneut versuchen.",
+    "drafts": {
+      "unsent": "Nicht gesendeter Entwurf",
+      "settingTitle": "Nicht gesendete Entwürfe markieren",
+      "settingDescription": "Zeigt einen Stift bei Chats mit einem nicht gesendeten Entwurf. Eine zugeklappte Gruppe zeigt ihn für die Chats darin."
+    },
     "unified": {
       "show": "Anzeigen",
       "agentStatus": "Agentenstatus",

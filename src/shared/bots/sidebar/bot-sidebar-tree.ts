@@ -48,6 +48,8 @@ export type BotSidebarChatView<T> = {
   trailing: BotSidebarChatTrailing | null
   /** The workspaces shown while open: live first, then the paged rest; the open one always stays. */
   lines: T[]
+  /** Every workspace under it, shown or not. */
+  all: readonly T[]
   paging: BotSidebarWorkerPaging | null
   /** "Show more" steps taken; above 0, "Show fewer" applies. */
   steps: number
@@ -133,6 +135,7 @@ export function buildBotSidebarTree<T extends BotSidebarWorkspaceLike>(
         movedCounts(chat, workspaces.filter(moved), lineLive)
       ),
       lines: page.visible,
+      all: workspaces,
       paging:
         page.hiddenCount === 0
           ? null
