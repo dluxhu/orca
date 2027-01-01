@@ -35,7 +35,7 @@ export async function main(
     await runMcpStdioBridge(argv.slice(2), cwd)
     return
   }
-  const { takeAppProfileArgs } = await import('./app-profiles/app-profile-arguments.ts')
+  const { takeAppProfileArgs } = await import('./app-profiles/app-profile-arguments.js')
   const args = takeAppProfileArgs(argv)
   if (args) {
     const { runCliMain } = await import('./cli-main.js')
@@ -50,7 +50,7 @@ if (require.main === module) {
     if (argv[0] === 'mcp' && argv[1] === 'stdio-bridge') {
       void main(argv, cwd)
     } else {
-      void import('./app-profiles/app-profile-arguments.ts').then(
+      void import('./app-profiles/app-profile-arguments.js').then(
         async ({ takeAppProfileArgs }) => {
           const args = takeAppProfileArgs(argv)
           if (args) {
