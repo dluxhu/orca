@@ -14,13 +14,13 @@ import {
   promptLeafString,
   promptTextContent,
   QUOTE_NODE
-} from './native-chat-prompt-document-text'
+} from '../../../../store/native-chat/drafts/native-chat-prompt-document-text'
 import {
   readNativeChatComposerDraft,
   updateNativeChatComposerDraft
-} from '../../drafts/native-chat-composer-draft-store'
-import { insertNativeChatComposerDraftText } from '../../drafts/native-chat-composer-draft-insertion'
-import { clearNativeChatComposerDraftsForTests } from '../../drafts/native-chat-draft-reset'
+} from '../../../../store/native-chat/drafts/native-chat-composer-draft-store'
+import { insertNativeChatComposerDraftText } from '../../../../store/native-chat/drafts/native-chat-composer-draft-insertion'
+import { clearNativeChatComposerDraftsForTests } from '../../../../store/native-chat/drafts/native-chat-draft-reset'
 
 afterEach(() => {
   cleanup()

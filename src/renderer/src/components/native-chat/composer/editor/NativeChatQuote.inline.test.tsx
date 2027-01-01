@@ -11,8 +11,8 @@ import { promptEditor } from './native-chat-prompt-editor.test-support'
 import { nativeChatPromptPillKey } from './native-chat-prompt-pill-keys'
 import { NativeChatMarkdown } from '../../markdown/NativeChatMarkdown'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { updateNativeChatComposerDraft } from '../../drafts/native-chat-composer-draft-store'
-import { clearNativeChatComposerDraftsForTests } from '../../drafts/native-chat-draft-reset'
+import { updateNativeChatComposerDraft } from '../../../../store/native-chat/drafts/native-chat-composer-draft-store'
+import { clearNativeChatComposerDraftsForTests } from '../../../../store/native-chat/drafts/native-chat-draft-reset'
 import oldDrafts from './native-chat-quote-old-drafts.fixture.json'
 
 afterEach(() => {

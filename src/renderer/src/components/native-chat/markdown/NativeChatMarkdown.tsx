@@ -20,6 +20,8 @@ import {
   markdownNodeDirection
 } from '@/components/comment-markdown/markdown-text-direction'
 import { cn } from '@/lib/class-names'
+import { remarkCodexFileCitations } from '#shared/markdown/remark-codex-file-citations'
+import { rehypeChatEmojiShortcodes } from '#shared/markdown/rehype-chat-emoji-shortcodes'
 import { withoutPendingCodexAutomationCard } from '../../../../../shared/agent-session/view/messages/codex-automation-cards'
 import { withoutPendingNativeChatVisualDirectiveTail } from '../../../../../shared/native-chat/visuals/native-chat-visual-directive'
 import { NativeChatMarkdownCodeBlockContext } from './native-chat-markdown-code-block-context'
@@ -54,15 +56,16 @@ import {
   NativeChatSlackPeopleContext,
   withBoundBotMentions
 } from '../native-chat-markdown-mentions'
-import type { SlackPeople } from '../../../../../shared/connectors/slack-message-markup'
+import type { ChatPeople } from '#shared/connectors/slack-mention-tokens'
 import { NativeChatLinkPeekContext } from '../links/previews/native-chat-link-peek-context'
 import { useNativeChatLinkClick } from '../links/actions/native-chat-link-click-context'
 import { NativeChatQuoteContentContext } from '../selection-quotes/NativeChatSentQuote'
 import { NativeChatMarkdownImageFallback } from './NativeChatMarkdownImageFallback'
 import { withNativeChatQuoteChips } from './native-chat-quote-chips'
 import { withNativeChatAgentMentions } from './native-chat-agent-mentions'
-import type { SentAgentMention } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
+import type { SentAgentMention } from '#shared/orchestration/mailbox/orchestration-agent-reference'
 import { renderNativeChatFindDrawnSource } from '../viewport/find/NativeChatFindDrawnSource'
+import { withImageTags } from './native-chat-image-tags'
 import './native-chat-markdown.css'
 
 /** Existing words stay opaque when a reply first starts growing. */
@@ -97,10 +100,11 @@ type NativeChatMarkdownProps = Omit<
   rowKey?: string
   /** Show each blockquote as a quote chip that jumps to the quoted source on click. */
   quoteChips?: boolean
-  /** The content is a Slack message's drawn form: its mention links draw as mentions. */
-  slackMentions?: boolean
   /** The agents a sent message mentions: each `@label` of them shows as a chip. Keep it stable. */
   agentMentions?: readonly SentAgentMention[]
+  imageCount?: number
+  /** The content is a Slack message's drawn form: its mention links draw as mentions. */
+  slackMentions?: boolean
   /** False keeps the fade's word elements (a held selection's) but animates nothing. */
   fadeAnimates?: boolean
   /** False keeps Markdown images and embedded media as links instead of auto-loading URLs. */
@@ -119,7 +123,7 @@ function withFileDestinations(
   mentionNames: readonly string[] | null,
   everyone = true,
   slackMentions = false,
-  slackPeople: SlackPeople | null = null
+  slackPeople: ChatPeople | null = null
 ): CommentMarkdownExtension {
   const names = mentionNames ?? (slackMentions || slackPeople ? NO_NAMES : null)
   const mentions = names
@@ -137,10 +141,12 @@ function withFileDestinations(
   return {
     remarkPlugins: [
       ...(visualExtension?.remarkPlugins ?? []),
+      remarkCodexFileCitations,
       remarkNativeChatFileDestinations,
       ...(mentions?.remarkPlugins ?? []),
       ...items.remarkPlugins
     ],
+    rehypePlugins: [...(visualExtension?.rehypePlugins ?? []), rehypeChatEmojiShortcodes],
     extraFlowSyntaxMarkers: visualExtension?.remarkPlugins.length
       ? visualExtension.extraFlowSyntaxMarkers
       : [],
@@ -149,6 +155,7 @@ function withFileDestinations(
       ...mentions?.sanitizeAttributes,
       a: [NATIVE_CHAT_PREVIEWED_LINK_PROPERTY, 'dataGithubRef'],
       span: [
+        'dataNativeChatFileText',
         ...(visualExtension?.sanitizeAttributes.span ?? []),
         ...(mentions?.sanitizeAttributes.span ?? []),
         ...(items.sanitizeAttributes.span ?? [])
@@ -241,7 +248,7 @@ function createNativeChatImageExtension(
   mentionNames: readonly string[] | null,
   everyone: boolean,
   slackMentions: boolean,
-  slackPeople: SlackPeople | null,
+  slackPeople: ChatPeople | null,
   renderImages: boolean,
   documentVariant: boolean
 ): CommentMarkdownExtension {
@@ -330,8 +337,9 @@ export function NativeChatMarkdown({
   content,
   variant,
   quoteChips = false,
-  slackMentions = false,
   agentMentions,
+  imageCount = 0,
+  slackMentions = false,
   fadeAnimates = true,
   renderImages = true,
   ...props
@@ -345,22 +353,24 @@ export function NativeChatMarkdown({
   const chatSlackPeople = useContext(NativeChatSlackPeopleContext)
   const slackPeople = slackMentions ? null : chatSlackPeople
   const extension = useMemo(() => {
-    const base = withNativeChatAgentMentions(
-      createNativeChatImageExtension(
-        visualExtension,
-        onLinkClick,
-        mentionNames,
-        everyone,
-        slackMentions,
-        slackPeople,
-        renderImages,
-        variant === 'document'
-      ),
+    const base = createNativeChatImageExtension(
+      visualExtension,
+      onLinkClick,
+      mentionNames,
+      everyone,
+      slackMentions,
+      slackPeople,
+      renderImages,
+      variant === 'document'
+    )
+    const withMentions = withNativeChatAgentMentions(
+      imageCount ? withImageTags(base, imageCount) : base,
       agentMentions
     )
-    return quoteChips ? withNativeChatQuoteChips(base) : base
+    return quoteChips ? withNativeChatQuoteChips(withMentions) : withMentions
   }, [
     agentMentions,
+    imageCount,
     everyone,
     mentionNames,
     onLinkClick,
@@ -414,7 +424,7 @@ export function NativeChatMarkdown({
             fadeFrom={shown.fadeFrom}
             renderMermaid={!streaming}
             renderDrawnMermaidSource={renderNativeChatFindDrawnSource}
-            unknownHtmlAsText
+            htmlAsText="unpaired"
             singleTildeStrikethrough={false}
             data-word-fade={wordFadeArmed ? '' : undefined}
             data-block-fade={wordFadeArmed && streaming ? '' : undefined}
