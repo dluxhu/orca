@@ -553,8 +553,9 @@ in place of the defaults.
     not restart anything, so running chat agents keep running. Quit Completely..., an update or
     a crash restarts the serve, and the chat agents running in it end, as in a profile.
   - **Updates:** the default app's serve installs updates through upstream's supervised serve
-    path (`supervised-headless-serve`): the supervisor restarts the serve from the new bundle,
-    without a window. Profiles have the updater off.
+    path (`supervised-headless-serve`): the supervisor restarts the serve from the new bundle.
+    That path opens no window, so the new serve opens it itself (section 7). Profiles have the
+    updater off.
   - **Migration:** nothing writes a login job or a login item. A user's "Open at Login" opens the
     app, which starts its serve; a user's existing default serve job is used as is.
 - **States** in the words of the design: "Open" (a window is open, in the profile's serve or, for
@@ -693,7 +694,46 @@ profile (`src/cli/specs/profile-state.ts:6-19`).
 
 - The updater is off in a profile app and in the Profile Manager. A profile runs the code of the
   default app through its links, so it follows the default app's version with no update of its own.
-- **Restart rule** (owner: acceptable; "The Chrome apps quit in that case, too"). A running profile
+- **Built (2026-12-14, `dlux/profile-updates`; dlux, 2026-12-12: only the default app updates).**
+  - A profile app's serve checks for a newer stable release (`fetchLatestStableReleaseTag`) a
+    minute after it starts and then daily. It never downloads. A newer release opens the default
+    app with `--orca-update-check` (`open -n`, so a running default app gets it as a second start),
+    once per version; the default app then runs its menu check and offers the update as usual.
+  - With a profile in `profiles.json`, the default app hands an update to Squirrel only at install
+    (the deferred staging of team-managed updates), so a plain quit of the default app installs
+    nothing under a running profile app.
+  - Before it installs, the default app lists the profile apps that are not stopped (the Profile
+    Manager's states, "running" and "background") and asks once: "Close Them and Update" or
+    "Later". Close runs each one's Quit Completely (the Profile Manager row's `stop`): each asks,
+    stops its terminals and agents, and stops its serve. The default app waits up to a minute until
+    all are stopped and their processes have ended, then installs. One that stays open stops the
+    install, and the update card names it.
+  - **After the update, the new version opens what the old one closed** (`app-profile-reopen.ts`).
+    ShipIt starts nothing for a supervised serve, and the supervisor starts only the serve.
+    - The default app's own serve opens its window when it finds the handoff file of this update
+      (`isServeStartAfterUpdate`): phase `install-requested`, its own version as the target, at most
+      10 minutes old. The old version writes that file and the supervisor removes it once the serve
+      is ready, so a restart, a crash or a later login opens nothing. Linux and a serve that the app
+      did not start never look for it.
+    - Before the install, the old version notes in `reopen-after-update.json` whether it shows a
+      window and which profile apps it closed. The new version opens exactly those, one without a
+      window without one. A profile app updates itself at that start.
+    - The note works once: every start of that serve removes it. When the install fails or is
+      cancelled while the app runs on, the closed profile apps open again at once.
+    - Versions up to 1.4.323-dlux.4 write no note. After an update from one, the main window opens
+      and the profile apps need one click.
+  - A profile's serve that started before the update (for example when the default app was replaced
+    by hand) runs the older Orca until it starts again. When its window gets the focus and the
+    installed Orca is newer, the app asks "Restart to finish the Orca update?" with "Restart Now"
+    and "Later"; after "Later" it asks again a day later (`offerRestartAfterUpdate`). Restart Now
+    quits the serve; its supervisor starts it again and updates the profile app first (Refresh,
+    below), and the window opens again. A serve without a supervisor does not ask. The check for a
+    newer release compares with the installed Orca, not with the running one.
+  - The default app's own serve asks the same. Upstream's prompt "Orca was updated on this computer
+    while it was running" does not show in these serves (`startInstalledBundleReplacedWatch`).
+  - Every restart of such a serve goes the same way (`relaunchApp`, `app-profile-serve-restart.ts`).
+    `app.relaunch` started a second serve, with no window and no supervisor, that held the profile.
+- **Restart rule** (the first plan; the built rule above quits and does not restart) (owner: acceptable; "The Chrome apps quit in that case, too"). A running profile
   must not see the default app's files change under it: a new framework or a new `app.asar` with an
   old main process can crash it. So:
   - When an update is ready, the default app does not install it while a profile runs. Its update
@@ -1320,4 +1360,4 @@ app as the default app. Sizes: outer app 980 MB, nested app 277 MB. Not checked:
 and `orca:`), Gatekeeper on a quarantined download of the zip or dmg.
 
 Not done yet: U8, the icon picker (slice 4 supplies the icons), the `orca:`
-section (slice 6), the update rule ("Restart all Orca apps to update").
+section (slice 6). The update rule is built as section 7 says (quit, not restart).

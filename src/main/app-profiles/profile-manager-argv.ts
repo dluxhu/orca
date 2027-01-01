@@ -6,6 +6,7 @@ import {
 } from '../../shared/app-profiles/app-profile-paths'
 import { openProfileManagerWindow } from './profile-manager-window'
 import { quitAndStopAllSessionsFromUserCommand } from '../startup/main-window/main-window-actions'
+import { checkForUpdateIfAsked } from './app-profile-update'
 
 /** `orca profiles manager` asks for the Profile Manager window only. True when argv asks for it. */
 export function openProfileManagerIfAsked(argv: readonly string[]): boolean {
@@ -17,8 +18,10 @@ export function openProfileManagerIfAsked(argv: readonly string[]): boolean {
 }
 
 /** A second start's argv: the Profile Manager window, or the Profile Manager row's Quit Completely
- *  (this serve asks, then stops its sessions and itself). True when argv asks for one of them. */
+ *  (this serve asks, then stops its sessions and itself). True when argv asks for one of them.
+ *  A profile app's update check request also runs here; the start then activates as usual. */
 export function handleProfileManagerRequest(argv: readonly string[]): boolean {
+  checkForUpdateIfAsked(argv)
   if (openProfileManagerIfAsked(argv)) {
     return true
   }
