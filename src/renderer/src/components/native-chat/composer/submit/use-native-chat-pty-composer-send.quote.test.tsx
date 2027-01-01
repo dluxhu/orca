@@ -60,6 +60,7 @@ it('sends a long quote of a reply in this chat shortened to the agent terminal',
       clearSkillOrigin: vi.fn(),
       clearImageAttachments: vi.fn(),
       setNotice: vi.fn(),
+      onCommandSent: vi.fn(),
       recallSource: { messages: [REPLY] }
     })
   )
