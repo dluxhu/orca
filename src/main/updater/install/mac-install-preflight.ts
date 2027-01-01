@@ -14,7 +14,9 @@ import {
 } from '../lifecycle/serve-supervisor-install-park'
 import type { UpdateStatusPublisher } from '../lifecycle/update-status-publisher'
 import type { UpdaterSettings } from '../lifecycle/updater-settings'
+import { closeRunningAppProfilesForUpdate } from '../../app-profiles/app-profile-update'
 import type { InstallHandoff } from './install-handoff'
+import type { InstallPreparation } from './install-preparation'
 import type { RequiredTeamRestart } from './required-team-restart'
 
 /** Stops or refuses for other Orca processes that run from the macOS bundle about to be replaced. */
@@ -23,15 +25,36 @@ export async function preflightMacInstall(
     settings: UpdaterSettings
     status: UpdateStatusPublisher
     handoff: InstallHandoff
+    preparation: InstallPreparation
     requiredRestart: RequiredTeamRestart
   },
   pendingVersion: string
 ): Promise<boolean> {
-  const { settings, status, handoff, requiredRestart } = updater
+  const { settings, status, handoff, preparation, requiredRestart } = updater
   if (process.platform !== 'darwin') {
     return true
   }
   setMacInstallPreflightInProgress(true)
+  // Fork patch (app profiles): profile apps run this bundle's code through links, so they close first.
+  const profiles = await closeRunningAppProfilesForUpdate()
+  if (profiles.kind !== 'closed') {
+    status.notifyWindow('updater:quitAndInstallAborted')
+    if (profiles.kind === 'later') {
+      preparation.cancelAutomaticInstall(pendingVersion)
+      return false
+    }
+    handoff.reset()
+    requiredRestart.sendInstallFailure({
+      state: 'error',
+      version: pendingVersion,
+      retryAction: 'install',
+      message: `Orca did not update because these profile apps are still open: ${profiles.names.join(', ')}. Quit them, then try again.`
+    })
+    recordUpdaterLifecycle('macos_install_blocked_by_app_profiles', {
+      count: profiles.names.length
+    })
+    return false
+  }
   let blockers: number[]
   try {
     blockers = await getMacUpdateRunningInstances()
