@@ -12,10 +12,12 @@ import { withholdUnreachableKeychainForServe } from './serve-keychain-guard'
 it('keeps the key when the macOS question is open for longer than the probe may take', async () => {
   vi.useFakeTimers()
   const answered = (): Promise<KeychainReachability> =>
+    // ast-grep-ignore: test-no-real-time-wait -- runs on the fake clock.
     new Promise((resolve) => {
       setTimeout(() => resolve({ kind: 'reachable' }), 10)
     })
   const timedOut = (): Promise<KeychainReachability> =>
+    // ast-grep-ignore: test-no-real-time-wait -- runs on the fake clock.
     new Promise((resolve) => {
       setTimeout(() => resolve({ kind: 'unavailable', reason: 'timeout' }), 5_000)
     })
