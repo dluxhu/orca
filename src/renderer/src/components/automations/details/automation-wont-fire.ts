@@ -2,7 +2,7 @@ import { getIntlLocale, translate } from '@/i18n/i18n'
 import type { Bot } from '#shared/bot-types'
 import {
   automationUnheardSources,
-  cloudEventRules,
+  signedOutRules,
   unheardEventTriggers,
   type BotConnectors
 } from '#shared/bot-event-sources'
@@ -19,26 +19,30 @@ type ListedBot = BotConnectors & Pick<Bot, 'id'> & { hostId?: ExecutionHostId }
  *  or its host's Orca Cloud doesn't take webhooks. `webhooks` is the host's word; an older host
  *  says nothing, and then its webhooks are taken to fire. `signedOut`: this computer is signed out
  *  of Orca, so its bots hear nothing through Orca Cloud. `teamsEvents`: false where the host's Orca
- *  Cloud sends none of Teams. */
+ *  Cloud sends none of Teams. `webhooksLocal`: this computer takes its webhook calls itself. */
 export function automationWontFire<B extends ListedBot>(
   automation: Parameters<typeof automationUnheardSources>[0],
   bots: readonly B[],
   webhooks?: boolean,
   signedOut = false,
-  teamsEvents?: boolean
+  teamsEvents?: boolean,
+  webhooksLocal = false
 ): { bot: B; label: string; needsConnector: boolean } | null {
   // Signed out, the real reason, not a missing connector or unsupported webhooks.
   const owner = bots.find((entry) => entry.id === automation.bot?.botId)
   const rules = automation.on ?? []
-  const cloudRules = cloudEventRules(rules)
+  const cloudRules = owner
+    ? signedOutRules({ ...owner, cloudSignedOut: true, webhooksLocal }, rules)
+    : []
   const localRules = rules.filter((rule) => !cloudRules.includes(rule))
   if (
     signedOut &&
     owner &&
     (owner.hostId ?? LOCAL_EXECUTION_HOST_ID) === LOCAL_EXECUTION_HOST_ID &&
     cloudRules.length > 0 &&
-    // One that needs no Orca Cloud (Telegram, Lark, Google) can still start it.
-    unheardEventTriggers(owner, localRules).length === localRules.length
+    // One that needs no Orca Cloud (Telegram, Lark, Google, a local webhook) can still start it.
+    unheardEventTriggers({ ...owner, webhooks: webhooksLocal }, localRules).length ===
+      localRules.length
   ) {
     const label = hasAutomationSchedule(automation)
       ? translate(

@@ -100,6 +100,8 @@ export type BotsListAnswer = {
   /** Absent until the host's Orca Cloud answered, and from an older host. */
   teams?: boolean
   teamsEvents?: true
+  /** The host takes webhooks itself (local webhooks), so they need no Orca Cloud sign-in. */
+  webhooksLocal?: boolean
   /** The host's name when it is a headless Orca server; null with a window; absent from an older host. */
   signInServer?: string | null
   // Read loosely: a paired host of another version may send anything.

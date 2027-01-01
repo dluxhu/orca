@@ -1,4 +1,5 @@
 import { useBotTeamsEvents, useBotWebhooks } from '@/lib/bot-catalog'
+import { useBotWebhooksLocal } from '@/lib/bot-catalog-webhooks'
 import type { Translate } from '@/i18n/use-translate'
 import { automationPausedBot } from '#shared/automations/automation-paused-bot'
 import type { Bot } from '#shared/bot-types'
@@ -51,6 +52,7 @@ export function useBotAutomationMembership(bot: Bot, hasConnectorNeed: boolean) 
     hasConnectorNeed,
     webhooks: useBotWebhooks(bot.hostId),
     teamsEvents: useBotTeamsEvents(bot.hostId),
+    webhooksLocal: useBotWebhooksLocal(bot.hostId),
     cloudSignedOut: useOrcaCloudSignedOut()
   }
 }
@@ -83,7 +85,8 @@ export function botAutomationMembershipState(
     [facts.bot],
     facts.webhooks,
     facts.cloudSignedOut,
-    facts.teamsEvents
+    facts.teamsEvents,
+    facts.webhooksLocal
   )
   if (wontFire) {
     return wontFireState(wontFire.label)
