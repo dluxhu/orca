@@ -67,6 +67,7 @@ describe("Quit Completely... in a profile's serve (fork)", () => {
       getUpdateStatus: () => ({ state: 'idle' }),
       isQuittingForUpdate: () => false,
       isNativeUpdateInstallUnderWay: () => false,
+      recordInstallOnQuit: async () => {},
       applyTeamPolicyBeforeQuit: () => {},
       applyAutomaticUpdatesSetting: () => {}
     })
