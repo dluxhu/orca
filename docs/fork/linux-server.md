@@ -31,7 +31,8 @@ For an older tag: `gh workflow run fork-server-release.yml -R dluxhu/orca --ref 
   `ORCA_PAIRING_ADDRESS` (the address clients dial, for example the host's NetBird IP).
   Serve always runs with `--refuse-public`: clients from public addresses are refused.
 - The in-server updater is off (`/etc/orca/managed-policy.json` has `disableUpdates`), and so is
-  Claude Code's (`DISABLE_AUTOUPDATER=1`). A new fork release means a new image tag.
+  Claude Code's (`DISABLE_AUTOUPDATER=1`). A new fork release means a new image tag. Without that
+  policy file, a server from 1.4.329 on updates itself from the fork's releases when it is quiet.
 
 ## Build it yourself
 

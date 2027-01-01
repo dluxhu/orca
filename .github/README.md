@@ -62,7 +62,6 @@ Fixes:
 - The macOS `orca` command starts the app even when its executable is not named "Orca" ([#18](https://github.com/dluxhu/orca/pull/18)).
 - Register says when it replaces the `orca` command link of another Orca app ([#19](https://github.com/dluxhu/orca/pull/19)).
 - Quit Completely stays quit when "Restart service at login" is on; Orca still starts at the next login ([#68](https://github.com/dluxhu/orca/pull/68)).
-- A server in a container starts again after its container was killed; a second server on the same data is still refused ([#76](https://github.com/dluxhu/orca/pull/76)).
 - An update no longer makes macOS ask for the Keychain again in each profile app, and an answer that comes late still opens your saved sign-ins ([#43](https://github.com/dluxhu/orca/pull/43)).
 - A profile app that ran on through an update offers one restart and comes back by itself ([#69](https://github.com/dluxhu/orca/pull/69)).
 - `orca computer` works: the macOS Computer Use helper trusts the Orca @dLux apps (the default app and profile apps).
