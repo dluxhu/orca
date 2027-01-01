@@ -6,9 +6,9 @@ import {
   isPromptPill as isPill,
   isPromptRightToLeft as isRightToLeft,
   NativeChatPromptPillKeys as PillKeys
-} from '../../../../../../shared/native-chat/input/composer/dom/prompt-pill-keys'
+} from '#shared/native-chat/input/composer/dom/prompt-pill-keys'
 
-export { nativeChatPromptPillKey } from '../../../../../../shared/native-chat/input/composer/dom/prompt-pill-keys'
+export { nativeChatPromptPillKey } from '#shared/native-chat/input/composer/dom/prompt-pill-keys'
 
 const hasPill = (block: ProseMirrorNode | null): boolean =>
   block?.children.some((node) => isPill(node)) === true

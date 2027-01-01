@@ -6,6 +6,7 @@ describe('resolveCycleAnchorWorktreeId', () => {
     const place = {
       kind: 'native-chat-quote',
       worktreeId: 'w1',
+      workspace: 'local|w1',
       tabId: 'tab-1',
       messageId: 'm1',
       chip: 0

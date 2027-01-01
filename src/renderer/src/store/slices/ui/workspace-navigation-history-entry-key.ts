@@ -26,6 +26,9 @@ export function getHistoryEntryKey(entry: WorktreeNavHistoryEntry): string {
   if (entry.kind === 'native-chat-quote') {
     return `chat:${entry.tabId}:${entry.messageId}:${entry.chip}:${entry.at}`
   }
+  if (entry.kind === 'start-page') {
+    return `view:start-page:${entry.id}`
+  }
   if (entry.kind === 'automations-page') {
     return `view:automations-page:${automationsPageLocationKey(entry.location)}`
   }

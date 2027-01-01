@@ -5,6 +5,8 @@ import type { WorktreeNavHistoryEntry } from './workspace-navigation-history'
 export type WorktreeNavHistoryChatQuoteEntry = {
   kind: 'native-chat-quote'
   worktreeId: string
+  /** Its workspace as the history holds one, with the host. */
+  workspace: string
   tabId: string
   /** The message that holds the chip. */
   messageId: string
@@ -33,5 +35,5 @@ export function shownEntry(
   entry: WorktreeNavHistoryEntry,
   state: Pick<AppState, 'unifiedTabsByWorktree'>
 ): WorktreeNavHistoryEntry {
-  return isChatPlace(entry) && !hasChatTab(entry, state) ? entry.worktreeId : entry
+  return isChatPlace(entry) && !hasChatTab(entry, state) ? entry.workspace : entry
 }

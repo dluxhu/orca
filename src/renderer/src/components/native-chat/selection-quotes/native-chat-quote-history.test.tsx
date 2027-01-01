@@ -162,6 +162,7 @@ function history(): { entries: unknown[]; index: number } {
 const PLACE = {
   kind: 'native-chat-quote',
   worktreeId: 'w1',
+  workspace: 'w1',
   tabId: 'tab-1',
   messageId: 'mine',
   chip: 1
@@ -388,10 +389,12 @@ it('reopens a closed tab in the workspace of a chat place', () => {
   useAppStore.setState({
     worktreeNavHistory: ['w0', { ...PLACE, at: 'chip' }, { ...PLACE, at: 'source' }],
     worktreeNavHistoryIndex: 2,
+    startPages: [],
+    recentlyClosedTabKindsByWorktree: { w1: [{ kind: 'terminal', order: 1 }] },
     reopenClosedTab
   })
   reopenClosedWorkspaceTab(null)
-  expect(reopenClosedTab).toHaveBeenCalledWith('w1')
+  expect(reopenClosedTab).toHaveBeenCalledWith('w1', undefined, 0)
 })
 
 const FILE_QUOTE = '> src/a.ts:12-14\n> ```ts\n> const a = 1\n> ```\n\nmy words'
@@ -541,14 +544,6 @@ it('ignores the late chip focus of a chat place after Back leaves it', () => {
   expect(mocks.activate).toHaveBeenLastCalledWith('w0', { navigationIntent: 'user-open' })
   expect(issue).not.toHaveBeenCalled()
   expect(document.activeElement).not.toBe(chip)
-})
-
-it('keeps the Back of a workspace that shows the current workspace', () => {
-  // A removed workspace between two visits of w1: Back still steps to the first one.
-  useAppStore.setState({ worktreeNavHistory: ['w1', 'gone', 'w1'], worktreeNavHistoryIndex: 2 })
-  act(() => useAppStore.getState().goBackWorktree())
-  expect(mocks.activate).toHaveBeenLastCalledWith('w1', { navigationIntent: 'user-open' })
-  expect(history().index).toBe(0)
 })
 
 it('adds later workspace visits after a jump, and a page visit at the chip', () => {

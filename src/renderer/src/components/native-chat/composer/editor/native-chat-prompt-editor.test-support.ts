@@ -1,7 +1,7 @@
 import { act } from '@testing-library/react'
 import type { Editor } from '@tiptap/react'
 import { promptText } from './native-chat-prompt-document'
-import { promptTextContent } from './native-chat-prompt-document-text'
+import { promptTextContent } from '../../../../store/native-chat/drafts/native-chat-prompt-document-text'
 
 export function promptEditor(element: HTMLElement): Editor {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the prompt editor puts its Tiptap editor on this element.

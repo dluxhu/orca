@@ -1,7 +1,13 @@
 import { useAppStore } from '@/store'
 import { findLinkSourceTab } from '@/lib/links/placement/link-open-intent'
 import { beginLinkOpenRequest } from '@/lib/links/link-open-request'
-import { appendHistoryEntry } from '@/store/slices/ui/workspace-navigation-history'
+import {
+  appendHistoryEntry,
+  historyEntryWorkspace,
+  historyEntryWorkspaceId
+} from '@/store/slices/ui/workspace-navigation-history'
+import { workspaceHistoryEntry } from '@/store/slices/ui/workspace-navigation-workspace-entry'
+import { getKnownExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import type { NativeChatFileLinkContext } from '../links/actions/native-chat-file-link-context'
 import { nativeChatMessageReveals } from './use-native-chat-quote-jump'
 import {
@@ -45,12 +51,22 @@ export function nativeChatQuoteJumpRecorder(
   return () =>
     useAppStore.setState((state) => {
       // The chip's place replaces the entry of its own workspace, so Back has no step that shows the same view.
+      const current = state.worktreeNavHistory[state.worktreeNavHistoryIndex]
+      const here = historyEntryWorkspaceId(current) === owner.worktreeId
       const from =
-        state.worktreeNavHistory[state.worktreeNavHistoryIndex] === owner.worktreeId
+        here && typeof current === 'string'
           ? { ...state, worktreeNavHistoryIndex: state.worktreeNavHistoryIndex - 1 }
           : state
-      return appendHistoryEntry(appendHistoryEntry(from, { ...place, at: 'chip' }), {
+      const workspace =
+        (here && historyEntryWorkspace(current)) ||
+        workspaceHistoryEntry(
+          state,
+          owner.worktreeId,
+          getKnownExecutionHostIdForWorktree(state, owner.worktreeId)
+        )
+      return appendHistoryEntry(appendHistoryEntry(from, { ...place, workspace, at: 'chip' }), {
         ...place,
+        workspace,
         at: 'source'
       })
     })

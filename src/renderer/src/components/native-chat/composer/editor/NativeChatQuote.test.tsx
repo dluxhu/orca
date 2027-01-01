@@ -16,7 +16,7 @@ import {
   type NativeChatComposerInput
 } from './native-chat-composer-input'
 import { promptEditor } from './native-chat-prompt-editor.test-support'
-import { promptTextContent } from './native-chat-prompt-document-text'
+import { promptTextContent } from '../../../../store/native-chat/drafts/native-chat-prompt-document-text'
 import { useNativeChatTypedInsertion } from './use-native-chat-typed-insertion'
 import { formatNativeChatQuote } from '../../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 
@@ -72,7 +72,9 @@ describe('quote chips in the composer', () => {
     expect(chips(editor)).toBe(1)
     // The chip reads "Quote: …" to a screen reader.
     await waitFor(() =>
-      expect(container.querySelector('.sr-only')?.textContent).toBe('Quote: quoted words')
+      expect(container.querySelector('[data-slot="badge"] .sr-only')?.textContent).toBe(
+        'Quote: quoted words'
+      )
     )
     // One spoken phrase: the shown text is not read a second time.
     expect(
