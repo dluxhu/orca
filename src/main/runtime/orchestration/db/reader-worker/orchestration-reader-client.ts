@@ -95,6 +95,9 @@ const IN_PLACE: {
   },
   inboxReply: readInboxReply,
   // Why: importing this query here would load it on main; only the thread runs it.
+  lastQuestionToBotAt: () => {
+    throw new Error('lastQuestionToBotAt needs an orchestration database file')
+  },
   workerHandoffs: () => {
     throw new Error('workerHandoffs needs an orchestration database file')
   },

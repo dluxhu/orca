@@ -32,7 +32,9 @@ const NATIVE_CHAT_BOT_CARD_ROW_KIND: Record<NativeChatBotCardKind, 'update' | 'k
   googleSetup: 'kept',
   composioSetup: 'kept',
   createOffer: 'kept',
-  webhook: 'kept'
+  webhook: 'kept',
+  // A proposed move waits for the owner's Move press.
+  move: 'kept'
 }
 
 function byItem(entries: readonly BotItemNoteEntry[]): BotItemNoteEntry[][] {

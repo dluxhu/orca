@@ -23,6 +23,7 @@ import { withUnrecordedBotHomeAgents } from '../bots/chats/bot-home-of'
 import { OptionalBoolean, OptionalString, requiredString } from './rpc-param-primitives'
 import { Identifier } from './structured-agent-session/structured-agent-session-identifiers'
 import type { BotCreate, BotDelete, BotUpdate } from './bots-lifecycle-params'
+import { assertBotMoveFits, type BotMove } from '../bots/bot-move'
 
 export * from './bots-lifecycle-params'
 
@@ -193,11 +194,14 @@ export type BotHostUpdates = Omit<BotUpdateParams['updates'], 'setupEdit'> &
     | 'itemActivityMarks'
     | 'shares'
     | 'slackPending'
+    | 'importedFrom'
     | 'teamsCompanies'
     | 'pluginAccounts'
   > & {
     /** Host-only: a wait of this bot's was cancelled. */
     cancelledWait?: BotCancelledWait
+    /** Host-only: a move's step; null when the bot is no longer moving. */
+    move?: BotMove | null
   }
 export type BotDeleteParams = z.infer<typeof BotDelete>
 export { BotAvatarRead, BotAvatarUpload } from './bot-avatar-params'
@@ -261,6 +265,7 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     cancelledWait,
     lookAtRevision,
     lookAtEpoch,
+    move,
     codeWork,
     questions,
     ...rest
@@ -270,6 +275,12 @@ export function applyBotUpdates(bot: Bot, updates: BotHostUpdates): Bot {
     ...rest,
     ...(codeWork !== undefined ? { codeWork: codeWork ?? undefined } : {}),
     ...(questions !== undefined ? { questions: questions ?? undefined } : {})
+  }
+  if (move === null) {
+    delete next.move
+  } else if (move) {
+    assertBotMoveFits(move)
+    next.move = move
   }
   if (projectId === null) {
     delete next.projectId
