@@ -5,6 +5,7 @@ import { cn } from '@/lib/class-names'
 import { manageConnectors } from '@/components/bots/connectors/bot-connector-descriptions'
 import { useTranslate } from '@/i18n/use-translate'
 import { useBots, useBotsEnabled, useBotTeamsEvents, useBotWebhooks } from '@/lib/bot-catalog'
+import { useBotWebhooksLocal } from '@/lib/bot-catalog-webhooks'
 import type { Automation } from '../../../../../shared/automations/automation-definition'
 import type { Bot } from '../../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../../shared/execution-host/execution-host'
@@ -34,7 +35,8 @@ export function AutomationWontFireMark({
     useBotsEnabled() ? bots : [],
     webhooks,
     useOrcaCloudSignedOut(),
-    useBotTeamsEvents(hostId)
+    useBotTeamsEvents(hostId),
+    useBotWebhooksLocal(hostId)
   )
   if (!wontFire) {
     return null
@@ -70,7 +72,8 @@ export function AutomationWontFireNote({
     bots,
     useBotWebhooks(hostId),
     useOrcaCloudSignedOut(),
-    useBotTeamsEvents(hostId)
+    useBotTeamsEvents(hostId),
+    useBotWebhooksLocal(hostId)
   )
   return (
     <Collapse open={Boolean(wontFire)}>
