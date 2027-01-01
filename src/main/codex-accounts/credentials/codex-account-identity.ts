@@ -1,7 +1,7 @@
 import { hasChatGptCredential } from './codex-credential-fields'
 import { isPlainRecord } from '#shared/validation/plain-record'
 import { readFileSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { defaultAgentHomeDir } from '../../../shared/app-profiles/app-profile-homes'
 import { join } from 'node:path'
 import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
 import type { CodexSystemDefaultIdentity } from '#shared/agent-accounts/managed-account-types'
@@ -127,7 +127,10 @@ export class CodexAccountIdentity {
   }: CodexHostLoginConfig): CodexSystemDefaultIdentity | undefined {
     let contents: string
     try {
-      contents = readFileSync(join(homedir(), '.codex', 'auth.json'), 'utf-8')
+      contents = readFileSync(
+        join(defaultAgentHomeDir('CODEX_HOME', '.codex'), 'auth.json'),
+        'utf-8'
+      )
     } catch (error) {
       const code = (error as NodeJS.ErrnoException | null)?.code
       if (code === 'ENOENT' || code === 'ENOTDIR') {

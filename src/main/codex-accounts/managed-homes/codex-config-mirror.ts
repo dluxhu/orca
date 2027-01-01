@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
+import { defaultAgentHomeDir } from '#shared/app-profiles/app-profile-homes'
 import { readFile } from 'node:fs/promises'
-import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { isDefinitiveAbsence } from '#shared/errors/definitive-filesystem-absence'
 import { HostCopyError } from '#shared/host-copy/host-copy-error'
@@ -34,10 +34,12 @@ export type CanonicalCodexConfig = {
 
 export class CodexConfigMirror {
   private readonly hostLoginConfig = createIntegrationStateFileCache({
-    filePath: () => join(homedir(), '.codex', 'config.toml'),
+    filePath: () => join(defaultAgentHomeDir('CODEX_HOME', '.codex'), 'config.toml'),
     readFromDisk: (): CodexHostLoginConfig => {
       try {
-        const config = this.readHostConfigContents(join(homedir(), '.codex', 'config.toml'))
+        const config = this.readHostConfigContents(
+          join(defaultAgentHomeDir('CODEX_HOME', '.codex'), 'config.toml')
+        )
         const store = readCodexTopLevelString(config, 'cli_auth_credentials_store')
         return {
           skipsOpenAiAuth: codexModelProviderSkipsOpenAiAuth(config),
@@ -254,7 +256,7 @@ export class CodexConfigMirror {
   }
 
   private readHostConfig(): CanonicalCodexConfig | null {
-    const sourceHomePath = join(homedir(), '.codex')
+    const sourceHomePath = defaultAgentHomeDir('CODEX_HOME', '.codex')
     const primaryConfigPath = join(sourceHomePath, 'config.toml')
     if (!existsSync(primaryConfigPath)) {
       return null
