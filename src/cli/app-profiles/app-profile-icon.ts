@@ -216,7 +216,7 @@ export function readBaseIcon(
   if (base === undefined || base === 'classic') {
     return readAppIcon(appPath, run)
   }
-  if (isBuiltInIconBase(base)) {
+  if (base === 'watercolor' || base === 'blue') {
     const resources = join(appPath, 'Contents', 'Resources', 'app.asar.unpacked', 'resources')
     const path = join(resources, 'app-icons', BASE_FILES[base])
     const img = existsSync(path) ? decodePng(readFileSync(path)) : null

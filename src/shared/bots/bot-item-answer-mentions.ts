@@ -2,7 +2,6 @@
 // a blank line, then one routing note each for the agent. One comment has one such block, last, so
 // answers sent together give their notes to it and readers take it off before reading the lines.
 import { splitAgentReferenceNotes } from '../orchestration/mailbox/orchestration-agent-reference'
-import { botMentionLabel, splitBotMentions } from './turns/bot-mention-context'
 
 /** Sent words, and the routing notes that follow them. */
 export function botItemWordsAndNotes(sent: string): { words: string; notes: string[] } {
@@ -36,17 +35,4 @@ export function botItemGatheredNotes(answers: readonly (string | null)[]): {
     return own.words
   })
   return { words, notes: [...byLabel.values()] }
-}
-
-/** Sent words as plain text on one line of the card: a mention reads `@name`, its note is left out. */
-export function botItemPlainWords(sent: string): string {
-  const split = splitAgentReferenceNotes(sent)
-  // The body frames a mention's name as its note does.
-  const words = (split?.mentions ?? []).reduce(
-    (text, { label }) => text.replaceAll(`@${label.replace(/[\\"[\]]/g, '\\$&')}`, `@${label}`),
-    split?.body ?? sent
-  )
-  return splitBotMentions(words)
-    .map((part) => (typeof part === 'string' ? part : botMentionLabel(part)))
-    .join('')
 }

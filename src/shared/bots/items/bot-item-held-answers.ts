@@ -16,7 +16,8 @@ import {
   botItemNamedAnswers,
   botItemRideAlongText
 } from './bot-item-answer-lines'
-import { botItemPlainWords, botItemWordsAndNotes } from '../bot-item-answer-mentions'
+import { botItemWordsAndNotes } from '../bot-item-answer-mentions'
+import { botItemPlainWords } from '../bot-item-plain-words'
 import { botItemCommentFiles } from './bot-item-comment-files'
 import { BOT_ITEM_LIMITS, type BotItemCommentSkill } from './bot-items'
 import type { BotItemPendingIntent } from './bot-item-pending-comments'

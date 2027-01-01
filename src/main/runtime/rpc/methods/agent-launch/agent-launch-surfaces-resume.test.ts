@@ -6,13 +6,15 @@ import { structuredAgentSessionTabId } from '../../../../../shared/agent-session
 const { createMock, host } = vi.hoisted(() => ({
   createMock: vi.fn(),
   host: {
-    sessionAgent: vi.fn((_sessionId: string): string | null => 'claude'),
-    revealSession: vi.fn(async (sessionId: string) => ({
-      sessionId,
-      workspaceId: 'wt-1',
-      agent: 'claude',
-      readable: true
-    })),
+    reads: {
+      sessionAgent: vi.fn((_sessionId: string): string | null => 'claude'),
+      revealSession: vi.fn(async (sessionId: string) => ({
+        sessionId,
+        workspaceId: 'wt-1',
+        agent: 'claude',
+        readable: true
+      }))
+    },
     deps: {
       adapter: { turnOnRemoteControlAtOpen: vi.fn(() => true) },
       store: { getRecord: vi.fn((): unknown => null) }
@@ -73,8 +75,8 @@ function heldElsewhere(code: string, workspaceId = 'wt-1', beforeCommit = true) 
       agentSessionLeaseFixture({ claimStatus: 'released', ownerProcess: null, runtimeFence: 23 })
     )
   )
-  host.revealSession.mockClear()
-  host.sessionAgent.mockClear().mockReturnValue('claude')
+  host.reads.revealSession.mockClear()
+  host.reads.sessionAgent.mockClear().mockReturnValue('claude')
   host.deps.adapter.turnOnRemoteControlAtOpen.mockClear()
 }
 
@@ -121,7 +123,7 @@ describe('agent launch chat surface', () => {
       .surfaces.createStructuredSession({ ...RESUME, chatOptions: { model: 'opus' } })
       .catch((caught: unknown) => caught)
     expect(error).toMatchObject({ code: 'agent_session_ownership_unknown' })
-    expect(host.revealSession).not.toHaveBeenCalled()
+    expect(host.reads.revealSession).not.toHaveBeenCalled()
   })
 
   it('keeps the refusal when a chat with a live owner holds the conversation', async () => {
@@ -131,7 +133,7 @@ describe('agent launch chat surface', () => {
       .catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(AgentLaunchStructuredSessionRefusedError)
     expect(error).toMatchObject({ code: 'agent_session_conflict' })
-    expect(host.revealSession).not.toHaveBeenCalled()
+    expect(host.reads.revealSession).not.toHaveBeenCalled()
   })
 
   it('keeps the refusal when the holding chat is in another workspace', async () => {
@@ -140,17 +142,17 @@ describe('agent launch chat surface', () => {
       .surfaces.createStructuredSession(RESUME)
       .catch((caught: unknown) => caught)
     expect(error).toMatchObject({ code: 'agent_session_ownership_unknown' })
-    expect(host.revealSession).not.toHaveBeenCalled()
+    expect(host.reads.revealSession).not.toHaveBeenCalled()
   })
 
   it('keeps the refusal when a chat of another agent holds the conversation', async () => {
     heldElsewhere('agent_session_ownership_unknown')
-    host.sessionAgent.mockReturnValue('codex')
+    host.reads.sessionAgent.mockReturnValue('codex')
     const error = await factory()
       .surfaces.createStructuredSession(RESUME)
       .catch((caught: unknown) => caught)
     expect(error).toMatchObject({ code: 'agent_session_ownership_unknown' })
-    expect(host.revealSession).not.toHaveBeenCalled()
+    expect(host.reads.revealSession).not.toHaveBeenCalled()
   })
 
   it('keeps the refusal when the create cannot prove that it changed nothing', async () => {
@@ -159,7 +161,7 @@ describe('agent launch chat surface', () => {
       .surfaces.createStructuredSession(RESUME)
       .catch((caught: unknown) => caught)
     expect(error).toMatchObject({ code: 'agent_session_ownership_unknown' })
-    expect(host.revealSession).not.toHaveBeenCalled()
+    expect(host.reads.revealSession).not.toHaveBeenCalled()
   })
 
   it('opens the holding chat without focus for a background launch', async () => {
@@ -178,6 +180,6 @@ describe('agent launch chat surface', () => {
       .surfaces.createStructuredSession(fresh)
       .catch((caught: unknown) => caught)
     expect(error).toMatchObject({ code: 'agent_session_ownership_unknown' })
-    expect(host.revealSession).not.toHaveBeenCalled()
+    expect(host.reads.revealSession).not.toHaveBeenCalled()
   })
 })
