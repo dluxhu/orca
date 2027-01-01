@@ -1,5 +1,5 @@
 import { isPerfPrereleaseAppVersion } from '#shared/app-lifecycle/identity/app-version'
-import { MAIN_RELEASE_REPO, normalizeTagToVersion } from '#shared/updater/release-channel'
+import { APP_RELEASE_REPO, normalizeTagToVersion } from '#shared/updater/release-channel'
 import {
   compareVersions,
   isPrereleaseVersion,
@@ -60,7 +60,7 @@ export async function fetchOrcadReleasePublishedAtMs(
 ): Promise<number | null> {
   return parsePublishedAtMs(
     await fetchGithubJson(
-      `/repos/${MAIN_RELEASE_REPO}/releases/tags/${encodeURIComponent(tag)}`,
+      `/repos/${APP_RELEASE_REPO}/releases/tags/${encodeURIComponent(tag)}`,
       fetchFn,
       signal
     )
@@ -74,7 +74,7 @@ export async function fetchQualifyingOrcadReleases(
   page = 1
 ): Promise<DatedOrcadRelease[] | null> {
   const body = await fetchGithubJson(
-    `/repos/${MAIN_RELEASE_REPO}/releases?per_page=${RELEASE_LIST_PAGE_SIZE}${page > 1 ? `&page=${page}` : ''}`,
+    `/repos/${APP_RELEASE_REPO}/releases?per_page=${RELEASE_LIST_PAGE_SIZE}${page > 1 ? `&page=${page}` : ''}`,
     fetchFn,
     signal
   )

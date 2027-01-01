@@ -90,7 +90,7 @@ const originalPlatform = process.platform
 let updater: UpdaterSetup
 
 const releaseUrl = (version: string): string =>
-  `https://github.com/stablyai/orca/releases/download/v${version}`
+  `https://github.com/dluxhu/orca/releases/download/v${version}`
 
 // electron-updater's own text for a missing file; it carries no error code.
 const missingFile = (version: string): string =>
