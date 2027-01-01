@@ -2,7 +2,7 @@ import { access, mkdir, open, realpath } from 'node:fs/promises'
 import { constants } from 'node:fs'
 import { homedir } from 'node:os'
 import { posix, win32 } from 'node:path'
-import type { RuntimeMobileSessionBrowserTab } from '../../../shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
+import type { RuntimeMobileSessionBrowserTab } from '#shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
 import {
   setRuntimeBrowserUnavailableCause,
   type RuntimeBrowserCommandsFactory,
@@ -19,13 +19,14 @@ import {
   openWindowsBrowserInstallPark,
   watchOrcadBrowserInstallPark
 } from './orcad-browser-install-park'
-import { openServeBundlePark } from '../../../shared/remote-runtime/serve-supervisor/serve-bundle-park'
+import { openServeBundlePark } from '#shared/remote-runtime/serve-supervisor/serve-bundle-park'
 import {
   isProcessAlive,
   ORCAD_BROWSER_PARK_LABEL
-} from '../../../shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
-import { errorMessage } from '../../../shared/errors/error-message'
-import { ORCA_SERVE_APPIMAGE_ENV } from '../../../shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
+} from '#shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
+import { errorMessage } from '#shared/errors/error-message'
+import { ORCA_SERVE_APPIMAGE_ENV } from '#shared/remote-runtime/serve-supervisor/orcad-server-launch-env'
+import { FORK_IDENTITY } from '#shared/fork-identity'
 
 export type OrcadBrowserProvider = {
   kind: 'electron' | 'chromium'
@@ -107,9 +108,12 @@ export function installedElectronCandidates(
 ): string[] {
   const joinPath = platform === 'win32' ? win32.join : posix.join
   if (platform === 'darwin') {
+    // Fork patch: the fork's own bundle. The executable name follows productName.
+    const bundle = `${FORK_IDENTITY.productName}.app`
+    const executable = ['Contents', 'MacOS', FORK_IDENTITY.productName]
     return [
-      '/Applications/Orca.app/Contents/MacOS/Orca',
-      joinPath(homePath, 'Applications', 'Orca.app', 'Contents', 'MacOS', 'Orca')
+      joinPath('/Applications', bundle, ...executable),
+      joinPath(homePath, 'Applications', bundle, ...executable)
     ]
   }
   if (platform === 'win32') {

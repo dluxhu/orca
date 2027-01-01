@@ -8,12 +8,16 @@ const { mainHttpFetchMock, netRequestMock } = vi.hoisted(() => ({
 
 vi.mock('electron', () => ({ net: { request: netRequestMock } }))
 vi.mock('../../network/http-client', () => ({
-  getMainHttpClient: () => ({ fetch: mainHttpFetchMock, proxySession: () => null })
+  getMainHttpClient: () => ({
+    request: netRequestMock,
+    fetch: mainHttpFetchMock,
+    proxySession: () => null
+  })
 }))
 
 const ORIGINAL_PLATFORM = process.platform
 const ORIGINAL_ARCH = process.arch
-const RELEASES = 'https://github.com/stablyai/orca/releases'
+const RELEASES = 'https://github.com/dluxhu/orca/releases'
 const HOURLY = '1.4.281-hourly.202611281800'
 
 const LEGS = [

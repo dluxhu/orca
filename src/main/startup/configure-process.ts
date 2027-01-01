@@ -172,7 +172,8 @@ export function patchPackagedProcessPath(): void {
         join(home, '.opencode/bin'),
         join(home, '.vite-plus/bin'),
         join(home, '.grok/bin'),
-        join(home, '.minimax-code/bin')
+        join(home, '.minimax-code/bin'),
+        join(home, '.kimi-code/bin')
       )
     }
 
@@ -225,6 +226,11 @@ export function configureDevUserDataPath(isDev: boolean): void {
   }
 
   if (!isDev) {
+    // Fork patch (see docs/fork/PATCHES.md): pin the default `orca` folder as an override.
+    // Without the pin, a setPath after the post-ready rename moves userData to `Orca @dLux`.
+    if (!app.commandLine.hasSwitch('user-data-dir')) {
+      app.setPath('userData', app.getPath('userData'))
+    }
     return
   }
   const overrideUserDataPath = process.env.ORCA_DEV_USER_DATA_PATH
