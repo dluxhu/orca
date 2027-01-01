@@ -88,14 +88,14 @@ export async function prepareStructuredAgentSessionCreateForWorktree(args: {
     args.structuredAgentCliSourceEvidence ??
     (args.resumeFrom?.cliSource
       ? captureStructuredAgentCliSource(
-          () => args.runtime.getAgentProviderSessionRows(),
+          () => args.runtime.parts.agents.getAgentProviderSessionRows(),
           args.resumeFrom.cliSource,
-          (source) => args.runtime.getStructuredAgentCliSourceRoute(source)
+          (source) => args.runtime.parts.chatHost.getStructuredAgentCliSourceRoute(source)
         )
       : undefined)
   // Adoption replay may need the record loaded from disk before source discovery can be skipped.
   let host = args.resumeFrom || args.forkFrom ? await args.ensureHost() : null
-  const resolved = await args.runtime.resolveStructuredAgentSessionCreateIntent({
+  const resolved = await args.runtime.parts.chatHost.resolveStructuredAgentSessionCreateIntent({
     seedSource: args.seedSource,
     envelope: args.envelope,
     worktree: args.worktree,
@@ -221,7 +221,7 @@ export async function commitStructuredAgentSessionCreate(args: {
                 if (structuredAgentSessionClosedBeforeCreate(sessionId)) {
                   return Promise.resolve()
                 }
-                return args.runtime.publishStructuredAgentSessionTab({
+                return args.runtime.parts.chats.publishStructuredAgentSessionTab({
                   person: tab.person,
                   workspaceId: tab.workspaceId,
                   sessionId,
@@ -252,7 +252,7 @@ export async function commitStructuredAgentSessionCreate(args: {
     return result
   }
   try {
-    await args.runtime.publishStructuredAgentSessionTab({
+    await args.runtime.parts.chats.publishStructuredAgentSessionTab({
       person: prepared.tab.person,
       workspaceId: prepared.tab.workspaceId,
       sessionId: result.value.sessionId,
@@ -277,7 +277,7 @@ export async function commitStructuredAgentSessionCreate(args: {
     }
   }
   // Read after publishing, which is what gives the chat its tab.
-  const tabId = prepared.host.getSessionTabId?.(result.value.sessionId)
+  const tabId = prepared.host.tabs.getSessionTabId?.(result.value.sessionId)
   return tabId ? { ...result, value: { ...result.value, tabId } } : result
 }
 
@@ -292,6 +292,7 @@ export async function createStructuredAgentSessionForWorktree(args: {
   optionsMode?: 'replace-model-selection'
   options?: Readonly<Record<string, string>>
   tabId?: string
+  tabPlacement?: ChatTabPlacement
   /** Create without starting the agent; its first message starts it. */
   atRest?: true
   /** Whom the chat's tab is for, decided by the creator (`commitStructuredAgentSessionCreate`). */
@@ -303,7 +304,7 @@ export async function createStructuredAgentSessionForWorktree(args: {
   userConversationName?: string
   beforeFirstMessage?: () => void | Promise<void>
   beforeDelivery?: () => boolean
-}): Promise<AgentSessionMutationResult<AgentSessionAttachResult>> {
+}): Promise<AgentSessionMutationResult<AgentSessionAttachResult> & { beforeCommit?: true }> {
   // An at-rest create's ledger row is keyed by its intent, as a client's create is.
   const envelope = args.atRest
     ? { ...args.envelope, payloadFingerprint: structuredAgentSessionCreateIntentFingerprint(args) }
@@ -323,7 +324,8 @@ export async function createStructuredAgentSessionForWorktree(args: {
     args.agent
   )
   if ('refusal' in prepared) {
-    return { ok: false, refusal: prepared.refusal }
+    // Nothing was attached yet, so the caller may report the refusal as a launch without effects.
+    return { ok: false, refusal: prepared.refusal, beforeCommit: true }
   }
   assertAgentPromptRequestActive(args.signal)
   // Commit reads only its own fields from the rest.

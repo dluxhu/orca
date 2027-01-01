@@ -52,6 +52,7 @@ import {
 } from './agent-launch-created-workspace'
 
 import { opening, type AgentLaunchOpening } from './agent-launch-opening'
+import { launchRefusalWithoutEffects } from './agent-launch-create-refusal'
 
 export type { AgentLaunchExecution } from './agent-launch-execution'
 
@@ -174,10 +175,16 @@ export async function openAgentLaunch(
     } catch (error) {
       if (
         settled.mode !== 'structured' ||
-        !(error instanceof AgentLaunchStructuredSessionRefusedError) ||
-        !isDefinitiveAgentSessionCreateRefusal(error.code)
+        !(error instanceof AgentLaunchStructuredSessionRefusedError)
       ) {
         throw error
+      }
+      const namedChatRefused =
+        intent.target.kind === 'existing' &&
+        intent.surface === 'chat' &&
+        error.refusal.createAttemptRefusedBeforeCommit
+      if (namedChatRefused || !isDefinitiveAgentSessionCreateRefusal(error.code)) {
+        throw launchRefusalWithoutEffects(error, intent.target.kind)
       }
       // Cancellation must prevent a fallback from starting a new agent and argv prompt.
       assertAgentPromptRequestActive(execution.signal)
