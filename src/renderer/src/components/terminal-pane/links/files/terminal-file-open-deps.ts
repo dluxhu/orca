@@ -51,6 +51,10 @@ export type TerminalFileOpenDeps = {
   openInSourceGroup?: boolean
   /** Opt-in menu request; the legacy flag remains editor-only. */
   openInSourceGroupSurface?: 'internal' | 'browser'
+  /** Highlights this many characters from the revealed column in the editor, for a short time. */
+  revealLength?: number
+  /** False: the caller records the history entries of this open, so its activation records no visit. */
+  recordsHistory?: false
   /** An explicit open button's destination: skips link routing and never falls back silently. */
   explicitDestination?: ExplicitFileOpenDestination
   /** An explicit 'orca-browser' open that showed no page (refused, unsupported, failed or unroutable). */

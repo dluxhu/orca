@@ -10,7 +10,8 @@ import { isGeneratedId } from '../../db/generated-id'
 import type { OrchestrationDb } from '../../db/orchestration-db'
 import {
   ClientAskPayload,
-  ClientReplyPayload
+  ClientReplyPayload,
+  peerSenderLabel
 } from '../../../../../shared/rpc-contract/orchestration/orchestration-peer-mail-params'
 import type { PeerMailSender } from '../../../../../shared/rpc-contract/orchestration/orchestration-peer-mail-params'
 import { botOfAddress, parseBotAddress } from '../../../../../shared/bot-roster'
@@ -61,7 +62,7 @@ function isSettled(db: OrchestrationDb, conversationId: string, messageId: strin
 
 /** Why an ask was settled without delivery, as its asker reads it; plain "Declined" when no reason helps it. */
 export type PairedServerDeclineReason =
-  | { kind: 'declined' }
+  | { kind: 'declined'; message?: string }
   | { kind: 'no_active_bot' }
   | { kind: 'unpaired' }
 
@@ -72,7 +73,7 @@ function declineBody(machine: string, to: string, reason: PairedServerDeclineRea
     case 'unpaired':
       return `${machine} was unpaired from this computer.`
     case 'declined':
-      return `Declined on ${machine}.`
+      return reason.message ?? `Declined on ${machine}.`
   }
 }
 
@@ -148,7 +149,7 @@ function plain<T extends { senderLabel: string; subject: string; sender?: PeerMa
   const sender = plainSender(mail.sender)
   return {
     ...mail,
-    senderLabel: toSafeDisplayLine(mail.senderLabel) || 'Agent',
+    senderLabel: peerSenderLabel(toSafeDisplayLine(mail.senderLabel)) || 'Agent',
     subject: toSafeDisplayLine(mail.subject),
     ...(sender ? { sender } : {})
   }
@@ -224,7 +225,8 @@ function decideAsk(
       reason
     )
   const access = getPairedServerAccess(db, asks.serverKey)?.state
-  if (!bot || bot.paused || !runtime.parts.bots.records.enabled()) {
+  // A bot in a move is paused but still answers its counterpart: its move rule decides at admission.
+  if (!bot || (bot.paused && !bot.move) || !runtime.parts.bots.records.enabled()) {
     decline({ kind: 'no_active_bot' })
   } else if (access === 'allowed') {
     holdPairedServerAsk(db, { ...row, bot_id: bot.id, state: 'admit' })

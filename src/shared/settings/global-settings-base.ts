@@ -22,6 +22,7 @@ import type { BrowserMemorySaverGlobalSettings } from '../browser/guest-lifecycl
 import type { BrowserUseGlobalSettings } from '../browser/browser-use-settings'
 import type { PerfNoticeGlobalSettings } from '../perf-notices/perf-notice-settings'
 import type { ClaudeAccountSwitchSettings } from '../agent-accounts/claude/claude-account-switch-settings'
+import type { ClaudeRemoteControlSettings } from '../claude-remote-control-settings'
 import type { AntigravityAccountSwitchSettings } from '../agent-accounts/antigravity/antigravity-account-switch-settings'
 import type { NativeChatGlobalSettings } from '../native-chat/settings/native-chat-appearance-settings'
 import type { PaneHeaderSettings } from '../workspace-layout/pane-header-buttons'
@@ -57,6 +58,7 @@ import type { ManagedAccountNameSettings } from '../agent-accounts/managed-accou
 import type { NewTabMenuSettings } from '../new-tab-menu/new-tab-menu-layout'
 import type { UiLanguageSettings } from '../i18n/ui-language-settings'
 import type { ChatDeleteSettings } from '../agent-session/chat-deletion/orca-chat-delete'
+import type { LocalWebhookSettings } from '../webhooks/local-webhook-settings'
 import type { MobilePairingRelaySettings } from '../remote-runtime/pairing/mobile-pairing-relay-settings'
 import type { UpdateGlobalSettings } from '../updater/automatic-update-mode'
 import type { AutomaticAccountSwitchSettings } from './host-owned-settings'
@@ -107,6 +109,7 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   WorktreeDeletionPreferences &
   WorktreeCardDisplaySettings &
   ClaudeAccountSwitchSettings &
+  ClaudeRemoteControlSettings &
   AntigravityAccountSwitchSettings &
   AutomaticAccountSwitchSettings &
   AgentPermissionGlobalSettings &
@@ -147,6 +150,7 @@ export type GlobalSettingsBase = AntigravityChatAuthSettings &
   CustomAcpAgentsSettings &
   CustomCliAgentsSettings &
   FloatingWorkspaceRolloutSettings &
+  LocalWebhookSettings &
   WorkspaceBoardRolloutSettings &
   WslDriveLegacyGitSetting & {
     /** Frozen on first load. Only existing profiles retain the Skills page and sharing UI. */

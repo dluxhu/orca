@@ -11,7 +11,11 @@ import type {
   PeerMailRelayPayload,
   PeerMailSender
 } from '#shared/rpc-contract/orchestration/orchestration-peer-mail-params'
-import { parseOrcaSessionAddress } from '#shared/agent-session/identity/orca-session-address'
+import {
+  formatOrcaSessionAddress,
+  parseOrcaSessionAddress
+} from '#shared/agent-session/identity/orca-session-address'
+import { isTerminalHandle } from '#shared/terminal/terminal-handle-prefix'
 import { botOfSession } from '../../../../bots/chats/bot-session-tabs'
 import type { BotRequestAsker } from '#shared/bots/access/bot-acts-for'
 import { z } from 'zod'
@@ -69,12 +73,18 @@ export function peerMailSender(runtime: PeerMailRuntime, address: string): PeerM
   const sessionId = named.party.orcaSessionId ?? parseOrcaSessionAddress(address)
   const bot =
     sessionId && !named.botWorker ? botOfSession(runtime.parts.bots.records, sessionId) : null
+  const opens = sessionId
+    ? formatOrcaSessionAddress(sessionId)
+    : isTerminalHandle(address)
+      ? address
+      : null
   const hostId = getPublishedHostDescriptor(runtime.parts.host.getRuntimeId())?.installationId
   return {
     name: named.name,
     ...(named.agent ? { agent: named.agent } : {}),
     computer: runtime.parts.host.readMachineName(),
     ...(hostId ? { hostId } : {}),
+    ...(opens ? { address: opens } : {}),
     ...(bot ? { bot: { id: bot.id, name: bot.name, avatar: bot.avatar } } : {})
   }
 }

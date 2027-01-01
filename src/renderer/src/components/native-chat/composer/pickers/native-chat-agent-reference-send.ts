@@ -3,10 +3,13 @@ import { promptLeafString } from '@/store/native-chat/drafts/native-chat-prompt-
 import {
   agentReferenceNote,
   agentReferenceToken,
+  isAgentReferenceKind,
   isPublicOrchestrationAddress,
   mayHoldAgentReferences,
   printableAgentLabel,
-  type OrchestrationAgentReference
+  wholeMentionIndex,
+  type OrchestrationAgentReference,
+  type SentAgentMention
 } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import {
   projectNativeChatPastedText,
@@ -23,6 +26,60 @@ type SelectedReference = {
 
 function framedLabel(label: string): string {
   return printableAgentLabel(label).replace(/[\\"[\]]/g, '\\$&') || 'Agent'
+}
+
+/** A sent body as a draft again: each mention's `@label` is its chip, so sending writes its note anew. */
+export function restoreNativeChatAgentReferences(
+  body: JSONContent,
+  mentions: readonly SentAgentMention[],
+  hostKey: string
+): { text: string; document: JSONContent } {
+  // Longest first: a label that starts a longer label does not take its place.
+  const chips = mentions
+    .map(({ label, kind, address, environment }) => ({
+      token: `@${framedLabel(label)}`,
+      node: {
+        type: 'nativeChatAgentReference',
+        attrs: {
+          label,
+          address,
+          hostKey: environment ? `${hostKey}:${environment}` : hostKey,
+          kind,
+          environment: environment ?? null,
+          agentType: ''
+        }
+      }
+    }))
+    .sort((a, b) => b.token.length - a.token.length)
+  const split = (text: string): JSONContent[] => {
+    const next = chips
+      .map(({ token, node }) => ({ token, node, at: wholeMentionIndex(text, token) }))
+      .filter(({ at }) => at !== -1)
+      .sort((a, b) => a.at - b.at)[0]
+    if (!next) {
+      return text ? [{ type: 'text', text }] : []
+    }
+    const { token, node, at } = next
+    return [
+      ...(at > 0 ? [{ type: 'text', text: text.slice(0, at) }] : []),
+      node,
+      ...split(text.slice(at + token.length))
+    ]
+  }
+  const content = (body.content ?? []).map((block) => ({
+    ...block,
+    content: block.content?.flatMap((node) =>
+      node.type === 'text' ? split(node.text ?? '') : [node]
+    )
+  }))
+  const text = content
+    .map((block) =>
+      (block.content ?? [])
+        .map((node) => promptLeafString(node.type, node.attrs, node.text))
+        .join('')
+    )
+    .join('\n')
+  return { text, document: { ...body, content } }
 }
 
 /** Agent mentions inserted as pills; plain quoted text mentioning "(Orca agent" is not one. */
@@ -50,11 +107,17 @@ export function serializeNativeChatAgentReferences(
   const occurrences: (SelectedReference | string)[] = []
   const render = (node: JSONContent): string => {
     if (node.type === 'nativeChatAgentReference') {
-      const { label, address, hostKey } = node.attrs ?? {}
+      const { label, address, hostKey, kind, environment } = node.attrs ?? {}
       if (typeof label !== 'string' || typeof address !== 'string' || typeof hostKey !== 'string') {
         return ''
       }
-      const reference = { label, address, hostKey }
+      const reference = {
+        label,
+        address,
+        hostKey,
+        ...(isAgentReferenceKind(kind) ? { kind } : {}),
+        ...(typeof environment === 'string' && environment ? { environment } : {})
+      }
       const literal = agentReferenceToken(reference)
       if (isPublicOrchestrationAddress(address)) {
         const key = JSON.stringify([hostKey, address])
@@ -152,7 +215,7 @@ export function serializeNativeChatAgentReferences(
     .map((part) => (typeof part === 'string' ? part : `@${part.opaque.label}`))
     .join('')
   const notes = [...selected.values()].map(({ reference, label }) =>
-    agentReferenceNote(label, reference.address)
+    agentReferenceNote(label, reference.address, reference.kind, reference.environment)
   )
   return layout === 'goal'
     ? `${body.trimEnd()} ${notes.join(' ')}`

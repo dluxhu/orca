@@ -16,6 +16,9 @@ import { RuntimeClientError } from './types'
 const LONG_POLL_CLIENT_GRACE_MS = 10_000
 // The budget desktop and mobile give the same clone.
 const PROJECT_CLONE_TIMEOUT_MS = 10 * 60_000
+// Orca finishes these without the CLI, so an early timeout reports a failure that isn't one; a lost
+// connection still ends the wait at once.
+const BOT_MOVE_STEP_TIMEOUT_MS = 60 * 60_000
 // The host looks the file up before the download's own budget starts.
 const GOOGLE_DOWNLOAD_TIMEOUT_MS = FILE_DOWNLOAD_TIMEOUT_MS + 60_000
 
@@ -49,6 +52,7 @@ export function resolveRuntimeMethodTimeoutMs(
   return Math.max(
     artifactMethodTimeoutMs(method),
     botUpdateTimeoutMs(method, params),
+    botMoveStepTimeoutMs(method, params),
     workspaceMutationTimeoutMs(method, params),
     requestTimeoutMs
   )
@@ -119,6 +123,17 @@ export function botUpdateTimeoutMs(method: string, params: unknown): number {
     ('launch' in updates && updates.launch !== undefined && updates.launch !== null)
     ? AGENT_MODEL_CATALOG_REQUEST_TIMEOUT_MS
     : 0
+}
+
+function botMoveStepTimeoutMs(method: string, params: unknown): number {
+  if (method === 'bots.move.history') {
+    return BOT_MOVE_STEP_TIMEOUT_MS
+  }
+  const step =
+    method === 'bots.move.step' && typeof params === 'object' && params !== null && 'step' in params
+      ? params.step
+      : null
+  return step === 'pack' || step === 'carry' || step === 'unpack' ? BOT_MOVE_STEP_TIMEOUT_MS : 0
 }
 
 /** Worktree creation and metadata writes over WSL2/SSH can exceed 60s under load. */

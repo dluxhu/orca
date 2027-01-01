@@ -1,5 +1,7 @@
 import type { CommandSpec } from '../discovery/command-spec'
 import { CLI_GLOBAL_FLAGS as GLOBAL_FLAGS } from '../../shared/cli/cli-argument-boundary'
+import { BOT_MOVE_COMMAND_SPECS } from './bot-move'
+import { BOT_MIGRATION_COMMAND_SPECS } from './bot-migration'
 import { BOT_REPLY_COMMAND_SPEC } from './bot-reply'
 import { BOT_CHATS_CLOSE_COMMAND_SPEC } from './bot-chats-close'
 
@@ -159,6 +161,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       '--offer shows the owner a Connect card in this chat; when the turn answers a Slack, Linear or GitHub thread, the answer says what to tell the owner there (on Slack, a line that gets an Open in Orca link). --workspace is for GitHub orgs only (ignored for Slack and Linear). Signed out of Orca: a connector the bot has, or webhook, shows a Sign in line instead.'
     ]
   },
+  ...BOT_MIGRATION_COMMAND_SPECS,
   {
     path: ['bot', 'import', 'sources'],
     summary: 'List the bots OpenClaw, Hermes and OpenBot keep on this computer, and their folders',
@@ -198,6 +201,7 @@ export const BOT_COMMAND_SPECS: CommandSpec[] = [
       'Run it from your chat. The file is JSON: {"app","name","created":[{"kind":"soul|memory|abilities|automations|tools|other","what","detail"?}],"stayed":[...],"paused":<schedules created paused>}.'
     ]
   },
+  ...BOT_MOVE_COMMAND_SPECS,
   {
     path: ['bot', 'tools'],
     summary:

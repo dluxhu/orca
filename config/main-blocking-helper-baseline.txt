@@ -58,6 +58,25 @@
 2 src/main/antigravity/credentials/native-credential-backend.ts
 1 src/main/antigravity/credentials/native-file-credentials.ts
 6 src/main/antigravity/hooks/hook-service.ts
+1 src/main/app-profiles/app-profile-dock-icon.ts # app profiles (fork): getAppProfile, memoized before ready
+4 src/main/app-profiles/app-profile-missing-icon.ts # app profiles (fork): once at ready; getAppProfile and ownDockIcon cache their first read, runCli is async
+1 src/main/app-profiles/app-profile-refresh.ts # app profiles (fork): holdProfileKeychain, the lock of the one-shot profile start before ready
+2 src/main/app-profiles/app-profile-reopen.ts # app profiles (fork): once after an update or a failed install, only when profile apps were closed: small local file reads, and one spawn per app that ran without a window; launchctl and ps run async (sign-off: fork tech lead (bot), 2026-12-30)
+1 src/main/app-profiles/app-profile-serve-network.ts # app profiles (fork): getAppProfile, memoized, once when the serve runtime starts
+4 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready: the runtime pid and the LaunchAgent check, and whether a serve waits
+8 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start; +2 the default app's serve start (item 82), one runtime file read (Tech Lead sign-off, 2026-12-05); +1 the refresh and the Keychain handoff in one call (prepareProfileApp); +1 waitingServePid, so that a second serve leaves a waiting one alone; +1 isServeStartAfterUpdate, once when the default app's own serve starts (sign-off: fork tech lead (bot), 2026-12-30)
+2 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed and the missing-icon check, once when the store loads at ready
+8 src/main/app-profiles/app-profile-update.ts # app profiles (fork): the update check and the restart of each profile, a user action or once every 24 hours
+1 src/main/app-profiles/app-profile-window-arguments.ts # app profiles (fork): getAppProfile, memoized before ready
+12 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile and isProfileManagerApp read Info.plist and the marker once, memoized, before ready
+6 src/main/app-profiles/profile-manager-app.ts # app profiles (fork): the Profile Manager app's start, before ready: getAppProfile and the Info.plist read, memoized
+1 src/main/app-profiles/profile-manager-argv.ts # app profiles (fork): the update check that an argument asks for, once at start
+3 src/main/app-profiles/profile-manager-cli.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child
+1 src/main/app-profiles/profile-manager-icon.ts # app profiles (fork): runCli runs the CLI as an async child; its env reads getAppProfile, memoized before ready
+1 src/main/app-profiles/profile-manager-serve.ts # app profiles (fork): Start in background, a user action, runs startProfileServe (one launchctl or one spawn)
+3 src/main/app-profiles/profile-manager-settings.ts # app profiles (fork): showProfileManager on a shortcut: getAppProfile, memoized before ready; app profiles (fork): per user icon change: runCli is an async child, and applyAppIcon reads the new kept icon once
+2 src/main/app-profiles/profile-manager-window.ts # app profiles (fork): isProfileManagerApp and getAppProfile, memoized before ready
+27 src/main/app-profiles/profile-manager.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child; +2 the serve changes (profile-manager-serve); app profiles (fork): getAppProfile and isProfileManagerApp, memoized before ready
 6 src/main/artifacts/artifact-cloud-auth-context.ts
 7 src/main/artifacts/artifact-cloud-service.ts
 2 src/main/artifacts/artifact-create-intent-store.ts # sign-out clear (bestEffortFsyncDirectorySync) plus writeArtifactFileWhileCurrent, whose only sync step is the fenced renameSync; was 8
@@ -79,6 +98,9 @@
 2 src/main/backend/core-runtime.ts
 1 src/main/backend/runtime-metadata-cleanup.ts # one-shot: clears this runtime's metadata file at the end of shutdown (the desktop does the same on quit)
 1 src/main/bots/access/bot-access-request-watch.ts
+2 src/main/bots/bot-migration-export-tools.ts # one export of one bot, run from the owner's terminal
+1 src/main/bots/bot-migration-export.ts # as above
+1 src/main/bots/bot-migration-import.ts # one import of one bot, run from the owner's terminal
 2 src/main/bots/chat-tree/bot-chat-tree-host.ts
 1 src/main/bots/chats/bot-chat-close-request.ts
 4 src/main/bots/chats/bot-chat-replacement.ts
@@ -161,6 +183,7 @@
 10 src/main/browser/extensions/profile-storage/browser-extension-data-removal.ts
 4 src/main/browser/extensions/profile-storage/browser-extension-retired-profile-storage.ts
 1 src/main/browser/extensions/web-store/browser-extension-webstore-service.ts
+1 src/main/browser/guest-lifecycle/input/shortcuts/browser-guest-shortcut-dispatch.ts # app profiles (fork): showProfileManager reads isProfileManagerApp, memoized before ready
 1 src/main/browser/guest-lifecycle/prompts/browser-system-dialogs.ts
 5 src/main/browser/identity/mode/browser-identity-mode-store.ts
 1 src/main/browser/import/browser-data-import-categories.ts # user-initiated import orchestrates existing cookie importer and off-main-thread history worker
@@ -352,6 +375,8 @@
 1 src/main/computer/macos-permissions/macos-computer-use-permission-status-gate.ts
 6 src/main/computer/macos-permissions/macos-computer-use-permission-status.ts
 5 src/main/computer/macos-permissions/macos-computer-use-permissions.ts
+1 src/main/computer/sidecar-transport/computer-sidecar-launch.ts # app profiles (fork): the profile's own helper path, once per sidecar start
+1 src/main/computer/sidecar-transport/computer-sidecar-process.ts # app profiles (fork): the profile's own helper path, once per sidecar start
 7 src/main/computer/sidecar-transport/sidecar-client.ts
 2 src/main/connector-cloud/connector-cloud-install.ts
 1 src/main/connector-cloud/connector-cloud.ts
@@ -381,7 +406,9 @@
 3 src/main/daemon/endpoint/publication/daemon-socket-endpoint-path.ts
 4 src/main/daemon/executable-host/linux/daemon-appimage-generation-launch.ts
 1 src/main/daemon/executable-host/linux/daemon-appimage-launch.ts
-1 src/main/daemon/executable-host/macos/macos-daemon-launchd.ts
+1 src/main/daemon/executable-host/macos/macos-daemon-bundle-preparation.ts # app profiles (fork): getAppProfile, memoized before ready
+1 src/main/daemon/executable-host/macos/macos-daemon-bundle.ts # app profiles (fork): getAppProfile, whose one Info.plist read is memoized and runs before ready (app-profile-startup)
+2 src/main/daemon/executable-host/macos/macos-daemon-launchd.ts # app profiles (fork): +1 getAppProfile, memoized before ready
 1 src/main/daemon/executable-host/windows/daemon-host-pinned-versions.ts # moved unchanged from daemon-host-relocation.ts, whose row shrank by more; once per daemon provider init
 3 src/main/daemon/health/daemon-health.ts
 3 src/main/daemon/health/daemon-liveness-report.ts
@@ -527,7 +554,7 @@
 2 src/main/host/deferred-secret-protection-report.ts
 1 src/main/host/electron-speech-services.ts
 1 src/main/host/secret-protection-report.ts
-10 src/main/index.ts # one-shot Linux AppImage exit hook registered before preflight can exit (moved from crashpad-capture.ts, net -1 across startup/crashpad; #18200)
+11 src/main/index.ts # one-shot Linux AppImage exit hook registered before preflight can exit (moved from crashpad-capture.ts, net -1 across startup/crashpad; #18200); app profiles (fork): +1 the Profile Manager app's start, once before ready
 2 src/main/ipc/accounts/codex-accounts.ts
 1 src/main/ipc/accounts/codex-config-sync.ts
 1 src/main/ipc/accounts/grok-accounts.ts
@@ -565,8 +592,10 @@
 1 src/main/ipc/filesystem/watchers/filesystem-watcher-wsl.ts
 1 src/main/ipc/filesystem/watchers/wsl-watcher-spawn.ts
 1 src/main/ipc/linear/register-handlers.ts
+1 src/main/ipc/native-app-handlers.ts # app profiles (fork): moved from ipc/app.ts with upstream; getAppProfile, memoized before ready
 1 src/main/ipc/notebook-ipc-registration.ts # one-shot lazy notebook IPC registration moved from lazy-rare-ipc-handlers.ts (2 -> 1)
 3 src/main/ipc/notebook.ts
+1 src/main/ipc/notifications/notification-system-settings-link.ts # app profiles (fork): the settings URL reads the bundle id, getAppProfile, memoized before ready
 1 src/main/ipc/orca-uninstall-desktop.ts # Linux package lookup moved from orca-uninstall.ts, only on preview
 1 src/main/ipc/plugins/plugin-management-ipc.ts # moved from plugins.ts for lazy IPC loading
 10 src/main/ipc/profiles/orca-profile-action-handlers.ts # action charges moved from orca-profiles.ts; the module imports on first invoke, so the sync fs helpers never run at boot
@@ -691,6 +720,9 @@
 1 src/main/node-runtime/managed-runtime-release-users.ts # the windows-process-tree loader: one cached readFileSync per process (relay addon check); read only when a launch runs from a managed release
 1 src/main/node-runtime/managed-runtime-release.ts
 9 src/main/notebook/python-environments.ts
+1 src/main/notifications/macos-notification-bundle-id.ts # app profiles (fork): moved from notification-system-settings-link.ts; runtimeAppIdentity reads getAppProfile, memoized before ready
+1 src/main/notifications/notification-focus-state.ts # app profiles (fork): the Focus check reads the bundle id, getAppProfile, memoized before ready
+1 src/main/notifications/windows-notification-app-user-model-id.ts # app profiles (fork): getAppProfile, memoized before ready
 4 src/main/observability/bundle.ts
 4 src/main/observability/index.ts
 4 src/main/observability/local-file-sink.ts
@@ -767,6 +799,7 @@
 4 src/main/orcad/host-lifecycle/managed-stop/orcad-managed-stop-request.ts
 3 src/main/orcad/host-lifecycle/managed-stop/orcad-stop-request-listener.ts
 4 src/main/orcad/host-lifecycle/orcad-lifecycle.ts
+2 src/main/orcad/host-runtime/orcad-app-profile-env.ts # app profiles (fork): one marker read and the profile homes at orcad entry, before any path is read
 3 src/main/orcad/host-runtime/orcad-entry.ts
 5 src/main/orcad/host-runtime/orcad-host-adapters.ts
 3 src/main/orcad/host-runtime/orcad-runtime-rpc.ts # desktop backend checks the bundled web client once at startup instead of the server lookup
@@ -1517,15 +1550,15 @@
 3 src/main/startup/linux-display/xvfb-xauthority.ts # one-shot pre-ready Linux Xvfb Xauthority setup and teardown
 1 src/main/startup/linux-runtime/linux-dev-shm-policy.ts
 4 src/main/startup/linux-runtime/linux-realtime-scheduling-guard.ts
-1 src/main/startup/main-process-ipc-bootstrap.ts
+2 src/main/startup/main-process-ipc-bootstrap.ts # app profiles (fork): +1 registerProfileManagerIpc, once at start
 2 src/main/startup/main-observability-hang-reporting.ts # moved unchanged from main-process-observers.ts (one-shot startup observability and previous-hang reporting)
 1 src/main/startup/main-process-preflight-failure.ts
-25 src/main/startup/main-process-preflight.ts # set Wayland GPU switches before app readiness using the i915 probe; +1 one-shot startup captureBackendBootstrap desktop-core-owner resolution; +1 one-shot pre-ready macOS update-restart sentinel
+28 src/main/startup/main-process-preflight.ts # set Wayland GPU switches before app readiness using the i915 probe; +1 one-shot startup captureBackendBootstrap desktop-core-owner resolution; +1 one-shot pre-ready macOS update-restart sentinel; app profiles (fork): +3 one-shot profile start in the preflight
 8 src/main/startup/main-process-ready-backend.ts # first HTTP marker sync moved from main-process-ready-foundation.ts + one-shot startup foundation + linux realtime scheduling guard + desktop-core-owner quit hook (4 connection-lifecycle hooks moved to backend-connection-lifecycle.ts)
-9 src/main/startup/main-process-ready-foundation.ts
+10 src/main/startup/main-process-ready-foundation.ts # app profiles (fork): the store load applies the settings seed, once at ready; app profiles (fork): the store load applies the settings seed and the missing-icon check, once at ready
 2 src/main/startup/main-process-ready-runtime.ts
 2 src/main/startup/main-process-ready.ts # one-shot startup dispatch to initializeBackendOwnedMainProcessReady, initializeMainProcessI18nAndMenu, and Windows signing-bridge one-hop startup (#66318)
-1 src/main/startup/main-window/main-process-i18n-menu.ts
+3 src/main/startup/main-window/main-process-i18n-menu.ts # app profiles (fork): +1 startProfilesMenu, one mkdir at menu start
 15 src/main/startup/main-window/main-window-controller.ts
 3 src/main/startup/main-window/main-window-core-services.ts
 1 src/main/startup/native-setting-subscriptions.ts # HTTP/1 marker shared by both startup paths, once and on change
@@ -1534,12 +1567,13 @@
 2 src/main/startup/plugin-startup/main-process-plugins.ts
 2 src/main/startup/profile-startup/backend-profile-recovery.ts # read index and move intents at core exit before a replacement writer can start
 2 src/main/startup/profile-startup/desktop-profile-instance-lock.ts
+1 src/main/startup/profile-startup/dev-instance-identity.ts # app profiles (fork): runtimeAppIdentity reads getAppProfile, memoized before ready
 5 src/main/startup/profile-startup/profile-state-recovery-preflight.ts
 2 src/main/startup/profile-startup/single-instance-lock.ts
 9 src/main/startup/pty-startup/main-process-pty-startup.ts
 4 src/main/startup/quit/appimage-mount-exit.ts # moved from appimage-crashpad-handler-exit.ts (net -2 across quit/crashpad); Node exit hook requires sync /proc reads (#18200)
 5 src/main/startup/runtime-startup/launch-serve-mode.ts # one-shot headless serve startup split out of main-process-runtime-launch.ts for lazy desktop boot (net -1)
-8 src/main/startup/runtime-startup/main-process-runtime-launch.ts
+9 src/main/startup/runtime-startup/main-process-runtime-launch.ts # app profiles (fork): +1 serveNetworkOf, once when the runtime starts
 3 src/main/startup/runtime-startup/main-process-runtime-service.ts
 2 src/main/startup/serve-launch/main-process-serve.ts
 3 src/main/startup/serve-launch/serve-cli-registration.ts
@@ -1574,10 +1608,12 @@
 1 src/main/updater/checks/update-check-run.ts # call moved unchanged from lifecycle/updater-check-state.ts
 1 src/main/updater/install/install-handoff.ts # call moved unchanged from lifecycle/updater-install-execution.ts
 1 src/main/updater/install/install-requests.ts # call moved unchanged from lifecycle/updater-remote-status.ts
+1 src/main/updater/install/mac-install-preflight.ts # app profiles (fork): closes the profiles that run, once before an install
 4 src/main/updater/install/update-installer.ts
 2 src/main/updater/lifecycle/main-window-updater.ts
+1 src/main/updater/lifecycle/team-update-rules.ts # app profiles (fork): whether profiles exist, a few times per update
 1 src/main/updater/lifecycle/updater-settings.ts # call moved unchanged from lifecycle/updater-remote-status.ts
-4 src/main/updater/lifecycle/updater-setup.ts
+5 src/main/updater/lifecycle/updater-setup.ts # app profiles (fork): +1 getAppProfile, memoized before ready (a profile has no updater)
 1 src/main/updater/lifecycle/windows-update-install-directory.ts
 2 src/main/updater/linux-package/linux-package-downloaded-status.ts
 2 src/main/updater/linux-package/linux-package-install-command.ts
@@ -1585,7 +1621,7 @@
 2 src/main/updater/linux-package/linux-update-package-type.ts
 1 src/main/updater/linux-package/updater-package-recovery.ts
 8 src/main/updater/mac-install/update-reopen-guard.ts # one-shot pre-ready macOS update-restart sentinel reads park.json, Info.plist, and ShipItState.plist
-8 src/main/updater/serve-update-handoff.ts
+9 src/main/updater/serve-update-handoff.ts # app profiles (fork): +1 the path check in isServeStartAfterUpdate, once per serve start (sign-off: fork tech lead (bot), 2026-12-30)
 1 src/main/updater/update-install-exit-watchdog.ts
 2 src/main/updater/updater-events.ts
 2 src/main/updater/windows-bridge-onehop/startup.ts # one-shot Windows signing-bridge startup/shutdown reusing resolveWindowsUpdateInstallDirectory and armUpdateInstallExitWatchdog (#66318)
@@ -1598,10 +1634,13 @@
 1 src/main/webhooks/webhook-host-ledger.ts
 2 src/main/webhooks/webhook-host-newer-agent-hooks.ts # the ledger's two secure writes, moved out of webhook-host-ledger.ts (its count dropped by 2)
 2 src/main/window/attach-main-window-services.ts
-2 src/main/window/createMainWindow.ts # superseded-session unlink on a rare memory-only sign-in or rotation stays ordered with the sync saves, sign-out and quit flush (#44285)
-3 src/main/window/desktop-integration/app-icon.ts
+3 src/main/window/createMainWindow.ts # superseded-session unlink on a rare memory-only sign-in or rotation stays ordered with the sync saves, sign-out and quit flush (#44285); app profiles (fork): +1 getAppProfile, memoized before ready
+8 src/main/window/desktop-integration/app-icon.ts # app profiles (fork): +2 ownDockIcon (one memoized icon read) at the two Dock icon sites
 1 src/main/window/desktop-integration/custom-app-icon.ts
 2 src/main/window/desktop-integration/macos-press-and-hold-default.ts
+1 src/main/window/desktop-integration/platform-app-icon-shape.ts # app profiles (fork): re-exports ownDockIcon, one memoized icon read
+1 src/main/window/main-window/main-window-shortcut-actions.ts # app profiles (fork): showProfileManager reads isProfileManagerApp, memoized before ready
+1 src/main/window/shared-preload-window-arguments.ts # app profiles (fork): moved from createMainWindow.ts with upstream; the profile window arguments read getAppProfile, memoized before ready
 2 src/main/window/tcc-prompt-notice-handlers.ts # Moved from attach-main-window-services with the notice handlers.
 1 src/main/windows/windows-directory-acl.ts
 1 src/main/windows/windows-job-object.ts # the windows-process-tree loader: one cached readFileSync per process (relay addon check)
@@ -1703,6 +1742,7 @@
 1 src/shared/agent-launch/plugins/opencode/opencode-startup-prompt-install.ts
 3 src/shared/agent-launch/plugins/opencode/opencode-tui-config-registration.ts
 9 src/shared/agent-launch/plugins/opencode/opencode-tui-plugin-install.ts
+7 src/shared/app-profiles/app-profile-paths.ts # app profiles (fork): marker reads at start; registry and app id reads in the CLI, and once when a serve starts
 2 src/shared/file-write/windows-transient-lock-removal.ts # removeTreeSync repeats removeTreeKeepingLinkTargetsSync
 4 src/shared/plugins/declarative/testing/orca-testing.ts
 7 src/shared/remote-runtime/e2ee/node/remote-runtime-e2ee-v2-host-latch.ts

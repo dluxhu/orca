@@ -10582,7 +10582,7 @@
           "05f5c5ab50": "에이전트 입력 필요"
         },
         "OpenAiTranscriptionKeyDialog": {
-          "d246b2bdb3": "로컬 런타임 키는 가능한 경우 Electron 암호화 저장소를 사용하여 ~/.orca에 저장됩니다.",
+          "d246b2bdb3": "로컬 런타임 키는 가능한 경우 Electron 암호화 저장소를 사용하여 <path>{{root}}</path>에 저장됩니다.",
           "c3380e4ca5": "sk-...",
           "2f797018f0": "API 키가 구성됨",
           "07ed3e512e": "OpenAI 음성 모델이 선택된 경우에만 오디오가 OpenAI로 전송됩니다.",
@@ -11152,7 +11152,7 @@
           "25b0004fbf": "터미널 활성",
           "781cb74d22": "터미널 창에서 실행됩니다.",
           "cb02e00202": "터미널",
-          "d8c988dab4": "~/.orca/keybindings.json",
+          "d8c988dab4": "{{root}}/keybindings.json",
           "shortcutUnavailable": "단축키를 더 이상 사용할 수 없습니다.",
           "9a3a3ca03d": "키보드 단축키",
           "errors": {
@@ -27677,6 +27677,11 @@
       "startFailed": "삭제를 시작하지 못했습니다",
       "startFailedDetail": "아무것도 삭제되지 않았습니다. 다시 시도하세요."
     },
+    "drafts": {
+      "unsent": "보내지 않은 초안",
+      "settingTitle": "보내지 않은 초안 표시",
+      "settingDescription": "보내지 않은 초안이 있는 채팅에 연필 아이콘을 표시합니다. 접힌 그룹에는 안에 있는 채팅의 초안을 표시합니다."
+    },
     "unified": {
       "show": "표시",
       "agentStatus": "에이전트 상태",
@@ -33786,7 +33791,6 @@
         "otherLabel": "기타 답변",
         "otherToBox": "Shift+Enter를 누르면 댓글 입력란에서 파일을 첨부하여 답변할 수 있습니다",
         "sendOther": "답변 보내기",
-        "answered": "답변함",
         "answeredCount": "{{total}}개 중 {{count}}개 답변함",
         "change": "변경",
         "answeredSkippedCount": "{{count}}개 답변함, {{skipped}}개 건너뜀",

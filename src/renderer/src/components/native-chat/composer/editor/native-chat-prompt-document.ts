@@ -5,6 +5,7 @@ import type { OrchestrationAgentReference } from '#shared/orchestration/mailbox/
 import { NativeChatFileReferencePill } from './NativeChatFileReferencePill'
 import { NativeChatSkillPill, skillLabel } from './NativeChatSkillPill'
 import { NativeChatImageReferencePill } from './NativeChatImageReferencePill'
+import { NativeChatQuote } from './native-chat-quote-node'
 import { attachmentGaps } from './native-chat-attachment-removal'
 import { NativeChatBotMentionPill } from './NativeChatBotMentionPill'
 import { NativeChatPromptPillKeys } from './native-chat-prompt-pill-keys'
@@ -97,12 +98,17 @@ export const nativeChatPromptPills = [
   NativeChatFileReference,
   NativeChatImageReference,
   NativeChatBotMention,
+  NativeChatQuote,
   NativeChatPromptPillKeys
 ]
 
 // Keep the launch host with picked and pasted pills through undo and draft restore, off the wire.
-export function promptMentionContent(text: string, pickedOnHost?: string | null): JSONContent {
-  const doc = promptTextContent(text)
+export function promptMentionContent(
+  text: string,
+  pickedOnHost?: string | null,
+  options?: { literal?: boolean }
+): JSONContent {
+  const doc = promptTextContent(text, options)
   if (pickedOnHost && text.includes('[Bot: ')) {
     for (const block of doc.content ?? []) {
       for (const part of block.content ?? []) {

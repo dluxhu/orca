@@ -32,6 +32,7 @@ import { resolveLinkedFileEditorTarget } from '../../host-files/terminal-file-ed
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { htmlPageDestination, isHtmlFilePath } from '@/lib/files/open/local-html-file-destinations'
 import { openDetectedFolder } from './terminal-folder-open'
+import { activateRecordingHistory } from './terminal-file-open-history'
 import { refuseStoppedWslHostFile } from '@/runtime/files/reads/runtime-file-wsl-host-open'
 import {
   refuseUnresolvedTerminalHost,
@@ -304,10 +305,12 @@ export function openDetectedFilePath(
 
     if (targetWorktreeId) {
       // Route by workspace shape and resolved host: folder keys are valid and worktree ids can repeat across hosts.
-      activateAndRevealWorkspace(targetWorktreeId, {
-        providesInitialSurface: true,
-        executionHostId: targetExecutionHostId
-      })
+      activateRecordingHistory(deps.recordsHistory, () =>
+        activateAndRevealWorkspace(targetWorktreeId, {
+          providesInitialSurface: true,
+          executionHostId: targetExecutionHostId
+        })
+      )
     }
 
     const opened = await openLinkedFileInEditor(
@@ -327,7 +330,7 @@ export function openDetectedFilePath(
           : {})
       },
       linkIntent,
-      { line, column },
+      { line, column, length: deps.revealLength },
       isCurrentRequest
     )
     if (opened === null) {

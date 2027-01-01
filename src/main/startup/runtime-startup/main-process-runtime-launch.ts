@@ -7,6 +7,9 @@ import {
 } from '../../persistence/loading-store/user-data-path'
 import { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
 import { resolveServePinnedBindHost } from '../serve-launch/serve-pinned-bind-host'
+import { serveNetworkOf } from '../../app-profiles/app-profile-serve-network'
+import { installProfileDockMenu } from '../../app-profiles/app-profile-dock'
+import { quitAndStopAllSessionsFromUserCommand } from '../main-window/main-window-actions'
 import { isOrcadSidecarLaunch } from '../../window/activation/foreground-activation-policy'
 import type { MainWindowOpenOptions } from '../../window/main-window/main-window-contracts'
 import { registerLazyMobileHandlers } from '../../ipc/register-lazy-mobile-handlers'
@@ -28,6 +31,7 @@ import {
 } from '../cloud-startup/main-process-connector-startup'
 import { beginSavedWindowRestore } from '../saved-window-restore'
 import { mainProcessState as state } from '../main-process-state'
+import { mainWindow } from '../../window/app-window-registry'
 import { appWindowList } from '../../window/window-list/app-window-list-coordinator'
 import {
   installProcessWindowOwnershipAdapter,
@@ -58,6 +62,8 @@ function installRuntimeRpc(
     orcadSidecar: isOrcadSidecarLaunch(),
     serveOptions
   })
+  // Fork patch (app profiles): a profile serve stays on loopback until pairing.
+  const network = serveNetworkOf(serveOptions)
   const installRemoteHooks = state.core.installRemoteManagedAgentHooks
   const runtimeRpc = new OrcaRuntimeRpcServer({
     runtime,
@@ -72,10 +78,10 @@ function installRuntimeRpc(
     ...(pinnedBindHost !== undefined ? { pinnedBindHost } : {}),
     ...(serveOptions
       ? {
-          exposeNetworkByDefault: true,
+          ...(network.exposeNetworkByDefault ? { exposeNetworkByDefault: true } : {}),
           serveNetworkSources: {
             allowPublic: serveOptions.allowPublic,
-            refusePublic: serveOptions.refusePublic,
+            refusePublic: network.refusePublic,
             pairingAddress: serveOptions.pairingAddress
           }
         }
@@ -247,6 +253,12 @@ export async function initializeMainProcessRuntimeLaunch(
   }
   beginChatJournalStartup(runtime, serveOptions !== null)
   app.on('activate', options.handleMacAppActivation)
+  // Fork patch (app profiles): Open Window and Quit Completely... on the Dock tile of a profile's serve.
+  installProfileDockMenu(
+    options.handleMacAppActivation,
+    mainWindow,
+    quitAndStopAllSessionsFromUserCommand
+  )
   if (serveOptions) {
     const { launchServeMode } = await import('./launch-serve-mode')
     await launchServeMode(runtime, runtimeRpc, serveOptions)

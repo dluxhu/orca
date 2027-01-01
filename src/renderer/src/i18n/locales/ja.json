@@ -10619,7 +10619,7 @@
           "05f5c5ab50": "Agent が入力を待っています"
         },
         "OpenAiTranscriptionKeyDialog": {
-          "d246b2bdb3": "ローカルランタイムキーは、利用可能な場合は Electron 暗号化ストレージを使用して ~/.orca に保存されます。",
+          "d246b2bdb3": "ローカルランタイムキーは、利用可能な場合は Electron 暗号化ストレージを使用して <path>{{root}}</path> に保存されます。",
           "c3380e4ca5": "sk-...",
           "2f797018f0": "API キー設定済み",
           "07ed3e512e": "音声は、OpenAI 音声モデルが選択されている場合にのみ OpenAI に送信されます。",
@@ -11189,7 +11189,7 @@
           "25b0004fbf": "ターミナルでも有効",
           "781cb74d22": "ターミナルペインから実行します。",
           "cb02e00202": "ターミナル",
-          "d8c988dab4": "~/.orca/keybindings.json",
+          "d8c988dab4": "{{root}}/keybindings.json",
           "shortcutUnavailable": "ショートカットは利用できなくなりました。",
           "9a3a3ca03d": "キーボードショートカット",
           "errors": {
@@ -27665,6 +27665,11 @@
       "startFailedDetail": "何も削除されませんでした。もう一度お試しください。"
     },
     "workspaceChangeNotSaved": "変更を保存できませんでした。もう一度お試しください。",
+    "drafts": {
+      "unsent": "未送信の下書き",
+      "settingTitle": "未送信の下書きに印を付ける",
+      "settingDescription": "未送信の下書きがあるチャットに鉛筆アイコンを表示します。閉じたグループには、中のチャットの分を表示します。"
+    },
     "unified": {
       "show": "表示",
       "agentStatus": "Agent の状態",
@@ -33827,7 +33832,6 @@
         "otherLabel": "その他の回答",
         "otherToBox": "Shift+Enter を押すと、ファイルを添付できるコメント欄で回答できます",
         "sendOther": "回答を送信",
-        "answered": "回答済み",
         "answeredCount": "{{total}} 件中 {{count}} 件に回答済み",
         "change": "変更",
         "answeredSkippedCount": "{{count}} 件回答済み、{{skipped}} 件スキップ",

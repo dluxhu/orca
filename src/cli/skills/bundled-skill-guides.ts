@@ -1185,6 +1185,15 @@ const ORCA_CLI_MESSAGES_REFERENCE_MARKDOWN = [
   "- `ORCA orchestration check --peek --json` shows your unread mail and leaves it unread. Without `--peek`, `check` hands you the next batch and marks it handled. When a Run or Dispatch mailbox holds more than one batch, urgent mail is picked first, then high, then normal; a batch is always listed in arrival order.",
   "- Other mail can come before your answer. The output shows the sender as `from`, with `--full` as `from_handle`. Only `--full` adds `thread_id`, the ID of the first message in the thread, normally your question.",
   "",
+  "## Chats and terminals on another host",
+  "",
+  "Every command reaches one Orca host: this machine, or a saved environment that `--environment <name>` selects. A host reaches only the environments that it saved itself.",
+  "",
+  "- A note from an `@` mention gives the exact command. Keep its `--environment` or `--on`.",
+  "- To find a terminal on another host, run `ORCA environment list --json`, then `ORCA terminal list --environment <name> --json` for each. Match the terminal title or the workspace name.",
+  "- If the host is not in `environment list`, it is not paired with this machine. Do not guess an address or a pairing code. Tell the user to run `orca serve` on that host and `orca environment add --name <name> --pairing-code <pairing-url>` here once, with the pairing URL that `orca serve` prints.",
+  "- If a saved host does not answer, it is off or not reachable. Report it; do not retry in a loop.",
+  "",
 ].join('\n')
 
 // oxfmt-ignore
@@ -1419,6 +1428,7 @@ const ORCA_CLI_SEARCH_REFERENCE_MARKDOWN = [
   "- Search for a distinctive phrase or identifier, not a description of the topic. An exact sentence matches as a phrase first, then as all of its words, then as any of them.",
   "- `--scope all` (the default) and `--scope conversation` search user and assistant turns; tool output is excluded.",
   "- Each hit carries the session, a snippet with the matched text marked, and, on this machine, a `resumeCommand`; a paired server withholds it. `--debug` adds the route the host used.",
+  "- To open a found session as a chat and keep its conversation, run `ORCA agent launch --agent <id> --surface chat --resume <session-id> --json`; it never falls back to a terminal. `--remote-control` turns on Claude Remote Control for the chat when it opens; it needs `--surface chat`, works with or without `--resume`, and changes no setting.",
   "- Check `--index-status --json` first. Search runs only where a human turned it on under Settings → Agent Session Search; when `enabled` is false, say so and stop. There is no CLI way to turn it on.",
   "- While `phase` is `indexing`, results can be incomplete. `--fresh` waits up to five seconds for the host to catch up, then searches anyway.",
   "- `truncated.candidates: true` means the query matched more sessions than the host ranked; narrow it.",

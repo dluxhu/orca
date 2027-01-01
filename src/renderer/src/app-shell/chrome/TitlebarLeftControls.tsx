@@ -1,8 +1,9 @@
-import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, LogIn, MoreHorizontal } from 'lucide-react'
 import { SidebarToggleIcon } from '@/components/icons/SidebarToggleIcon'
 import logo from '../../../../../resources/logo.svg'
 import { useTranslate } from '@/i18n/use-translate'
+import { withForkName } from '../../../../shared/fork-identity'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
 import {
@@ -136,6 +137,15 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
       registeredToggleRef.current = null
     }
   }, [])
+  // A profile app shows its own name; main knows it at runtime.
+  const [packagedName, setPackagedName] = useState<string | null>(null)
+  useEffect(() => {
+    void window.api.app
+      .getIdentity()
+      .then((identity) => setPackagedName(identity.isDev ? null : identity.name))
+      .catch(() => {})
+  }, [])
+  const appName = packagedName ?? withForkName(t('auto.App.5096cbbc86', 'Orca'))
   useTitlebarControlFocusHandoff(controlsRef)
   const {
     titlebarLeftControlsRef,
@@ -241,8 +251,8 @@ export function TitlebarLeftControls({ layout }: { layout: AppChromeLayout }): R
         {showSidebar && !hasCustomTitleBar && showAppName && !isSecondaryWindow && (
           <ContextMenu onOpenChange={setAppNameMenuOpen}>
             <ContextMenuTrigger asChild>
-              <div className="titlebar-app-name" aria-label={t('auto.App.5096cbbc86', 'Orca')}>
-                <span className="titlebar-app-name-main">{t('auto.App.5096cbbc86', 'Orca')}</span>
+              <div className="titlebar-app-name" aria-label={appName}>
+                <span className="titlebar-app-name-main">{appName}</span>
               </div>
             </ContextMenuTrigger>
             {hasOpenedAppNameMenu ? (

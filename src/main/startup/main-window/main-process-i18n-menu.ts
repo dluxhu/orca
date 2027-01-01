@@ -37,6 +37,7 @@ import {
   canMoveFocusedWorkspaceToNewWindow
 } from './main-window-menu-state'
 import { logStartupMilestone } from '../../diagnostics/startup-diagnostics'
+import { profilesMenuItems, startProfilesMenu } from '../../app-profiles/profile-manager'
 import { getLoadedBrowserHub } from '../../browser/hub/browser-hub-loader'
 
 let windowMenuRegistryWired = false
@@ -184,6 +185,12 @@ export async function initializeMainProcessI18nAndMenu(): Promise<void> {
       }
     },
     getWindowMenuState: buildWindowMenuState,
-    getKeybindings: () => state.core.keybindings?.getOverrides()
+    getKeybindings: () => state.core.keybindings?.getOverrides(),
+    ...(process.platform === 'darwin'
+      ? { getProfilesMenuItems: (shortcut: string) => profilesMenuItems(shortcut) }
+      : {})
   })
+  if (process.platform === 'darwin') {
+    startProfilesMenu(rebuildAppMenu)
+  }
 }

@@ -1,4 +1,4 @@
-import { useContext } from 'react'
+import { useContext, useMemo } from 'react'
 import { NativeChatSetupButton } from '../../host-access/NativeChatSetupButton'
 import { NativeChatTranscriptSignInNotice } from '../../host-access/NativeChatSignInRow'
 import { NativeChatUserBubble } from './NativeChatUserBubble'
@@ -12,6 +12,7 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { NativeChatDeliveryNotice } from './NativeChatMessageRow'
 import { NativeChatRewindAction } from '../actions/NativeChatRewindAction'
 import type { NativeChatRewindSurface } from '../actions/use-native-chat-rewind-host'
+import { plainNativeChatAgentMentions } from '../../markdown/native-chat-agent-mentions'
 import { NativeChatUserMessageBody } from './NativeChatUserMessageBody'
 import { NativeChatCopyButton } from '../actions/NativeChatCopyButton'
 import { NativeChatReplyAction } from '../actions/NativeChatReplyAction'
@@ -38,6 +39,10 @@ import { NativeChatMarkdownImageOwnerContext } from '../../media/images/native-c
 import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { withoutSentImagePromptMarkers } from '#shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
 import { deriveNativeChatRowContent } from '../../../../../../shared/native-chat/transcript/row-content/native-chat-row-content'
+import {
+  splitAgentReferenceNotes,
+  type SentAgentMention
+} from '#shared/orchestration/mailbox/orchestration-agent-reference'
 
 const USER_META_REVEAL =
   'transition-opacity can-hover:pointer-events-none can-hover:opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 [.group:has(:focus-visible)_&]:pointer-events-auto [.group:has(:focus-visible)_&]:opacity-100'
@@ -78,6 +83,7 @@ function PendingUserBubbleContent({
   prose,
   markdown,
   shownMarkdown,
+  agentMentions,
   drawn,
   replyQuote,
   structuredAttachments,
@@ -89,6 +95,7 @@ function PendingUserBubbleContent({
   prose: ReturnType<typeof deriveNativeChatRowContent>['prose']
   markdown: string
   shownMarkdown: string
+  agentMentions?: readonly SentAgentMention[]
   drawn?: string
   replyQuote: ReturnType<typeof nativeChatReplyQuoteOf>
   structuredAttachments: boolean
@@ -104,12 +111,14 @@ function PendingUserBubbleContent({
       messageId={messageId}
       markdown={shownMarkdown}
       drawnMarkdown={drawn}
+      agentMentions={agentMentions}
       structuredAttachments={structuredAttachments}
       runtimeContext={runtimeContext}
       stagedScope={stagedScope}
       onRefolded={onRefolded}
       prose={prose}
       replyQuote={replyQuote ? <NativeChatReplyQuoteChip quote={replyQuote} /> : null}
+      quoteChips
     />
   ) : (
     <NativeChatImageAttachments
@@ -159,18 +168,26 @@ export function NativeChatUserMessageRow({
   const unfoldedForFind = useContext(NativeChatBotFindUnfoldedContext)
   // A Slack message draws its markup; copy keeps `markdown`, its readable form.
   const drawn = message.drawnMarkdown
+  // The quote a reply carries is for the agent; the user sees it as one compact line. Orca never
+  // writes one into a connector asker's words, so text shaped like it there shows as typed.
+  const plain = from || message.asker
+  // Copy and Reply keep the cleaned text. Draw the original image positions in the bubble.
+  const original =
+    !plain && withoutSentImagePromptMarkers(message) !== message.blocks
+      ? deriveNativeChatRowContent(message.blocks).markdown
+      : markdown
+  const replyQuote = plain ? null : nativeChatReplyQuoteOf(original)
+  const shownMarkdown = replyQuote?.rest ?? original
+  // The bubble shows what the user typed; the agent also got the routing notes.
+  const layout = message.sentAs === 'goal' ? 'goal' : 'message'
+  const sent = useMemo(
+    () => (plain ? null : splitAgentReferenceNotes(shownMarkdown, layout)),
+    [plain, layout, shownMarkdown]
+  )
+  const typed = sent ? plainNativeChatAgentMentions(sent.body, sent.mentions) : shownMarkdown
   if (folded && !unfoldedForFind) {
     return <div ref={rowRef} hidden />
   }
-  // The quote a reply carries is for the agent; the user sees it as one compact line. Orca never
-  // writes one into a connector asker's words, so text shaped like it there shows as typed.
-  // Copy and Reply keep the cleaned text. Draw the original image positions in the bubble.
-  const original =
-    !from && !message.asker && withoutSentImagePromptMarkers(message) !== message.blocks
-      ? deriveNativeChatRowContent(message.blocks).markdown
-      : markdown
-  const replyQuote = from || message.asker ? null : nativeChatReplyQuoteOf(original)
-  const shownMarkdown = replyQuote?.rest ?? original
   const rewindAction = rewind && !sending ? { itemId: message.id, surface: rewind } : undefined
   const showsMeta =
     !from &&
@@ -227,7 +244,8 @@ export function NativeChatUserMessageRow({
               messageId={message.id}
               prose={prose}
               markdown={markdown}
-              shownMarkdown={shownMarkdown}
+              shownMarkdown={typed}
+              agentMentions={sent?.mentions}
               drawn={drawn}
               replyQuote={replyQuote}
               structuredAttachments={structuredAttachments}
@@ -238,13 +256,15 @@ export function NativeChatUserMessageRow({
           ) : markdown ? (
             <NativeChatUserMessageBody
               messageId={message.id}
-              markdown={shownMarkdown}
+              markdown={typed}
               drawnMarkdown={drawn}
+              agentMentions={sent?.mentions}
               structuredAttachments={structuredAttachments}
               runtimeContext={runtimeContext}
               onRefolded={onRefolded}
               prose={prose}
               replyQuote={replyQuote ? <NativeChatReplyQuoteChip quote={replyQuote} /> : null}
+              quoteChips
             />
           ) : (
             <NativeChatImageAttachments

@@ -1,6 +1,8 @@
 import { app } from 'electron'
 import type { BrowserWindow } from 'electron'
 import type { ReleaseBuild, ReleaseChannel } from '../../../shared/updater/release-channel'
+import { APP_RELEASE_FEED_URL } from '../../../shared/updater/release-channel'
+import { getAppProfile } from '../../app-profiles/app-profile'
 import { updaterCodedMessage } from '../../../shared/updater/updater-failure-copy'
 import type { ReleaseBuildListOptions } from '../releases/updater-release-build-cache'
 import {
@@ -226,7 +228,8 @@ export class UpdaterSetup {
       })
     }
 
-    if (!app.isPackaged) {
+    // A profile app runs the default app's code through its links, so it has no updater.
+    if (!app.isPackaged || getAppProfile() !== null) {
       return
     }
 
@@ -259,7 +262,7 @@ export class UpdaterSetup {
 
     // Security: never re-add a verifyUpdateCodeSignature override — a no-op disables electron-updater's built-in Authenticode check and accepts any installer.
     if (feed.source === 'release') {
-      feed.pointAt('https://github.com/stablyai/orca/releases/latest/download')
+      feed.pointAt(APP_RELEASE_FEED_URL)
     }
     if (this.isInitialized) {
       return

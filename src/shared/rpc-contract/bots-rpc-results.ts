@@ -21,6 +21,13 @@ import type { BotItemActivityMark } from '../bots/items/bot-item-activity-marks'
 import type { BotItemShown } from '../bots/items/bot-item-question-view'
 import type { BotItemsListRead } from '../bots/items/bot-item-schema'
 import type { BotItem, BotItemEvent, BotItemStatus } from '../bots/items/bot-items'
+import type { BotMovePreview, BotMoveServer, BotMoveStatus } from '../bots/bot-move-view'
+import type {
+  BotFullExportResult,
+  BotFullImportReport,
+  BotPlainExportResult
+} from '../bots/bot-migration-full'
+import type { BotMigrationImportReport } from '../bots/bot-migration-report'
 import type { BotAskRow } from '../bots/needs-you/bot-ask-row'
 import type { BotActivityRead } from '../bots/work/bot-activity-schema'
 import type { BotWorkListResult } from '../bots/work/bot-work-list'
@@ -100,6 +107,8 @@ export type BotsListAnswer = {
   /** Absent until the host's Orca Cloud answered, and from an older host. */
   teams?: boolean
   teamsEvents?: true
+  /** The host takes webhooks itself (local webhooks), so they need no Orca Cloud sign-in. */
+  webhooksLocal?: boolean
   /** The host's name when it is a headless Orca server; null with a window; absent from an older host. */
   signInServer?: string | null
   // Read loosely: a paired host of another version may send anything.
@@ -188,6 +197,8 @@ export type BotRpcResults = {
   'bots.createOffer': { offered: boolean; message: string }
   'bots.delete': { deleted: boolean }
   'bots.discord.state': BotSlackResult<ConnectorDiscordState>
+  'bots.export.file': BotPlainExportResult
+  'bots.export.full': BotFullExportResult
   'bots.googleSetup.answer': BotGoogleSetupAnswer
   'bots.googleSetup.importHostKey': BotGoogleSetupAnswer &
     ({ found: true } | { found: false; candidates: GoogleSetupKeyCandidate[] })
@@ -208,6 +219,9 @@ export type BotRpcResults = {
   'bots.groups.turnRows': { items: AgentJournalRenderItem[] }
   'bots.groups.update': { group: BotGroup }
   'bots.import.done': { message: string }
+  'bots.import.file': { report: BotMigrationImportReport }
+  'bots.import.full': { report: BotFullImportReport }
+  'bots.import.look': { full: boolean; encrypted: boolean }
   'bots.import.plan': { message: string }
   'bots.import.sources': { sources: BotImportSource[] }
   'bots.items.add': BotItemWriteAnswer
@@ -246,6 +260,8 @@ export type BotRpcResults = {
   'bots.memory.forget': { forgot: boolean }
   'bots.memory.history': { rows: BotMemoryHistoryView[] }
   'bots.memory.undo': { undone: boolean }
+  'bots.move.owner': { bot: Bot | null } | { path: string; bytes: number } | { bytes: number }
+  'bots.move.read': { servers: BotMoveServer[] } | BotMovePreview | BotMoveStatus
   'bots.offer.abandon': BotRemoteOfferReceipt
   'bots.offer.answer': { sent: boolean }
   'bots.offer.create': BotRemoteOfferReceipt

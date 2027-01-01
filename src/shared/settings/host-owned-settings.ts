@@ -19,7 +19,10 @@ import {
 } from './provider-account-order-schema'
 import { PausedAccountsSchema } from './paused-accounts'
 import { HOST_SETTINGS_WRITABLE_WHEN_REPORTED } from './host-setting-write-compatibility'
-import { DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES } from '../native-chat/settings/native-chat-idle-stop'
+import {
+  DEFAULT_NATIVE_CHAT_BACKGROUND_IDLE_STOP_MINUTES,
+  DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES
+} from '../native-chat/settings/native-chat-idle-stop'
 import { PromptSuggestionPredictorSchema } from '../native-chat/prompt-suggestions/prompt-suggestion-predictor-schema'
 import { NESTED_WORKER_MAX_DEPTH_DEFAULT } from '../orchestration/workers/nested-worker-depth'
 import {
@@ -27,6 +30,7 @@ import {
   DEFAULT_TERMINAL_THEME_LIGHT,
   TERMINAL_THEME_NAME_MAX_LENGTH
 } from '../terminal-themes/terminal-theme-defaults'
+import { LOCAL_WEBHOOK_HOST_SETTINGS } from '../webhooks/local-webhook-host-settings'
 import { customAcpAgentsSchema } from '../acp/custom-acp-agents'
 import { customCliAgentsSchema } from '../agent-launch/custom-cli-agents'
 
@@ -183,6 +187,10 @@ const HOST_OWNED_SETTINGS = {
     () => z.number().min(0),
     DEFAULT_NATIVE_CHAT_IDLE_STOP_MINUTES
   ),
+  nativeChatBackgroundIdleStopMinutes: hostSetting(
+    () => z.number().min(0),
+    DEFAULT_NATIVE_CHAT_BACKGROUND_IDLE_STOP_MINUTES
+  ),
   nativeChatIdleCompaction: hostSwitch(true),
   nativeChatBackgroundCompaction: hostSwitch(false),
   nativeChatClaudeArtifactTool: hostSwitch(false),
@@ -221,7 +229,8 @@ const HOST_OWNED_SETTINGS = {
   experimentalShallowCloneRepack: hostSwitch(false),
   giteaApiBaseUrl: hostSetting(() => z.string().nullable(), null),
   customAcpAgents: hostSetting(() => customAcpAgentsSchema, []),
-  customCliAgents: hostSetting(() => customCliAgentsSchema, [])
+  customCliAgents: hostSetting(() => customCliAgentsSchema, []),
+  ...LOCAL_WEBHOOK_HOST_SETTINGS
 } satisfies {
   [K in keyof GlobalSettings]?: HostSetting<z.ZodType<Exclude<GlobalSettings[K], undefined>>>
 }

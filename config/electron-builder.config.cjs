@@ -42,6 +42,10 @@ const {
   pendingHourlyMacDaemon
 } = require('./scripts/macos/terminal-host-bundle/hourly-mac-daemon-notarization.cjs')
 const {
+  buildMacProfileManagerApp,
+  macProfileManagerSignIgnore
+} = require('./scripts/desktop-distribution/macos/macos-profile-manager-app.cjs')
+const {
   assertPackagedNativeVariantsInstalled,
   assertProcessHostOutputBuilt,
   createPackagedRuntimeNodeModuleResources,
@@ -120,6 +124,7 @@ const {
   verifySkillsCliRuntime
 } = require('./scripts/runtime-verification/skills-cli/verify-skills-cli-runtime.cjs')
 const { assertNotDarkBuild } = require('./dark-build-switches.cjs')
+const { FORK_IDENTITY } = require('../src/shared/fork-identity.ts')
 const {
   applyWindowsInstallerArchiveFilter,
   getWindowsInstallerArtifactName,
@@ -204,7 +209,7 @@ const extraMetadata = buildElectronBuilderExtraMetadata({
 })
 // Separate dev-channel repos: 24 hourly tags/day would evict stable/RC from the ten-entry release feed; isolate adhoc from hourly subscribers too.
 const devChannelRepo = isHourlyChannel ? 'orca-hourly' : isAdhocChannel ? 'orca-adhoc' : null
-const appId = 'com.stablyai.orca'
+const appId = FORK_IDENTITY.appId
 // Freshness checks need immutable build identity, not skill bytes or runtime network access.
 const skillFreshnessResources = {
   from: 'resources/skills',
@@ -358,13 +363,13 @@ const macUsageDescriptions = {
   NSBonjourServices: ['_http._tcp', '_https._tcp'],
   ...MACOS_FOLDER_USAGE_DESCRIPTIONS
 }
-// Developer ID team that signs every release-channel mac build.
-const ORCA_MAC_TEAM_ID = '6CX3WHS9HZ'
+// Developer ID team that signs every release-channel mac build. Fork patch: the fork's team.
+const ORCA_MAC_TEAM_ID = FORK_IDENTITY.macTeamId
 
 /** @type {import('electron-builder').Configuration} */
 module.exports = {
   appId,
-  productName: 'Orca',
+  productName: FORK_IDENTITY.productName,
   protocols: [{ name: 'Orca', schemes: ['orca'] }],
   releaseInfo: createUpdateManifestReleaseInfo(),
   toolsets: { appimage: '1.0.3' },
@@ -714,6 +719,13 @@ module.exports = {
         'History swipe lift monitor',
         context.packager
       )
+      const keychainHandoffAddon = buildMacNativeAddon(
+        resourcesDir,
+        architecture,
+        'macos-keychain-handoff',
+        'orca_keychain_handoff.node'
+      )
+      await signMacStandaloneHelper(keychainHandoffAddon, 'Keychain handoff', context.packager)
       const version = context.packager.appInfo.version
       let commit = process.env.ORCA_BUILD_COMMIT || process.env.GITHUB_SHA || 'unknown'
       if (commit === 'unknown') {
@@ -946,6 +958,25 @@ module.exports = {
         context.packager
       )
       await packageMacTerminalHost(join(resourcesDir, '..', '..'), context)
+      // Fork patch: last, so that its links cover every resource.
+      const entitlements = resolve(__dirname, '../resources/build/entitlements.mac.plist')
+      const sign = (path, options) =>
+        signMacStandaloneHelper(
+          path,
+          'Profile Manager',
+          context.packager,
+          entitlements,
+          undefined,
+          options
+        )
+      await buildMacProfileManagerApp({
+        appPath: join(resourcesDir, '..', '..'),
+        appId: context.packager.appInfo.id,
+        executable: context.packager.appInfo.productFilename,
+        signCode: (path) => sign(path, { deep: true }),
+        // Its links point out of the nested bundle, so only the outer app passes --strict.
+        signBundle: (path) => sign(path, { verifyStrict: false })
+      })
     }
     verifyPackagedRustTerminalHostBoots(resourcesDir, {
       platform: context.electronPlatformName,
@@ -1061,7 +1092,8 @@ module.exports = {
       // afterPack signs these with their own entitlements; osx-sign would replace them with entitlementsInherit (#27320).
       '/Contents/Resources/Orca Computer Use\\.app(?:/|$)',
       '/Contents/MacOS/orca-(notification-status|keyboard-layout|process-footprint|socket-owner|provider-exec|process-query)$',
-      ...macTerminalHostSignIgnore
+      ...macTerminalHostSignIgnore,
+      ...macProfileManagerSignIgnore
     ],
     // Assets.car lets macOS 26+ render the layered icon; icon.icns alone freezes in an old bevel.
     extendInfo: { ...macUsageDescriptions, CFBundleIconName: 'icon' },
@@ -1091,6 +1123,11 @@ module.exports = {
       {
         from: 'native/menu-bar-macos/.build/release/Orca Menu Bar.app',
         to: 'Orca Menu Bar.app'
+      },
+      // Fork patch: the app profile variant of the notification helper. It does not run from here.
+      {
+        from: 'native/notification-status-macos/.build/release/profile-template/orca-notification-status',
+        to: 'profile-template/orca-notification-status'
       }
     ],
     // macOS 26 UNUserNotificationCenter aborts helpers launched from Resources; execute from Contents/MacOS (#7929).
@@ -1263,8 +1300,8 @@ module.exports = {
   npmRebuild: true,
   publish: {
     provider: 'github',
-    owner: 'stablyai',
-    repo: devChannelRepo ?? 'orca',
+    owner: FORK_IDENTITY.releaseRepo.split('/')[0],
+    repo: FORK_IDENTITY.releaseRepo.split('/')[1],
     // Keep main-repo releases draft until release-cut verifies all assets; early --publish always would expose missing Windows installers.
     releaseType: devChannelRepo ? 'prerelease' : 'draft',
     ...getWindowsUpdateChannelPublishOptions()
@@ -1402,7 +1439,7 @@ async function signMacStandaloneHelper(
   packager,
   entitlements,
   identifier,
-  execOptions = {}
+  { deep = false, verifyStrict = true, ...execOptions } = {}
 ) {
   if (!existsSync(helperPath)) {
     if (isMacRelease) {
@@ -1422,7 +1459,7 @@ async function signMacStandaloneHelper(
     throw new Error(`Missing signing identity for ${helperName} helper`)
   }
   // Why: nested executables must be signed before the outer app bundle is sealed.
-  const args = ['--force', '--sign', identity]
+  const args = ['--force', ...(deep ? ['--deep'] : []), '--sign', identity]
   if (isMacRelease) {
     args.push('--options', 'runtime', '--timestamp')
   }
@@ -1434,7 +1471,7 @@ async function signMacStandaloneHelper(
   }
   args.push(helperPath)
   execFileSync('codesign', args, { stdio: 'inherit', ...execOptions })
-  execFileSync('codesign', ['--verify', '--strict', helperPath], {
+  execFileSync('codesign', ['--verify', ...(verifyStrict ? ['--strict'] : []), helperPath], {
     stdio: 'inherit',
     ...execOptions
   })

@@ -5,7 +5,7 @@ const QUIT_AND_STOP_ALL_SESSIONS_MENU_ITEM_ID = 'quit-and-stop-all-sessions'
 
 export type AppMenuQuitHandlers = {
   onQuit?: () => void
-  /** Confirm, then quit with every terminal session stopped; omitted where the item must not show (serve mode). */
+  /** Confirm, then quit with every terminal session stopped; omitted where the item must not show (serve mode, but a profile's serve). */
   onQuitAndStopAllSessions?: () => void
 }
 

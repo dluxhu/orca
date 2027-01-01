@@ -59,6 +59,11 @@ import {
 import type { ChatPeople } from '#shared/connectors/slack-mention-tokens'
 import { NativeChatLinkPeekContext } from '../links/previews/native-chat-link-peek-context'
 import { useNativeChatLinkClick } from '../links/actions/native-chat-link-click-context'
+import { NativeChatQuoteContentContext } from '../selection-quotes/NativeChatSentQuote'
+import { NativeChatMarkdownImageFallback } from './NativeChatMarkdownImageFallback'
+import { withNativeChatQuoteChips } from './native-chat-quote-chips'
+import { withNativeChatAgentMentions } from './native-chat-agent-mentions'
+import type { SentAgentMention } from '#shared/orchestration/mailbox/orchestration-agent-reference'
 import { renderNativeChatFindDrawnSource } from '../viewport/find/NativeChatFindDrawnSource'
 import { withImageTags } from './native-chat-image-tags'
 import './native-chat-markdown.css'
@@ -93,6 +98,10 @@ type NativeChatMarkdownProps = Omit<
   streaming?: boolean
   /** The transcript row's identity, so reader choices inside the text outlive the row's mount. */
   rowKey?: string
+  /** Show each blockquote as a quote chip that jumps to the quoted source on click. */
+  quoteChips?: boolean
+  /** The agents a sent message mentions: each `@label` of them shows as a chip. Keep it stable. */
+  agentMentions?: readonly SentAgentMention[]
   imageCount?: number
   /** The content is a Slack message's drawn form: its mention links draw as mentions. */
   slackMentions?: boolean
@@ -233,30 +242,6 @@ const NATIVE_CHAT_TEXT_BLOCK_COMPONENTS: CommentMarkdownExtension['components'] 
   )
 }
 
-function NativeChatMarkdownImageFallback({
-  src,
-  alt,
-  Anchor
-}: {
-  src?: string
-  alt?: string
-  Anchor: CommentMarkdownExtension['components']['a']
-}): React.JSX.Element | null {
-  const insideLink = useContext(NativeChatMarkdownImageLinkContext) !== undefined
-  if (!src) {
-    return alt ? <span>{alt}</span> : null
-  }
-  const label = alt || src
-  if (insideLink) {
-    return <span>{label}</span>
-  }
-  return typeof Anchor === 'function' ? (
-    <Anchor href={src}>{label}</Anchor>
-  ) : (
-    <a href={src}>{label}</a>
-  )
-}
-
 function createNativeChatImageExtension(
   visualExtension: CommentMarkdownExtension | undefined,
   onLinkClick: CommentMarkdownLinkClickHandler | undefined,
@@ -351,6 +336,8 @@ export function NativeChatMarkdown({
   rowKey,
   content,
   variant,
+  quoteChips = false,
+  agentMentions,
   imageCount = 0,
   slackMentions = false,
   fadeAnimates = true,
@@ -376,12 +363,18 @@ export function NativeChatMarkdown({
       renderImages,
       variant === 'document'
     )
-    return imageCount ? withImageTags(base, imageCount) : base
+    const withMentions = withNativeChatAgentMentions(
+      imageCount ? withImageTags(base, imageCount) : base,
+      agentMentions
+    )
+    return quoteChips ? withNativeChatQuoteChips(withMentions) : withMentions
   }, [
+    agentMentions,
     imageCount,
     everyone,
     mentionNames,
     onLinkClick,
+    quoteChips,
     renderImages,
     slackMentions,
     slackPeople,
@@ -410,33 +403,35 @@ export function NativeChatMarkdown({
   )
   return (
     <NativeChatMarkdownCodeBlockContext.Provider value={codeBlockContext}>
-      <CommentMarkdownCarouselImageContext.Provider
-        value={!renderImages ? false : renderNativeChatCarouselImage}
-      >
-        <CommentMarkdown
-          {...props}
-          variant={variant}
-          growing={contentGrowing}
-          githubRepo={githubRepo?.referenceRepo}
-          linkQualifiedGitHubReferences={githubRepo?.linkQualifiedGitHubReferences}
-          onLinkClick={onLinkClick}
-          allowFileUriLinks={onLinkClick !== undefined}
-          content={shown.content}
-          math
-          extension={extension}
-          fileLinkExists={fileLinkExists}
-          fileLinkWindowsHost={fileLinkWindowsHost}
-          fileLinkRootName={fileLinkRootName}
-          fadeFrom={shown.fadeFrom}
-          renderMermaid={!streaming}
-          renderDrawnMermaidSource={renderNativeChatFindDrawnSource}
-          htmlAsText="unpaired"
-          singleTildeStrikethrough={false}
-          data-word-fade={wordFadeArmed ? '' : undefined}
-          data-block-fade={wordFadeArmed && streaming ? '' : undefined}
-          className={cn('native-chat-markdown', className)}
-        />
-      </CommentMarkdownCarouselImageContext.Provider>
+      <NativeChatQuoteContentContext.Provider value={quoteChips ? content : null}>
+        <CommentMarkdownCarouselImageContext.Provider
+          value={!renderImages ? false : renderNativeChatCarouselImage}
+        >
+          <CommentMarkdown
+            {...props}
+            variant={variant}
+            growing={contentGrowing}
+            githubRepo={githubRepo?.referenceRepo}
+            linkQualifiedGitHubReferences={githubRepo?.linkQualifiedGitHubReferences}
+            onLinkClick={onLinkClick}
+            allowFileUriLinks={onLinkClick !== undefined}
+            content={shown.content}
+            math
+            extension={extension}
+            fileLinkExists={fileLinkExists}
+            fileLinkWindowsHost={fileLinkWindowsHost}
+            fileLinkRootName={fileLinkRootName}
+            fadeFrom={shown.fadeFrom}
+            renderMermaid={!streaming}
+            renderDrawnMermaidSource={renderNativeChatFindDrawnSource}
+            htmlAsText="unpaired"
+            singleTildeStrikethrough={false}
+            data-word-fade={wordFadeArmed ? '' : undefined}
+            data-block-fade={wordFadeArmed && streaming ? '' : undefined}
+            className={cn('native-chat-markdown', className)}
+          />
+        </CommentMarkdownCarouselImageContext.Provider>
+      </NativeChatQuoteContentContext.Provider>
     </NativeChatMarkdownCodeBlockContext.Provider>
   )
 }

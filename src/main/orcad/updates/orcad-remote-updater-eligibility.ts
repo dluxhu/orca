@@ -27,6 +27,7 @@ import type { LinuxServerArch, resolveOrcadReleaseTarget } from './orcad-release
 import type { stageAndPreflightOrcadRelease } from './orcad-remote-updater-staging'
 import type { gcStandaloneOrcadSlots } from './orcad-standalone-slot-gc'
 import { ORCAD_STANDALONE_POSIX_EXECUTABLE } from '../../../shared/remote-runtime/orcad-distribution/orcad-standalone-executable'
+import { loadManagedPolicy } from '../../orca-profiles/managed-policy/managed-policy-reader'
 import {
   setRemoteServerUpdaterUnavailable,
   type RemoteServerUpdateScheduleHost
@@ -202,6 +203,12 @@ export async function configureOrcadRemoteUpdaterForLaunch(
   const arch = orcadRemoteUpdaterLaunchArch(launch)
   if (!arch) {
     markManualStandalone()
+    return false
+  }
+  // Fork patch: read here, because the cloud team policy is the only one the updater itself asks.
+  const policy = await loadManagedPolicy({ platform: launch.platform, packaged: true })
+  if (policy.status === 'invalid' || (policy.status === 'active' && policy.policy.disableUpdates)) {
+    setRemoteServerUpdaterUnavailable('disabled-by-host-policy')
     return false
   }
   try {

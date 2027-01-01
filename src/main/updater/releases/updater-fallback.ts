@@ -15,9 +15,9 @@ function parseComparableSemver(value: string) {
 export function compareVersions(left: string, right: string): number {
   const leftSemver = parseComparableSemver(left)
   const rightSemver = parseComparableSemver(right)
-  return leftSemver && rightSemver
-    ? leftSemver.compare(rightSemver)
-    : compareAppVersions(left, right)
+  // Fork patch: semver ignores the build part, and `+dlux.N` is in it.
+  const order = leftSemver && rightSemver ? leftSemver.compare(rightSemver) : 0
+  return order || compareAppVersions(left, right)
 }
 export const isPrereleaseVersion = isPrereleaseAppVersion
 export const isValidVersion = isValidAppVersion

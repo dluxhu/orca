@@ -19,6 +19,7 @@ import { saveFolders } from './bot-folder-storage'
 import { isBotPin, moveBotPin, toggleBotPin } from '../sidebar/ordering/bot-pins'
 import { moveToFolder } from './bot-sidebar-folders'
 import { botSidebarVirtualScrollers } from '../sidebar/rows/bot-sidebar-virtual-scroll'
+import { BotDraftHoldsContext, createBotDraftHolds } from '../bot-draft-holds'
 import type { useBotSidebarList } from '../sidebar/use-bot-sidebar-list'
 import type {
   BotSidebarSelectionEntry,
@@ -50,7 +51,7 @@ export function BotFolderProvider({
   startWithFolder,
   children,
   enabled,
-  list: { sharedLayout: layout, layout: shown, manual, grouped, rows, pinned, canPin },
+  list,
   order,
   savedEntries,
   selectionForEntry,
@@ -71,6 +72,12 @@ export function BotFolderProvider({
   endForReveal: () => void
 }) {
   const t = useTranslate()
+  const { sharedLayout: layout, layout: shown, manual, grouped, rows, pinned, canPin } = list
+  const { homeWorkers, entries } = list
+  const draftHolds = useMemo(
+    () => createBotDraftHolds(savedEntries, { homeWorkers, entries, rows, pinned }),
+    [savedEntries, homeWorkers, entries, rows, pinned]
+  )
   const shownFolders = shown.folders
   const manualRootIds = manual ? grouped?.rootIds : undefined
   const { announce, statusRegion } = useIsolatedStatusAnnouncement()
@@ -196,7 +203,7 @@ export function BotFolderProvider({
   )
   return (
     <FolderMenuContext.Provider value={menu}>
-      {children}
+      <BotDraftHoldsContext value={draftHolds}>{children}</BotDraftHoldsContext>
       {statusRegion}
       {folderAction && (
         <Suspense fallback={null}>

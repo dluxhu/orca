@@ -10811,7 +10811,7 @@
           "05f5c5ab50": "El agente necesita tu respuesta"
         },
         "OpenAiTranscriptionKeyDialog": {
-          "d246b2bdb3": "Las claves del entorno de ejecución local se almacenan en ~/.orca mediante el almacenamiento cifrado de Electron cuando está disponible.",
+          "d246b2bdb3": "Las claves del entorno de ejecución local se almacenan en <path>{{root}}</path> mediante el almacenamiento cifrado de Electron cuando está disponible.",
           "c3380e4ca5": "sk-...",
           "2f797018f0": "Clave de API configurada",
           "07ed3e512e": "El audio se envía a OpenAI solo cuando se selecciona un modelo de voz de OpenAI.",
@@ -11382,7 +11382,7 @@
           "25b0004fbf": "Terminal activa",
           "781cb74d22": "Se ejecuta desde paneles de terminal.",
           "cb02e00202": "Terminal",
-          "d8c988dab4": "~/.orca/keybindings.json",
+          "d8c988dab4": "{{root}}/keybindings.json",
           "shortcutUnavailable": "El atajo ya no está disponible.",
           "9a3a3ca03d": "Atajos de teclado",
           "errors": {
@@ -29021,6 +29021,11 @@
       "startFailedDetail": "No se eliminó nada. Inténtalo de nuevo."
     },
     "workspaceChangeNotSaved": "No se pudo guardar el cambio. Inténtalo de nuevo.",
+    "drafts": {
+      "unsent": "Borrador sin enviar",
+      "settingTitle": "Marcar borradores sin enviar",
+      "settingDescription": "Muestra un lápiz en los chats con un borrador sin enviar. Un grupo cerrado lo muestra por los chats que contiene."
+    },
     "unified": {
       "show": "Mostrar",
       "agentStatus": "Estado del agente",
@@ -34419,7 +34424,6 @@
         "otherLabel": "Otra respuesta",
         "otherToBox": "Pulsa Shift+Enter para llevar tu respuesta al cuadro de comentarios, donde puedes adjuntar archivos",
         "sendOther": "Enviar respuesta",
-        "answered": "Respondida",
         "answeredCount": "Respondidas: {{count}} de {{total}}",
         "change": "Cambiar",
         "answeredSkippedCount": "Respondidas: {{count}}, omitidas: {{skipped}}",

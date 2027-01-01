@@ -7,6 +7,7 @@ import {
   CARD_TIME_SLOT_CLASS_NAME,
   CardWorkingSpinner
 } from '@/components/sidebar/workspace-card/slots/WorktreeCardSlot'
+import { DraftPencil } from '@/components/sidebar/drafts/SidebarDraftPencil'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { keepPaneFocusPressProps } from '@/lib/overlay-interaction/focus-keeping-press'
@@ -55,6 +56,7 @@ export function BotRowText({
   fold = null,
   menu = null,
   badge = null,
+  draftId,
   describedBy
 }: {
   children: React.ReactNode
@@ -67,6 +69,8 @@ export function BotRowText({
   menu?: React.ReactNode
   /** What waits on the owner, in the time's place. Hover never covers it. */
   badge?: React.ReactNode
+  /** The pencil's id, for a row whose own label hides it. */
+  draftId?: string
   /** The id of what else the fold control says, such as its picture's status. */
   describedBy?: string
 }): React.JSX.Element {
@@ -136,6 +140,7 @@ export function BotRowText({
         </div>
         {overlay}
       </div>
+      <DraftPencil id={draftId} className="relative ml-2 self-center" />
       {badge ? (
         <span
           id={badgeId}

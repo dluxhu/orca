@@ -16,6 +16,7 @@ import { useWorktreeAgentDisplay } from './use-worktree-agent-display'
 import { cn } from '@/lib/class-names'
 import { useFocusedAgentPaneKey } from './focused-agent-row-highlight'
 import { CompactAgentExpansion } from './worktree-card-compact-agents'
+import { DraftRow } from '../../drafts/SidebarDraftPencil'
 import { CompactAgentRow } from './worktree-card-compact-agent-row'
 import { ThreadAgentRow, type ThreadRowLook } from './worktree-card-thread-row'
 import { revealCompactAgentCard } from '../../worktree-list/navigation/worktree-sidebar-reveal'
@@ -379,39 +380,41 @@ const AgentBranch = React.memo(function AgentBranch({
   )
   return (
     <div className={threads ? 'min-w-0' : compact ? cn('min-w-0', root && 'ms-2') : undefined}>
-      {threads ? (
-        <ThreadAgentRow
-          {...common}
-          look={threads}
-          // The row stands for its sub-agents too, as the folder's card did.
-          isFocusedPane={paneKey === context.focusedPaneKey || focusedDescendant}
-          parentConversationDescription={parentConversationDescription}
-          onArchive={archive.onArchive}
-          archiveRunning={archive.dismissAs === 'running'}
-        />
-      ) : compact ? (
-        <CompactAgentRow
-          {...common}
-          parentConversationDescription={parentConversationDescription}
-          cacheTimerActive={timerActive}
-          onArchive={archive.onArchive}
-          archiveRunning={archive.dismissAs === 'running'}
-        />
-      ) : (
-        <DashboardAgentRow
-          {...common}
-          now={context.now}
-          onDismiss={archive.onArchive ?? context.onDismiss}
-          dismissAs={
-            archive.dismissAs === 'dismiss' && paneKey === context.homePaneKey
-              ? 'none'
-              : archive.dismissAs
-          }
-          stateDotSize="sm"
-          hideExpand
-          hideLineageConnectors
-        />
-      )}
+      <DraftRow holds={(place) => place.pane === paneKey} shown={timerActive}>
+        {threads ? (
+          <ThreadAgentRow
+            {...common}
+            look={threads}
+            // The row stands for its sub-agents too, as the folder's card did.
+            isFocusedPane={paneKey === context.focusedPaneKey || focusedDescendant}
+            parentConversationDescription={parentConversationDescription}
+            onArchive={archive.onArchive}
+            archiveRunning={archive.dismissAs === 'running'}
+          />
+        ) : compact ? (
+          <CompactAgentRow
+            {...common}
+            parentConversationDescription={parentConversationDescription}
+            cacheTimerActive={timerActive}
+            onArchive={archive.onArchive}
+            archiveRunning={archive.dismissAs === 'running'}
+          />
+        ) : (
+          <DashboardAgentRow
+            {...common}
+            now={context.now}
+            onDismiss={archive.onArchive ?? context.onDismiss}
+            dismissAs={
+              archive.dismissAs === 'dismiss' && paneKey === context.homePaneKey
+                ? 'none'
+                : archive.dismissAs
+            }
+            stateDotSize="sm"
+            hideExpand
+            hideLineageConnectors
+          />
+        )}
+      </DraftRow>
       {hasChildren ? (
         threads ? (
           <div className="ps-5 pe-1">

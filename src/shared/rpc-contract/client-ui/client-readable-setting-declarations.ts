@@ -34,6 +34,7 @@ const OFF_UNLESS_ON = { read: (saved: boolean | undefined) => saved === true }
 export const CLIENT_READABLE_SETTINGS = {
   agentStatusHooksEnabled: ON_UNLESS_OFF,
   claudeSubagentNavigationEnabled: ON_UNLESS_OFF,
+  claudeRemoteControlForNewChats: OFF_UNLESS_ON,
   // Phones honor this Copy option; a host too old to send it means on (#19770).
   terminalCopyTrimsGutter: { ...ON_UNLESS_OFF, leftOutOfUpdateReply: false },
   terminalScrollOnUserInput: { ...ON_UNLESS_OFF, leftOutOfUpdateReply: true },

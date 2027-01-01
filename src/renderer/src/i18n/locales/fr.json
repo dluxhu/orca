@@ -11633,7 +11633,7 @@
           "05f5c5ab50": "L'agent attend une saisie"
         },
         "OpenAiTranscriptionKeyDialog": {
-          "d246b2bdb3": "Les clés de l’environnement d’exécution local sont stockées dans ~/.orca via le stockage chiffré d’Electron quand celui-ci est disponible.",
+          "d246b2bdb3": "Les clés de l’environnement d’exécution local sont stockées dans <path>{{root}}</path> via le stockage chiffré d’Electron quand celui-ci est disponible.",
           "c3380e4ca5": "sk-...",
           "2f797018f0": "Clé API configurée",
           "07ed3e512e": "L'audio n'est envoyé à OpenAI que lorsqu'un modèle vocal OpenAI est sélectionné.",
@@ -12210,7 +12210,7 @@
           "25b0004fbf": "Terminal actif",
           "781cb74d22": "S'exécute depuis les volets de terminal.",
           "cb02e00202": "Terminal",
-          "d8c988dab4": "~/.orca/keybindings.json",
+          "d8c988dab4": "{{root}}/keybindings.json",
           "shortcutUnavailable": "Le raccourci n'est plus disponible.",
           "9a3a3ca03d": "Raccourcis clavier",
           "errors": {
@@ -28389,6 +28389,11 @@
       "startFailedDetail": "Rien n'a été supprimé. Réessayez."
     },
     "workspaceChangeNotSaved": "Impossible d'enregistrer la modification. Réessayez.",
+    "drafts": {
+      "unsent": "Brouillon non envoyé",
+      "settingTitle": "Marquer les brouillons non envoyés",
+      "settingDescription": "Affiche un crayon sur les chats avec un brouillon non envoyé. Un groupe fermé l’affiche pour les chats qu’il contient."
+    },
     "unified": {
       "show": "Afficher",
       "agentStatus": "Statut de l’agent",
@@ -34152,7 +34157,6 @@
         "otherLabel": "Autre réponse",
         "otherToBox": "Maj+Entrée permet de répondre dans la zone de commentaire, pour joindre des fichiers",
         "sendOther": "Envoyer la réponse",
-        "answered": "Répondue",
         "answeredCount": "Réponses : {{count}} sur {{total}}",
         "change": "Modifier",
         "answeredSkippedCount": "Réponses : {{count}} · Questions ignorées : {{skipped}}",

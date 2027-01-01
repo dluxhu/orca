@@ -12,6 +12,8 @@ import { BotMemoryBody, BotSoulBody } from '../../settings/bots/BotSoulAndMemory
 import { BotTidyUpSection } from '../../settings/bots/BotTidyUpSection'
 import { BotToolsSection } from '../../settings/bots/BotToolsSection'
 import { botFolderDisplay } from '../core/bot-presentation'
+import { BotMoveSection } from './BotMoveSection'
+import { BotExportSection } from '../bot-files/BotExportSection'
 import { BotComputerPage } from './BotComputerPage'
 import { BotMemoryTopicFiles } from './BotMemoryTopicFiles'
 import type { BotSettingsPlace } from '@/lib/bots/settings/bot-settings-place'
@@ -32,7 +34,7 @@ function NoHome({ bot }: { bot: Bot }): React.JSX.Element {
       {t(
         'bots.settingsView.noHome',
         'Can’t open {{name}}’s soul and memory here. They stay in its folder at {{path}}.',
-        { name: bot.name, path: botFolderDisplay(bot.folder) }
+        { name: bot.name, path: botFolderDisplay(bot.folder, bot.hostId) }
       )}
     </p>
   )
@@ -55,7 +57,13 @@ export function BotSettingsSubpage({
     case 'permissions':
       return <BotPermissionSettings bot={bot} update={update} />
     case 'computer':
-      return <BotComputerPage bot={bot} folderPath={home?.folderPath ?? null} />
+      return (
+        <>
+          <BotComputerPage bot={bot} folderPath={home?.folderPath ?? null} />
+          <BotMoveSection bot={bot} />
+          <BotExportSection key={bot.id} bot={bot} />
+        </>
+      )
     case 'look-around':
       return <BotLookAroundSection bot={bot} update={update} />
     case 'tidy-up':

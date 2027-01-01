@@ -443,6 +443,11 @@
       "startFailedDetail": "未刪除任何內容。請再試一次。"
     },
     "workspaceChangeNotSaved": "無法儲存變更。請再試一次。",
+    "drafts": {
+      "unsent": "未傳送的草稿",
+      "settingTitle": "標示未傳送的草稿",
+      "settingDescription": "在有未傳送草稿的聊天上顯示鉛筆圖示。收合的群組會為其中的聊天顯示。"
+    },
     "unified": {
       "show": "顯示",
       "agentStatus": "代理程式狀態",
@@ -11957,7 +11962,7 @@
           "05f5c5ab50": "代理程式需要輸入"
         },
         "OpenAiTranscriptionKeyDialog": {
-          "d246b2bdb3": "本機執行階段金鑰使用 Electron 加密儲存（如果可用）儲存在 ~/.orca 中。",
+          "d246b2bdb3": "本機執行階段金鑰使用 Electron 加密儲存（如果可用）儲存在 <path>{{root}}</path> 中。",
           "c3380e4ca5": "sk-...",
           "2f797018f0": "API 金鑰已設定",
           "07ed3e512e": "僅當選擇 OpenAI 語音模型時，音訊才會傳送到 OpenAI。",
@@ -12533,7 +12538,7 @@
           "25b0004fbf": "終端機作用中",
           "781cb74d22": "從終端機窗格執行。",
           "cb02e00202": "終端機",
-          "d8c988dab4": "~/.orca/keybindings.json",
+          "d8c988dab4": "{{root}}/keybindings.json",
           "shortcutUnavailable": "此快速鍵已不再可用。",
           "9a3a3ca03d": "鍵盤快速鍵",
           "errors": {
@@ -33570,7 +33575,6 @@
         "otherLabel": "其他回答",
         "otherToBox": "按 Shift+Enter 可在留言方塊中回答，以便附加檔案",
         "sendOther": "傳送回答",
-        "answered": "已回答",
         "answeredCount": "已回答 {{count}}/{{total}}",
         "change": "變更",
         "answeredSkippedCount": "已回答 {{count}} 題，已跳過 {{skipped}} 題",

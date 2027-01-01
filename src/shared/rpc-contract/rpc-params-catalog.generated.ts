@@ -10,6 +10,14 @@ import {
 } from '../ai-vault/search/ai-vault-search-contract'
 import { UsageCallParams } from '../backend/backend-service-contract'
 import {
+  BotMoveHistory,
+  BotMoveOwnerAction,
+  BotMovePeer,
+  BotMovePropose,
+  BotMoveRead,
+  BotMoveStep
+} from '../bots/bot-move-params'
+import {
   BotGroupCreate,
   BotGroupDelete,
   BotGroupNewThread,
@@ -60,6 +68,7 @@ import {
   MobileWebBundlePackStreamParamsSchema
 } from '../mobile-web-bundle/bundle-rpc-contract'
 import { MobileWebBundleLocaleCatalogParamsSchema } from '../mobile-web-bundle/locale-catalog-contract'
+import { NativeChatMentionSessionsParams } from '../native-chat/native-chat-mention-sessions'
 import { OrcadMigrationBlobChunkRequestSchema } from '../orcad-migration/orcad-migration-blob-transfer'
 import { OrcadMigrationSnapshotChunkRequestSchema } from '../orcad-migration/orcad-migration-scrollback'
 import {
@@ -314,6 +323,14 @@ import {
   BotTidyUpUndo,
   BotUpNextSeen
 } from './bots-look-around-params'
+import {
+  BotExportFileParams,
+  BotFullExportParams,
+  BotFullImportParams,
+  BotImportFileParams,
+  BotImportLookParams
+} from './bots-migration-full-params'
+import { BotMigrationExportParams, BotMigrationImportParams } from './bots-migration-params'
 import {
   BotActivityRead,
   BotAsks,
@@ -1195,6 +1212,7 @@ import {
   QueuedMessageMoveParams,
   QueuedMessageUpdateParams
 } from './structured-agent-session/structured-agent-session-queued-edit-params'
+import { RemoteControlParams } from './structured-agent-session/structured-agent-session-remote-control-params'
 import {
   AdoptCodexThreadNamesParams,
   RenameParams
@@ -1499,6 +1517,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'agentSession.readVisualImage': ReadVisualImageParams,
   'agentSession.regenerateName': OptionsParams,
   'agentSession.release': HoldParams,
+  'agentSession.remoteControl': RemoteControlParams,
   'agentSession.rename': RenameParams,
   'agentSession.respondToApproval': RespondParams,
   'agentSession.respondToQuestion': RespondToQuestionParams,
@@ -1626,6 +1645,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.discord.setDefaultBot': BotDiscordDefaultBot,
   'bots.discord.state': null,
   'bots.discord.unlink': BotDiscordUnlink,
+  'bots.export': BotMigrationExportParams,
+  'bots.export.file': BotExportFileParams,
+  'bots.export.full': BotFullExportParams,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
   'bots.github.state': null,
   'bots.github.unlink': BotGitHubUnlink,
@@ -1647,7 +1669,11 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.groups.turnRows': BotGroupTurnRows,
   'bots.groups.update': BotGroupUpdate,
   'bots.imessage.setup': BotIMessageSetup,
+  'bots.import': BotMigrationImportParams,
   'bots.import.done': BotImportDoneCard,
+  'bots.import.file': BotImportFileParams,
+  'bots.import.full': BotFullImportParams,
+  'bots.import.look': BotImportLookParams,
   'bots.import.plan': BotImportPlanCard,
   'bots.import.sources': BotImportSources,
   'bots.items.add': BotItemsAdd,
@@ -1693,6 +1719,12 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.memory.forget': BotMemoryForget,
   'bots.memory.history': BotChat,
   'bots.memory.undo': BotMemoryUndo,
+  'bots.move.history': BotMoveHistory,
+  'bots.move.owner': BotMoveOwnerAction,
+  'bots.move.peer': BotMovePeer,
+  'bots.move.propose': BotMovePropose,
+  'bots.move.read': BotMoveRead,
+  'bots.move.step': BotMoveStep,
   'bots.offer.abandon': BotRemoteOfferReservation,
   'bots.offer.answer': BotOfferAnswerParams,
   'bots.offer.create': BotRemoteOfferSubmit,
@@ -2374,6 +2406,7 @@ export const RPC_PARAMS_BY_METHOD = {
   'mobileWeb.bundle.packStream': MobileWebBundlePackStreamParamsSchema,
   'mobileWeb.bundle.packStream.cancel': MobileWebBundlePackStreamCancelParamsSchema,
   'mobileWeb.bundle.range': MobileWebBundleChunkParamsSchema,
+  'nativeChat.mentionSessions': NativeChatMentionSessionsParams,
   'nativeChat.readSession': NativeChatSession,
   'nativeChat.subscribe': NativeChatSession,
   'nativeChat.unsubscribe': NativeChatUnsubscribe,

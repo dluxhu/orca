@@ -187,7 +187,8 @@ function NativePromptEditor({
         const content = editor.schema.nodeFromJSON(
           promptMentionContent(
             stripNativeChatAddedText(scopeKey, toLfPastedText(text)),
-            readMentionHost()
+            readMentionHost(),
+            { literal: true }
           )
         )
         if (!content) {

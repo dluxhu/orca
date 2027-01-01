@@ -1,5 +1,5 @@
 import type React from 'react'
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import type { StatusBarUsageFormat } from '../../../../../shared/status-bar/status-bar-usage-format'
 import { useTranslate } from '@/i18n/use-translate'
 import { useResetUndo } from '@/lib/notifications/reset-undo'
@@ -13,8 +13,9 @@ type StatusBarUsageFormatSettingProps = {
   onChange: (format: StatusBarUsageFormat) => void
 }
 
-const EXAMPLE_TEMPLATE =
-  '{provider}[ | 5h: {5h} ({5h.reset})][ | 7d: {7d}][ | Fable: {fable}][ | 30d: {30d}]'
+/** The built-in Detailed text as a template: the field starts from it while the setting is empty. */
+export const DEFAULT_USAGE_TEMPLATE =
+  '[{5h}][ {5h.reset}][[ · ]][{7d}][ {7d.reset}][[ · ]][{fable} Fable][[ · ]][{30d}][ {30d.reset}][[ · ]][{buckets}][[ · ]][{balance}]'
 
 /** Template editor for the footer usage text. */
 export function StatusBarUsageFormatSetting({
@@ -57,6 +58,13 @@ export function StatusBarUsageFormatSetting({
       )
     ],
     [
+      '{5h.time%}',
+      t(
+        'auto.components.settings.StatusBarUsageFormatSetting.placeholder.timePercent',
+        'share of the window passed (Used) or left (Remaining), e.g. 35%'
+      )
+    ],
+    [
       '{buckets}',
       t(
         'auto.components.settings.StatusBarUsageFormatSetting.placeholder.namedUsagePools',
@@ -69,12 +77,36 @@ export function StatusBarUsageFormatSetting({
         'auto.components.settings.StatusBarUsageFormatSetting.placeholder.optional',
         'dropped when a placeholder inside is empty'
       )
+    ],
+    [
+      '[[ … ]]',
+      t(
+        'auto.components.settings.StatusBarUsageFormatSetting.placeholder.separator',
+        'separator, shown only between two shown [ … ] groups'
+      )
     ]
   ]
   const entry = getStatusBarUsageFormatEntry()
-  const template = format.template
-  const hasTemplate = template.trim().length > 0
-  const offerUndo = useResetUndo({ label: entry.title, atDefault: template === '' })
+  const hasTemplate = format.template.trim().length > 0
+  // Why a draft: an empty setting means the built-in text, so the field shows that as a template;
+  // clearing the field while typing must not snap the default back in.
+  const [draft, setDraft] = useState(() => (hasTemplate ? format.template : DEFAULT_USAGE_TEMPLATE))
+  // Why: a saved value that changes to something other than the field's text came from elsewhere (e.g. sync).
+  const [seen, setSeen] = useState(format.template)
+  if (format.template !== seen) {
+    setSeen(format.template)
+    if (format.template !== draft) {
+      setDraft(hasTemplate ? format.template : DEFAULT_USAGE_TEMPLATE)
+    }
+  }
+  const save = (template: string, shown: string): void => {
+    setDraft(shown)
+    onChange({ ...format, template })
+  }
+  const offerUndo = useResetUndo({
+    label: entry.title,
+    atDefault: format.template === '' && draft === DEFAULT_USAGE_TEMPLATE
+  })
 
   return (
     <div className="space-y-2">
@@ -83,13 +115,14 @@ export function StatusBarUsageFormatSetting({
         label={entry.title}
         description={entry.description}
         control={
-          hasTemplate ? (
+          hasTemplate || draft !== DEFAULT_USAGE_TEMPLATE ? (
             <Button
               variant="outline"
               size="sm"
               onClick={() => {
-                onChange({ ...format, template: '' })
-                offerUndo(() => onChange(format))
+                save('', DEFAULT_USAGE_TEMPLATE)
+                // Nothing saved was reset: put back only the text, not this moment's provider formats.
+                offerUndo(() => (hasTemplate ? save(format.template, draft) : setDraft(draft)))
               }}
             >
               {t('auto.components.settings.StatusBarUsageFormatSetting.reset', 'Reset')}
@@ -101,12 +134,11 @@ export function StatusBarUsageFormatSetting({
       <Input
         aria-label={entry.title}
         aria-describedby={hintId}
-        value={template}
-        placeholder={EXAMPLE_TEMPLATE}
+        value={draft}
         spellCheck={false}
         variant="code"
         className="h-8"
-        onChange={(event) => onChange({ ...format, template: event.target.value })}
+        onChange={(event) => save(event.target.value, event.target.value)}
       />
       <span id={hintId} className="sr-only">
         {t(

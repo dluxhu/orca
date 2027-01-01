@@ -4,7 +4,7 @@ import type { CliInstallStatus } from '#shared/cli/cli-install-types'
 import { errorMessage } from '#shared/errors/error-message'
 import { CliAppImage } from './appimage/cli-appimage'
 import { CliPathRegistration } from './command-paths/cli-path-registration'
-import { CliCommandInspection } from './installation/cli-command-inspection'
+import { CliCommandInspection, otherMacAppBundle } from './installation/cli-command-inspection'
 import {
   isWindowsPackagedBundledCommand,
   resolveCliInstallEnvironment,
@@ -156,6 +156,8 @@ export class CliInstaller {
       )
     }
 
+    // Read the other app before the link changes; later probes see the disk after Register.
+    const replacedApp = await otherMacAppBundle(status.currentTarget, status.launcherPath)
     if (status.installMethod === 'symlink') {
       await this.symlinkCommand.install(status)
       await this.legacyLinuxCommand.removeIfManaged(status.launcherPath)
@@ -175,9 +177,15 @@ export class CliInstaller {
       await this.appImage.pruneOtherPayloads(extractedRoot)
     }
 
-    return extractedRoot
+    const finalStatus = await (extractedRoot
       ? this.getStatusForLauncher(extractedRoot.stableLauncherPath)
-      : this.getStatus()
+      : this.getStatus())
+    return replacedApp && finalStatus.state === 'installed'
+      ? {
+          ...finalStatus,
+          detail: `Replaced the ${status.commandPath} link to ${replacedApp}. To switch back, register the CLI again in that app.`
+        }
+      : finalStatus
   }
 
   async remove(): Promise<CliInstallStatus> {

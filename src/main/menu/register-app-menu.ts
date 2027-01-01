@@ -12,9 +12,10 @@ import {
 import { createAppMenuQuitItems, type AppMenuQuitHandlers } from './app-menu-quit-item'
 import { createAppMenuReloadAndDevToolsItems } from './app-menu-reload-devtools-items'
 import { appMenuShortcutHint } from './app-menu-shortcut-hint'
-import { labeledAppMenuRole } from './labeled-app-menu-role'
+import { forkNamedAppMenuRole, labeledAppMenuRole } from './labeled-app-menu-role'
 import { sendAppMenuPasteRequest } from '../window/editing/app-menu-paste-request'
 import { createAppWindowMenu, type AppWindowMenuState } from './app-menu-window'
+import { appMenuProfiles, type AppMenuProfilesOption } from './app-menu-profiles'
 
 const CHECK_FOR_UPDATES_ID = 'check-for-updates'
 
@@ -28,30 +29,31 @@ export type AppearanceMenuState = {
 
 export type AppearanceMenuKey = keyof AppearanceMenuState
 
-type RegisterAppMenuOptions = AppMenuQuitHandlers & {
-  onOpenSettings: () => void
-  onOpenWorktreePalette: (window?: Electron.BaseWindow | null) => void
-  onOpenSetupGuide: (window?: Electron.BaseWindow | null) => void
-  onOpenFeatureTour: (window?: Electron.BaseWindow | null) => void
-  onOpenCrashReport: (window?: Electron.BaseWindow | null) => void
-  onCheckForUpdates: (options: UpdateCheckOptions) => void
-  onBeforeReload?: (options: { ignoreCache: boolean; webContentsId: number }) => void
-  onZoomIn: () => void
-  onZoomOut: () => void
-  onZoomReset: () => void
-  onToggleLeftSidebar: () => void
-  onToggleRightSidebar: () => void
-  onToggleAppearance: (key: AppearanceMenuKey) => void
-  getAppearanceState: () => AppearanceMenuState
-  getWindowMenuState?: () => AppWindowMenuState
-  getKeybindings?: () => KeybindingOverrides | undefined
-  toggleFocusedPageDevTools?: (
-    focused: Electron.WebContents,
-    window: Electron.BrowserWindow | null
-  ) => boolean
-  // app.name stays stable for Keychain; menus use the per-branch development label.
-  appMenuLabel?: string
-}
+type RegisterAppMenuOptions = AppMenuQuitHandlers &
+  AppMenuProfilesOption & {
+    onOpenSettings: () => void
+    onOpenWorktreePalette: (window?: Electron.BaseWindow | null) => void
+    onOpenSetupGuide: (window?: Electron.BaseWindow | null) => void
+    onOpenFeatureTour: (window?: Electron.BaseWindow | null) => void
+    onOpenCrashReport: (window?: Electron.BaseWindow | null) => void
+    onCheckForUpdates: (options: UpdateCheckOptions) => void
+    onBeforeReload?: (options: { ignoreCache: boolean; webContentsId: number }) => void
+    onZoomIn: () => void
+    onZoomOut: () => void
+    onZoomReset: () => void
+    onToggleLeftSidebar: () => void
+    onToggleRightSidebar: () => void
+    onToggleAppearance: (key: AppearanceMenuKey) => void
+    getAppearanceState: () => AppearanceMenuState
+    getWindowMenuState?: () => AppWindowMenuState
+    getKeybindings?: () => KeybindingOverrides | undefined
+    toggleFocusedPageDevTools?: (
+      focused: Electron.WebContents,
+      window: Electron.BrowserWindow | null
+    ) => boolean
+    // app.name stays stable for Keychain; menus use the per-branch development label.
+    appMenuLabel?: string
+  }
 
 function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   const {
@@ -120,13 +122,13 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   const macAppMenu: Electron.MenuItemConstructorOptions = {
     label: options.appMenuLabel ?? app.name,
     submenu: [
-      labeledAppMenuRole('about', 'menu.about', 'About Orca'),
+      forkNamedAppMenuRole('about', 'menu.about', 'About Orca'),
       checkForUpdatesItem,
       settingsItem,
       { type: 'separator' },
       labeledAppMenuRole('services', 'menu.services', 'Services'),
       { type: 'separator' },
-      labeledAppMenuRole('hide', 'menu.hide', 'Hide Orca'),
+      forkNamedAppMenuRole('hide', 'menu.hide', 'Hide Orca'),
       labeledAppMenuRole('hideOthers', 'menu.hideOthers', 'Hide Others'),
       labeledAppMenuRole('unhide', 'menu.unhide', 'Show All'),
       { type: 'separator' },
@@ -287,17 +289,20 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
         ? []
         : ([
             { type: 'separator' },
-            labeledAppMenuRole('about', 'menu.about', 'About Orca'),
+            forkNamedAppMenuRole('about', 'menu.about', 'About Orca'),
             checkForUpdatesItem
           ] satisfies Electron.MenuItemConstructorOptions[]))
     ]
   }
 
+  // Display hint only, as in the View menu: the keybinding runs in main, and the user can change it.
+  const profilesMenu = isMac ? appMenuProfiles(options, actionBindings('app.profileManager')) : []
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(isMac ? [macAppMenu] : []),
     ...(isMac ? [] : [fileMenu]),
     editMenu,
     viewMenu,
+    ...profilesMenu,
     windowMenu,
     helpMenu
   ]

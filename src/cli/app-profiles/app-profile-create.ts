@@ -1,0 +1,250 @@
+// `orca profiles create`: makes the thin profile bundle of docs/fork/profiles-design.md,
+// sections 1 and 2.
+import {
+  copyFileSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync
+} from 'node:fs'
+import { runProcessSync } from '@orca/process-host'
+import { homedir } from 'node:os'
+import { join, resolve, sep } from 'node:path'
+import {
+  APP_PROFILE_PLIST_ID_KEY,
+  APP_PROFILE_SETTINGS_SEED,
+  appProfilesAppsDir,
+  appProfilesRoot,
+  ensureAppProfileMarker,
+  isProfileManagerBundle,
+  readAppProfileMarker,
+  readAppProfileRegistry,
+  readPlistString,
+  type AppProfileEntry,
+  type AppProfileRegistry
+} from '../../shared/app-profiles/app-profile-paths'
+import {
+  appProfileIdError,
+  DEFAULT_APP_PORT,
+  appProfileIdFromName,
+  appProfileNameError,
+  appProfilePortError,
+  nextAppProfilePort
+} from '../../shared/app-profiles/app-profile-rules'
+import { RuntimeClientError } from '../runtime/connection/types'
+import { buildProfileBundle } from './app-profile-bundle'
+import { isInside, withRegistryLock, writeRegistry } from './app-profile-registry'
+import {
+  keepProfileIcon,
+  makeAppProfileIcon,
+  withNameBadge,
+  type AppProfileIconSource
+} from './app-profile-icon'
+import { writeBundleIcon } from './app-profile-bundle-icon'
+
+export const LSREGISTER =
+  '/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister'
+
+/** Runs a tool and returns its stdout; throws when it fails. */
+export type RunTool = (program: string, args: string[]) => string
+
+export const runTool: RunTool = (program, args) => {
+  // No timeout: a copy of the app bundle can take long. Throws on a failed exit, as callers expect.
+  const result = runProcessSync({ program, args, timeoutMs: null })
+  if (result.code !== 0) {
+    const reason = result.stderr.trim() || `exit ${result.code ?? result.signal}`
+    throw new Error(`${program} failed: ${reason}`)
+  }
+  return result.stdout
+}
+
+export type CreateAppProfileOptions = {
+  name: string
+  /** The automatic id comes from the name. */
+  id?: string
+  port?: number
+  /** A JSON file of settings. The profile applies them at its first start. */
+  settingsFile?: string
+  /** The default: a badge with the first free character, in the ref-match style. */
+  icon?: AppProfileIconSource
+  defaultAppPath: string
+  /** Test runs only: write the profiles root into Info.plist, so a Dock launch finds a test root. */
+  pinRoot?: boolean
+  env?: NodeJS.ProcessEnv
+  home?: string
+  run?: RunTool
+  /** Tests only: the icon renderer. */
+  makeIcon?: typeof makeAppProfileIcon
+  now?: () => number
+}
+
+/**
+ * Builds and signs the profile app, writes its marker and adds it to profiles.json. A data folder
+ * that "Keep data" left for this id stays, and the new app uses it (adoptedData).
+ */
+export function createAppProfile(
+  options: CreateAppProfileOptions
+): AppProfileEntry & { adoptedData: boolean } {
+  const env = options.env ?? process.env
+  const home = options.home ?? homedir()
+  const run = options.run ?? runTool
+  const name = options.name.trim()
+  const id = options.id ?? appProfileIdFromName(name)
+  const root = resolve(appProfilesRoot(env, home))
+  const appsDir = resolve(appProfilesAppsDir(env, home))
+  const defaultApp = defaultAppOf(resolve(options.defaultAppPath))
+  mkdirSync(root, { recursive: true })
+  mkdirSync(appsDir, { recursive: true })
+
+  return withRegistryLock(root, () => {
+    const registry: AppProfileRegistry = readAppProfileRegistry(root) ?? {
+      version: 1,
+      defaultAppPath: defaultApp,
+      urlHandler: { mode: 'ask' },
+      profiles: []
+    }
+    const ports = registry.profiles.map((profile) => profile.port)
+    const port =
+      options.port ?? nextAppProfilePort([...ports, registry.defaultPort ?? DEFAULT_APP_PORT])
+    const error =
+      appProfileNameError(
+        name,
+        registry.profiles.map((profile) => profile.name)
+      ) ??
+      appProfileIdError(
+        id,
+        registry.profiles.map((profile) => profile.id)
+      ) ??
+      appProfilePortError(port, ports, undefined, registry.defaultPort)
+    if (error) {
+      throw new RuntimeClientError('invalid_argument', error)
+    }
+    const userDataPath = join(root, id)
+    const keptId = keptDataFolderId(userDataPath, root, id, home)
+    const appPath = join(appsDir, `${name}.app`)
+    if (existsSync(appPath)) {
+      throw new RuntimeClientError('invalid_argument', `${appPath} exists.`)
+    }
+    // Build in a temporary folder and move the bundle in place when it is complete.
+    const staging = mkdtempSync(join(appsDir, `.${id}.staging-`))
+    try {
+      const bundle = join(staging, `${name}.app`)
+      const pinnedRoot = options.pinRoot ? root : undefined
+      const used = registry.profiles.map((profile) => profile.icon)
+      const made = (options.makeIcon ?? makeAppProfileIcon)(
+        defaultApp,
+        withNameBadge(options.icon ?? { kind: 'badge' }, name, used),
+        used
+      )
+      const { bundleId } = buildProfileBundle(
+        defaultApp,
+        bundle,
+        { id, name, root: pinnedRoot },
+        run,
+        staging,
+        // The icon is a real file, so the seal covers it and the Dock shows it.
+        (contents, defaultPlist) => writeBundleIcon(contents, defaultPlist, made.icns)
+      )
+      // The marker comes first: a launchable app always finds its profile. A later failure
+      // removes the app, so a retry with the same name works.
+      ensureAppProfileMarker(userDataPath, id)
+      const seed = join(userDataPath, APP_PROFILE_SETTINGS_SEED)
+      if (options.settingsFile) {
+        copyFileSync(options.settingsFile, seed)
+      } else {
+        // Kept data can hold a seed of an earlier create; this create copies no settings.
+        rmSync(seed, { force: true })
+      }
+      keepProfileIcon(userDataPath, made)
+      const entry: AppProfileEntry = {
+        id,
+        name,
+        bundleId,
+        appPath,
+        userDataPath,
+        port,
+        icon: made.icon,
+        createdAt: (options.now ?? Date.now)()
+      }
+      renameSync(bundle, appPath)
+      try {
+        run(LSREGISTER, ['-f', appPath])
+        writeRegistry(root, { ...registry, profiles: [...registry.profiles, entry] })
+      } catch (error) {
+        rmSync(appPath, { recursive: true, force: true })
+        throw error
+      }
+      return { ...entry, adoptedData: keptId !== null }
+    } finally {
+      rmSync(staging, { recursive: true, force: true })
+    }
+  })
+}
+
+/**
+ * Null for a new data folder. An existing <root>/<id> must be a real folder, inside the root, with
+ * this profile's marker: the folder that "Keep data" left. The default app's data is never a
+ * profile's data.
+ */
+function keptDataFolderId(
+  userDataPath: string,
+  root: string,
+  id: string,
+  home: string
+): string | null {
+  const refuse = (reason: string): never => {
+    throw new RuntimeClientError('invalid_argument', `${userDataPath} ${reason} Use another id.`)
+  }
+  const real = (path: string): string => (existsSync(path) ? realpathSync(path) : path)
+  const defaultData = real(join(home, 'Library', 'Application Support', 'orca')).toLowerCase()
+  const target = join(real(root), id).toLowerCase()
+  if (target === defaultData || target.startsWith(`${defaultData}${sep}`)) {
+    refuse("is the default app's data.")
+  }
+  let stat: ReturnType<typeof lstatSync>
+  try {
+    stat = lstatSync(userDataPath)
+  } catch {
+    return null
+  }
+  if (stat.isSymbolicLink() || !stat.isDirectory() || !isInside(userDataPath, root)) {
+    refuse('exists and is not a profile data folder.')
+  }
+  // On a volume that ignores case, the folder of "Work" is also the folder of "work".
+  const keptId = readAppProfileMarker(userDataPath)
+  if (keptId === null) {
+    refuse('exists and has no profile marker.')
+  }
+  if (keptId !== id) {
+    throw new RuntimeClientError(
+      'invalid_argument',
+      `${userDataPath} is the data folder of the profile "${keptId}". Use the id "${keptId}".`
+    )
+  }
+  return keptId
+}
+
+/**
+ * A profile's `orca` runs in the profile app, and the Profile Manager's in the Manager app. Their
+ * app.asar.unpacked link points into the default app. Not the app.asar: Electron 45 reads no asar
+ * archive through a link (EINVAL), so that one is a copy in the Manager.
+ */
+export function defaultAppOf(appPath: string): string {
+  const plist = readFileSync(join(appPath, 'Contents', 'Info.plist'), 'utf8')
+  if (
+    readPlistString(plist, APP_PROFILE_PLIST_ID_KEY) === null &&
+    !isProfileManagerBundle(plist, appPath)
+  ) {
+    return appPath
+  }
+  return resolve(
+    realpathSync(join(appPath, 'Contents', 'Resources', 'app.asar.unpacked')),
+    '..',
+    '..',
+    '..'
+  )
+}

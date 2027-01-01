@@ -83,6 +83,8 @@ import {
 import { installFatalSignalListenerGuard } from './crash-reporting/fatal-signal-listener-guard'
 import { installStdioWriteErrorSink } from './crash-reporting/stdio-write-error-sink'
 import { installWorkerThreadDiagnostics } from './worker-threads/worker-thread-diagnostics'
+import * as profileManagerArgv from './app-profiles/profile-manager-argv'
+import { runProfileManagerApp } from './app-profiles/profile-manager-app'
 import { installNativeSha256Digest } from './startup/native-sha256'
 import { installAppImageMountExit } from './startup/quit/appimage-mount-exit'
 import { ELECTRON_EMITTER_MAX_LISTENERS_PER_EVENT } from './window/electron-emitter-listener-budget'
@@ -128,6 +130,10 @@ function requestDesktopActivation(
   launchKind?: SecondInstanceLaunchKind
 ): void {
   if (isWindowlessBundleRestarting()) {
+    return
+  }
+  // The Profile Manager window or its Quit Completely (fork patch).
+  if (profileManagerArgv.handleProfileManagerRequest(argv)) {
     return
   }
   state.deepLinks.capture(argv, publishDeepLink)
@@ -198,8 +204,10 @@ installWindowsIsolatedSpawner()
 // A relaunch or installer inherits the parent's published WSL gate state; this process recomputes.
 ignoreInheritedWslHostsGateState()
 // Build-time cache generation and uninstaller cleanups run instead of the app, never alongside it.
+// The Profile Manager app runs only its own window, instead of the app (fork patch).
 const preflightReady =
   !runMainCompileCacheGenerationPreflight(__dirname) &&
+  !runProfileManagerApp() &&
   !runWslHolderUninstallPreflight() &&
   !runAgentHooksUninstallPreflight() &&
   runMainProcessPreflight({
@@ -262,6 +270,7 @@ if (preflightReady) {
   })
   state.deepLinks.capture(process.argv)
   state.pluginInstallLinks.capture(process.argv)
+  profileManagerArgv.openProfileManagerIfAsked(process.argv)
   // The first renderer pulls on mount; nothing listens this early.
   state.osOpenedDocuments.capture(process.argv)
   registerMainProcessIpcHandlers()

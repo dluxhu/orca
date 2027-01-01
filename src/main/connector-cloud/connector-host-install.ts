@@ -19,6 +19,11 @@ import {
   runtimeBotOwnerNotice
 } from '../bots/automations/bot-could-not-finish'
 import { WebhookHostService } from '../webhooks/webhook-host-service'
+import { startHostWebhooks } from './webhook-host-start'
+import {
+  LOCAL_WEBHOOKS_ACCOUNT,
+  installLocalWebhooks
+} from '../webhooks/local/local-webhooks-install'
 import { installComposioUpkeep } from '../runtime/rpc/methods/bots/composio/composio-upkeep'
 import { getOrcaCloudAuthConfig } from '../orca-profiles/cloud-auth/profile-cloud-auth-config'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
@@ -96,10 +101,24 @@ export function installConnectorHost({
     // Bot homes live under this host's ~/.orca/bots; a remote path is never written as a local one.
     return folder && !folder.connectionId ? folder.folderPath : null
   }
+  // Settings can turn local webhooks on: then this host takes its hooks' calls on its own port.
+  const localWebhooks = installLocalWebhooks({
+    userDataPath,
+    settings: () => store.getSettings(),
+    onSettingsChanged: (listener) => store.onSettingsChanged(listener),
+    automations: () => store.listAutomations(),
+    bots: () => store.getBots(),
+    modeChanged: () => {
+      runtime.parts.bots.getConnectorCloud()?.helloInputsChanged()
+      webhooks.modeChanged()
+      runtime.parts.bots.notifyBotsChanged({ kinds: ['settings'] })
+    }
+  })
   const webhooks = new WebhookHostService({
     userDataPath,
-    account,
+    account: () => (localWebhooks.routes() ? LOCAL_WEBHOOKS_ACCOUNT : account()),
     cloud: () => runtime.parts.bots.getConnectorCloud(),
+    local: localWebhooks.routes,
     automations: {
       list: () => store.listAutomations(),
       runs: (automationId) => store.listAutomationRuns(automationId),
@@ -127,6 +146,7 @@ export function installConnectorHost({
     runForEvent: (automationId, event, gate) =>
       runtime.parts.commands.automations.runForEvent(automationId, event, gate)
   })
+  localWebhooks.attach((delivery, event) => webhooks.receive(delivery, event))
   const avatars = new BotAvatarSync({
     bots: runtime.parts.bots.records,
     cloud: () => runtime.parts.bots.getConnectorCloud()
@@ -144,18 +164,16 @@ export function installConnectorHost({
       onHelloAnswered: () => avatars.changed()
     })
   )
-  const stops: (() => void)[] = []
-  // Only a host with Orca Cloud makes webhooks, as it alone hosts the connector.
+  const stops: (() => void)[] = [() => localWebhooks.stop()]
+  // A host with Orca Cloud makes webhooks, as it alone hosts the connector; local webhooks need none.
   const connector = runtime.parts.bots.getConnectorCloud()
+  const composio = connector ? installComposioUpkeep(runtime, webhooks) : null
   const phoneAccess = createPhoneAccountAccess(runtime, kind, authConfig, userDataPath, account)
   runtime.parts.bots.phoneAccess = phoneAccess
   stops.push(() => phoneAccess?.stop())
   if (connector) {
-    runtime.parts.commands.automations.setWebhooks(webhooks)
-    const composio = installComposioUpkeep(runtime, webhooks)
     stops.push(
-      () => webhooks.stop(),
-      () => composio.stop(),
+      () => composio?.stop(),
       // A sign-in or sign-out writes an account; Google on, its accounts or a share is a bot write.
       onGoogleAccountWritten(() => void google.refresh()),
       // A revoked sign-in runs no account hook, so clients would keep showing this host signed in.
@@ -165,21 +183,8 @@ export function installConnectorHost({
         runtime.parts.bots.notifyBotsChanged({ kinds: ['settings', 'bot'] })
       })
     )
-    runtime.parts.events.clientEvents.on(
-      (event) => {
-        if (event.type === 'automationsChanged' || event.type === 'reposChanged') {
-          webhooks.changed()
-        }
-        // A deleted bot, hook or automation leaves Composio triggers to remove.
-        if (event.type === 'automationsChanged') {
-          composio.soon()
-        }
-      },
-      { consumesTerminalSideEffects: false }
-    )
-    runtime.parts.bots.onBotsWritten(() => webhooks.botsWritten())
-    void webhooks.start()
   }
+  stops.push(startHostWebhooks(runtime, webhooks, composio))
   // Once the account's orgs are known, people saved before orgs had rows go in each of them.
   gitHubInstallations.onChange(() => {
     const ids = gitHubInstallations.ids()

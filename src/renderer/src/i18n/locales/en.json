@@ -458,6 +458,11 @@
       "startFailedDetail": "Nothing was deleted. Try again."
     },
     "workspaceChangeNotSaved": "Couldn't save the change. Try again.",
+    "drafts": {
+      "unsent": "Unsent draft",
+      "settingTitle": "Mark unsent drafts",
+      "settingDescription": "Show a pencil on chats with an unsent draft. A closed group shows it for the chats inside."
+    },
     "unified": {
       "show": "Show",
       "agentStatus": "Agent status",
@@ -2483,6 +2488,23 @@
       "inlineBlameKeywordGit": "git",
       "inlineBlameKeywordAuthor": "author",
       "inlineBlameKeywordAnnotation": "annotation",
+      "restartAtLogin": {
+        "label": "Restart service at login",
+        "description": "Starts this profile's server at login, without a window, so your phone, remote clients and bots can connect."
+      },
+      "openAtLogin": {
+        "label": "Open app at login",
+        "description": "Opens this app with a window when you log in, as Options > Open at Login in the Dock does."
+      },
+      "profileSetting": {
+        "error": "The setting did not change: {{message}}"
+      },
+      "profilePort": {
+        "label": "Port",
+        "description": "The saved port of this profile's server. The server uses it at its next start.",
+        "serverRuns": "Stop this profile's server to change its port.",
+        "error": "The port did not change: {{message}}"
+      },
       "defaultWorktreeHost": {
         "title": "Default host for new worktrees",
         "description": "Default host for new worktrees when the project is available there.",
@@ -4011,6 +4033,7 @@
     "selectAll": "Select All",
     "quitAndStopAllSessions": "Quit Completely...",
     "quitAndStopAllSessionsTooltip": "Also stops every terminal session, including running agents. Plain Quit keeps them running so Orca reattaches on next launch.",
+    "profileDockOpenWindow": "Open Window",
     "about": "About Orca",
     "cut": "Cut",
     "hide": "Hide Orca",
@@ -4027,7 +4050,24 @@
     "moveWorkspaceToNewWindow": "Move Workspace to New Window",
     "moveTabToNewWindow": "Move Tab to New Window",
     "moveBackToMainWindow": "Move to Main Window",
-    "windowTitleFormat": "{{title}} — Orca"
+    "windowTitleFormat": "{{title}} — Orca",
+    "profiles": "Profiles",
+    "profileManager": "Profile Manager…",
+    "profileOpen": "Open",
+    "profileBackground": "Background",
+    "profileDefault": "Default",
+    "profileThisApp": "This app",
+    "profileSwitchTo": "Switch to",
+    "profileNew": "New profile…"
+  },
+  "profileUpdate": {
+    "closeTitle": "Close the profile apps to update Orca?",
+    "closeDetail": "These profile apps run Orca and must close before the update: {{names}}. Each one asks, then stops its terminals and agents. They open again after the update.",
+    "closeAndUpdate": "Close Them and Update",
+    "later": "Later",
+    "restartTitle": "Restart to finish the Orca update?",
+    "restartDetail": "Orca {{installed}} is installed, but this app still runs {{running}}. A restart closes the window and opens it again. Terminals keep running. Chats that are working stop. They continue by themselves if “Resume running agents on restart” is on in Settings.",
+    "restartNow": "Restart Now"
   },
   "tray": {
     "openOrca": "Open Orca",
@@ -5058,11 +5098,13 @@
           "notOrcaLauncherScript": "{{path}} exists but is not an Orca launcher script.",
           "notOrcaSymlink": "{{path}} exists but is not an Orca symlink.",
           "olderLauncher": "{{path}} contains an older Orca launcher.",
+          "otherAppOwnsLink": "{{path}} belongs to another Orca app ({{app}}). Register replaces it. To switch back, register the CLI again in that app.",
           "platformUnsupported": "CLI registration is not implemented on this platform.",
           "readlinkPermissionDenied": "Orca does not have permission to inspect {{path}}. Check the path and its parent directory permissions, then try again.",
           "registeredAt": "Registered at {{path}}.",
           "registeredInDistroAt": "Registered in {{distro}} at {{path}}.",
           "registrationUnavailable": "CLI registration is unavailable on this build.",
+          "replacedOtherAppLink": "Replaced the {{path}} link to {{app}}. To switch back, register the CLI again in that app.",
           "unreadableSymlink": "{{path}} cannot be read. Register again to repair it.",
           "windowsLauncherMissing": "The Windows Orca CLI launcher is missing.",
           "windowsPathCheckFailed": "The Orca launcher exists, but Orca could not check your Windows user PATH.",
@@ -11972,7 +12014,7 @@
           "05f5c5ab50": "Agent needs input"
         },
         "OpenAiTranscriptionKeyDialog": {
-          "d246b2bdb3": "Local runtime keys are stored in ~/.orca using Electron encrypted storage when available.",
+          "d246b2bdb3": "Local runtime keys are stored in <path>{{root}}</path> using Electron encrypted storage when available.",
           "c3380e4ca5": "sk-...",
           "2f797018f0": "API key configured",
           "07ed3e512e": "Audio is sent to OpenAI only when an OpenAI speech model is selected.",
@@ -12548,7 +12590,7 @@
           "25b0004fbf": "Terminal active",
           "781cb74d22": "Runs from terminal panes.",
           "cb02e00202": "Terminal",
-          "d8c988dab4": "~/.orca/keybindings.json",
+          "d8c988dab4": "{{root}}/keybindings.json",
           "shortcutUnavailable": "Shortcut is no longer available.",
           "9a3a3ca03d": "Keyboard shortcuts",
           "errors": {
@@ -17263,7 +17305,9 @@
             "windows": "window percentage",
             "reset": "time until reset, e.g. 3h 15m",
             "resetAt": "reset clock time, e.g. 20:50",
+            "timePercent": "share of the window passed (Used) or left (Remaining), e.g. 35%",
             "optional": "dropped when a placeholder inside is empty",
+            "separator": "separator, shown only between two shown [ … ] groups",
             "namedUsagePools": "named usage pools, e.g. Antigravity and Cursor plan pools"
           }
         },
@@ -23440,6 +23484,10 @@
     }
   },
   "components": {
+    "localPathLink": {
+      "openFolder": "Open folder {{path}}",
+      "showFile": "Show {{path}} in its folder"
+    },
     "onboarding": {
       "wslHost": {
         "title": "Working in WSL?",
@@ -24104,14 +24152,21 @@
           "medium": "Med",
           "xhigh": "XHigh"
         },
+        "mentionThisHost": "This host",
         "imageUnavailable": "Preview unavailable",
+        "mentionChat": "Chat",
+        "mentionTerminal": "Terminal",
         "agents": "Agents",
         "recent": "Recent",
         "bots": "Bots",
+        "chatsAndTerminals": "Chats and terminals",
         "files": "Files",
         "skillPillLabel": "Skill: {{name}}",
         "filePillLabel": "File: {{name}}",
         "agentPillLabel": "Agent: {{name}}",
+        "chatPillLabel": "Chat: {{name}}",
+        "terminalPillLabel": "Terminal: {{name}}",
+        "quotePillLabel": "Quote: {{text}}",
         "backToBots": "Back to bots",
         "botChats": "Chats",
         "botChatsCount": "{{name}}'s chats, {{chatCount}}",
@@ -24126,6 +24181,9 @@
         "modelAndEffort": "Model and effort",
         "modelsLoading": "Loading models…",
         "signInForModels": "Sign in to see the models you can use.",
+        "chatCount_one": "{{count}} chat",
+        "chatCount_other": "{{count}} chats",
+        "chats": "Chats",
         "convertingImage": "Converting {{name}} to JPEG…",
         "imageConversionFailed": "Couldn't convert {{files}} to JPEG, so it attached as a file. The image may be damaged.",
         "conversionHoldsSend": "Send waits while {{name}} converts to JPEG.",
@@ -24264,6 +24322,17 @@
         "runLiveBrowser_one": "Using the browser {{count}} time",
         "runLivePlan_one": "Updating the plan {{count}} time",
         "openCurrentFile": "{{action}} (current version)"
+      },
+      "rawPanel": {
+        "hideReply": "Hide raw messages for this reply",
+        "image": "Image:",
+        "label": "Raw messages",
+        "sent": "Message to agent",
+        "shortened": "shortened by the host",
+        "showLess": "Show less",
+        "showMore": "Show more",
+        "showReply": "Show raw messages for this reply",
+        "toggle": "Show raw"
       },
       "providerFrame": {
         "byteCount_one": "{{count}} byte",
@@ -24650,6 +24719,8 @@
         "senderReplaced": "{{name}} is no longer running in its terminal; another agent is running there now. Open that terminal from the sidebar if you need it.",
         "senderAmbiguous": "Orca can't tell which terminal {{name}} is running in. Open it from the sidebar.",
         "senderNotRunning": "{{name}} is no longer running. Start a new agent from the sidebar to continue its work.",
+        "hostNotConnected": "{{name}} is on a host this window is not connected to.",
+        "hostUnconfirmed": "Orca can't confirm which computer {{name}} is on. Open it from the sidebar.",
         "unnamedSenderSubject": "An agent",
         "open": "Open {{name}}",
         "foldedCount": "{{count}} messages",
@@ -24759,6 +24830,7 @@
       "dismissDeliveryNotice": "Dismiss",
       "editDeliveryNotice": "Edit",
       "addSelectionToChat": "Add to Chat",
+      "quoteSourceMissing": "The source of this quote is not available.",
       "messageNotSent": "Message not sent",
       "userMessage": {
         "showFull": "Show full message",
@@ -25502,6 +25574,13 @@
         "questionUnconfirmedDetail": "Check the side chat before asking again. Your question is still in this chat.",
         "pendingSwitch": "Side chats use {{target}}. Switch back or send a regular message to change agents first."
       },
+      "remoteControl": {
+        "on": "Remote Control is on",
+        "failed": "Couldn't change Remote Control",
+        "turnOff": "Turn Off Remote Control",
+        "turnOn": "Turn On Remote Control",
+        "open": "Open in Claude"
+      },
       "urlRequest": {
         "title": "Sign-in requested",
         "open": "Open sign-in page",
@@ -25926,6 +26005,26 @@
         "sampleCall": "Sample call",
         "sampleNote": "Starts a real run",
         "send": "Send"
+      },
+      "botMove": {
+        "gone": "Bot deleted",
+        "moving": "Moving to {{computer}}",
+        "cancel": "Cancel move",
+        "move": "Move to {{computer}}",
+        "use": "Use {{channel}}",
+        "confirmed": "Confirmed: {{channel}}",
+        "moved": "Moved",
+        "heading": "Move to another computer",
+        "channelHeading": "How to carry {{bot}}",
+        "howToSsh": "SSH: turn on Remote Login (or sshd) on the computer that receives, and add the other computer’s key to it.",
+        "howToTailscale": "Tailscale: turn on file sending (Taildrop) on both computers.",
+        "howToFolder": "Shared folder: mount the same folder on both computers.",
+        "connectGoogle": "Set up Google",
+        "connectOther": "Open connectors",
+        "byHand": "Or copy the package yourself: Settings › Computer shows where it is and where it goes.",
+        "openComputer": "Open",
+        "carryBy": "Carry {{bot}} by {{channel}}: {{reason}}",
+        "alsoReady": "Also ready: {{channels}}."
       },
       "reply": {
         "showOriginal": "Show the original message",
@@ -26562,7 +26661,7 @@
         "usageLimitContinueUpdateFailed": "Couldn't update the setting on {{host}}.",
         "usageLimitContinueForcedBySwitching": "Always on while Switch accounts automatically is on.",
         "idleStopTitle": "Stop idle agents after",
-        "idleStopCopy": "Free memory until your next message restarts the agent. Choose Never for agents that work between turns.",
+        "idleStopCopy": "Free memory until your next message restarts the agent. For agents that work between turns, choose Never here and in the background setting below.",
         "idleStopSearchIdle": "idle",
         "idleStopSearchTimeout": "timeout",
         "idleStopSearchKeepAlive": "keep alive",
@@ -26578,6 +26677,10 @@
         "claudeArtifactToolSearchPublish": "publish",
         "claudeArtifactToolSearchTokens": "tokens",
         "idleStopNever": "Never",
+        "backgroundIdleStopTitle": "Stop idle background agents after",
+        "backgroundIdleStopCopy": "Ends the agent of a chat with no tab, such as a bot's background run or a worker, once it has been idle this long. Home Chats, and chats that are working or waiting on a reply, keep theirs. The chat stays, and the next message starts the agent again. Choose Never to use the setting above.",
+        "backgroundIdleStopSearchMemory": "memory",
+        "backgroundIdleStopSearchBackground": "background",
         "openedPullRequestsTitle": "Opened pull requests",
         "openedPullRequestsCopy": "List pull requests opened each turn with titles and line counts.",
         "openedPullRequestsSearchPr": "PR",
@@ -27161,6 +27264,15 @@
         "clearing": "Clearing…"
       },
       "agents": {
+        "claudeRemoteControl": {
+          "title": "Remote Control for new Claude chats",
+          "description": "Connect each new Claude chat to claude.ai and the Claude app, so you can follow and answer it from there.",
+          "search": {
+            "remote": "remote",
+            "phone": "phone",
+            "mobile": "mobile"
+          }
+        },
         "deleteHistoryWithWorkspace": {
           "updateFailed": "Couldn't update the setting on {{host}}.",
           "recommended": "Recommended",
@@ -27223,6 +27335,35 @@
       },
       "git": {
         "branchPrefixHostGitUsername": "Git username on {{host}}"
+      },
+      "localWebhooks": {
+        "loopback": "{{address}} (this computer only)",
+        "title": "Local webhooks",
+        "description": "Take webhook calls on a port of {{host}}, without an Orca account. When on, they replace Orca Cloud webhooks on {{host}}; make each webhook again to get its local URL.",
+        "enabled": "Local webhooks",
+        "on": "Enabled",
+        "off": "Disabled",
+        "interface": "Listen on interface",
+        "interfaceHelp": "The address the listener binds on {{host}}. A reverse proxy, NetBird or Tailscale can forward to it.",
+        "customOption": "{{address}} (custom)",
+        "addCustom": "Use another address…",
+        "customTitle": "Listen address",
+        "customDescription": "An IPv4 or IPv6 address of {{host}}.",
+        "customLabel": "Address",
+        "customHint": "Enter an IP address, without a port.",
+        "cancel": "Cancel",
+        "useAddress": "Use address",
+        "port": "Port",
+        "portHelp": "Its own port, apart from the server port, so only webhooks are reachable on it.",
+        "publicUrl": "Public URL",
+        "publicUrlHelp": "Optional: the URL senders reach the listener at, for Copy URL. Empty shows the local address.",
+        "urlPreview": "Webhook URLs: {{url}}",
+        "searchDescription": "Take webhook calls on a port of this computer, without an Orca account.",
+        "keywordWebhook": "webhook",
+        "keywordPort": "port",
+        "keywordNetbird": "netbird",
+        "keywordTailscale": "tailscale",
+        "publicUrlPlaceholder": "https://hooks.example.net"
       },
       "terminalThemes": {
         "serverDescription": "Terminal themes used by {{host}} for phones and headless terminals.",
@@ -30790,6 +30931,8 @@
     "title": "Quit Completely",
     "message": "Stop all terminal sessions and quit Orca?",
     "detail": "Orca closes every terminal tab and stops its session, including agents running in terminals, then quits. Plain Quit keeps them running so Orca reattaches on next launch. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.",
+    "serverMessage": "Stop all terminal sessions and this profile's server, and quit Orca?",
+    "serverDetail": "Orca closes every terminal tab and stops its session, including agents running in terminals, then stops this profile's background server, so your phone, remote clients and bots disconnect. Plain Quit only closes the windows and keeps both running. Terminal sessions on remote hosts may keep running there. Unsaved terminal work is lost, and the closed tabs don't come back on next launch. This can't be undone.",
     "failed": "Couldn't stop every terminal session, so Orca stayed open.",
     "stopping": "Stopping terminal sessions, then quitting…",
     "ok": "OK",
@@ -30882,6 +31025,7 @@
       "0fe8d02935": "Go back in browser",
       "2f207aa199": "Toggle word wrap",
       "e316152321": "Open settings",
+      "profileManager": "Open Profile Manager",
       "8a1982d598": "Force reload",
       "81bcb6ec24": "Open tasks",
       "67ce6cf5a0": "Reload browser page",
@@ -35369,7 +35513,6 @@
         "otherLabel": "Other answer",
         "otherToBox": "Shift+Enter answers in the comment box, to attach files",
         "sendOther": "Send answer",
-        "answered": "Answered",
         "answeredCount": "{{count}} of {{total}} answered",
         "answeredSkippedCount": "{{count}} answered, {{skipped}} skipped",
         "skip": "Skip",
@@ -35609,7 +35752,9 @@
       "chatStopped": "{{bot}} stopped in a direct chat in {{app}}",
       "webhookNeedsLook": "{{bot}}'s webhook needs a look",
       "webhookRefusals": "\"{{automation}}\" refused {{refused}} calls in the last 10 minutes. If you don't expect them, pause it.",
-      "webhookHourlyCap": "\"{{automation}}\" reached its {{limit}} runs an hour; more calls wait. To stop them, pause it."
+      "webhookHourlyCap": "\"{{automation}}\" reached its {{limit}} runs an hour; more calls wait. To stop them, pause it.",
+      "oldBotQuiet": "{{bot}} has been quiet for 7 days",
+      "oldBotDelete": "It hasn't answered a question since its move. Delete it if the new bot needs nothing more from it."
     },
     "tools": {
       "pasteInvalid": "The paste is invalid.",
@@ -35640,6 +35785,37 @@
         "forServer": "{{server}}: {{message}}"
       },
       "lostLogin": "Saved sign-in or key is missing"
+    },
+    "move": {
+      "title": "Move to another computer",
+      "foot": "The bot is made again on that computer with its soul, memory, skills, items and chats. This one stays as “{{name}} (old)” to answer its questions.",
+      "noServers": "No paired computer",
+      "noServersDetail": "Pair another Orca with this one to move the bot there.",
+      "to": "Move to",
+      "pick": "Pick a computer",
+      "notYet": "Not yet",
+      "ready": "Ready to move",
+      "move": "Move to {{computer}}",
+      "stepDone": "{{bot}} runs on {{computer}} now; this one only answers its questions.",
+      "stepChannel": "The two bots are choosing how to carry the package.",
+      "stepCarry": "Channel confirmed: {{channel}}. Next the old bot packs.",
+      "stepPackage": "The package is on its way; the new bot unpacks it on arrival.",
+      "movingTo": "Moving to {{computer}}",
+      "movingFrom": "Moving here from {{computer}}",
+      "underWayFoot": "To carry the package yourself, copy it from the old computer’s package folder to the new computer’s, then press Unpack there.",
+      "moved": "Moved",
+      "progress": "Step {{done}} of {{of}}",
+      "outbox": "Package folder",
+      "inbox": "Put the package in",
+      "actions": "Your hand on the move",
+      "oldActions": "{{bot}} on {{computer}} is the new bot.",
+      "newActions": "{{bot}} on {{computer}} answers questions.",
+      "pack": "Pack",
+      "unpack": "Unpack",
+      "keep": "Keep, no reminders",
+      "cancel": "Cancel move",
+      "checkAgain": "Check again",
+      "kept": "Kept"
     },
     "teamShare": {
       "addLabel": "Add people",
@@ -36265,6 +36441,69 @@
       "unavailable": "No pending decisions available.",
       "activity": "View activity",
       "loadFailed": "Could not load pending decisions."
+    },
+    "importFile": {
+      "menu": "From an exported file…",
+      "also": "Some of {{name}} was left out",
+      "previewTitle": "Import {{name}}?",
+      "title": "Import a bot from a file",
+      "previewDescription": "Its automations and Look Around arrive paused.",
+      "description": "Only import a file you made yourself. It can hold tools and scripts that the bot runs.",
+      "name": "Name",
+      "another": "Choose another…",
+      "key": "Key",
+      "keyNote": "Shown when the file was exported.",
+      "comesIn": "Comes in:",
+      "reading": "Reading the file.",
+      "importing": "Importing. A large bot takes a few minutes.",
+      "run": "Import",
+      "preview": "Preview",
+      "choose": "Choose file…",
+      "againDescription": "This file already made this bot here. Only its missing files are put back. Change the name to make another bot.",
+      "inFile": "In the file:"
+    },
+    "export": {
+      "doneTitle": "{{name}} is exported",
+      "title": "Export {{name}}",
+      "doneKey": "Copy the key now and keep it apart from the file.",
+      "doneOpen": "Anyone who has this file can read it.",
+      "description": "The bot stays here as it is.",
+      "what": "What to export",
+      "full": "Everything",
+      "fullNote": "All files, chats, items with their history, and automations.",
+      "plain": "The basics",
+      "plainNote": "Soul, memory, skills, tools, open items, automations and a Home Chat summary.",
+      "encrypt": "Encrypt the file with a key",
+      "openWarning": "Anyone with the file can read all chats and files, which can hold secrets.",
+      "working": "Exporting. A large bot takes a few minutes.",
+      "close": "Done",
+      "run": "Export to a folder…",
+      "key": "Key",
+      "copyKey": "Copy key",
+      "keyNote": "Orca keeps no copy. Without this key nobody can open the file, and it cannot be recovered later.",
+      "savedTo": "Saved to",
+      "carried": "In the file:",
+      "row": "Export to a file",
+      "rowOnHost": "Export it in Orca on {{host}}.",
+      "rowDetail": "A copy of this bot for another computer or a backup.",
+      "open": "Export…"
+    },
+    "file": {
+      "signInAgain": "Sign in again after the import ({{count}})",
+      "leftOut": "Left out ({{count}})",
+      "secretLines": "Lines that may hold a secret ({{count}})",
+      "files_one": "{{count}} file",
+      "files_other": "{{count}} files",
+      "chats_one": "{{count}} chat",
+      "chats_other": "{{count}} chats",
+      "openItems_one": "{{count}} open item",
+      "openItems_other": "{{count}} open items",
+      "closedItems_one": "{{count}} closed item",
+      "closedItems_other": "{{count}} closed items",
+      "automations_one": "{{count}} automation",
+      "automations_other": "{{count}} automations",
+      "tools_one": "{{count}} tool",
+      "tools_other": "{{count}} tools"
     },
     "offlineSkills": {
       "inWsl": "Skills not loaded from offline WSL projects: {{projects}}. To use them, copy their skill folders into {{bot}}'s own skills in its settings.",
@@ -36976,6 +37215,136 @@
       "groupRoom": "A group room's chat can't be deleted",
       "workerOwed": "An orchestration still waits on this chat",
       "home": "A managed agent's Home Chat can't be deleted"
+    }
+  },
+  "profileManager": {
+    "title": "Orca Profile Manager",
+    "macOnly": "Profiles are only on macOS.",
+    "heading": "Profiles",
+    "intro": "Run several Orca apps at the same time. Each profile is an independent Mac app with its own windows, Dock icon, notifications, sign-ins and chats.",
+    "list": "Your profiles",
+    "defaultThisApp": "Default · this app",
+    "open": "Open",
+    "show": "Show",
+    "quitCompletely": "Quit Completely...",
+    "startInBackground": "Start in background",
+    "more": "More actions for {{name}}",
+    "showInFinder": "Show in Finder",
+    "cli": {
+      "heading": "Command line",
+      "intro": "An orca command goes to the profile of the terminal it runs in. In any other terminal it goes to the default profile. Put --profile <id> before the command to pick another one.",
+      "serve": "orca serve runs one server per profile, on the profile's own port."
+    },
+    "state": {
+      "open": "Open",
+      "background": "Background",
+      "off": "Off"
+    },
+    "field": {
+      "name": "App name",
+      "nameNote": "Shown in the Dock, the menu bar and notifications.",
+      "id": "Profile id",
+      "idNote": "Made from the name. Use it as orca … --profile {{id}}. It does not change later.",
+      "idKept": "A data folder for \"{{id}}\" exists. The new profile uses that data.",
+      "port": "Server port",
+      "portNote": "This profile's server and remote devices use this port. Each profile has its own. Default: the next free port.",
+      "portServerRuns": "Stop this profile's server to change its port."
+    },
+    "portConfirm": {
+      "title": "Change the port to {{port}}?",
+      "note": "Paired servers will need to be re-paired.",
+      "confirm": "Change port"
+    },
+    "port": {
+      "saved": "Port {{port}}",
+      "running": "Running on {{port}}",
+      "runningOther": "Running on {{port}} (saved port {{saved}}). A server started with --port uses that port, not the saved port."
+    },
+    "new": {
+      "title": "New profile",
+      "intro": "Orca makes a new Mac app for this profile. It runs next to your other profiles, with its own windows, Dock icon, notifications, sign-ins and chats.",
+      "copySettings": "Copy settings from this app",
+      "create": "Create profile",
+      "defaultName": "Orca - New Profile",
+      "defaultNameNumbered": "Orca - New Profile {{n}}"
+    },
+    "edit": {
+      "button": "Edit",
+      "title": "Edit {{name}}",
+      "nameNote": "The id and the data stay. Quit the profile first.",
+      "save": "Save"
+    },
+    "remove": {
+      "button": "Remove profile…",
+      "title": "Remove {{name}}?",
+      "note": "Orca moves the app to the Trash. Quit the profile first.",
+      "keepData": "Keep data (a new profile with the id \"{{id}}\" gets it back)",
+      "confirm": "Remove profile"
+    },
+    "cancel": "Cancel",
+    "rule": {
+      "idPattern": "Use 1 to 32 letters, digits and -, with a letter or digit first.",
+      "idReserved": "The id \"{{id}}\" is reserved.",
+      "idTaken": "A profile with the id \"{{id}}\" exists.",
+      "nameChars": "Type a name without \"/\" or \":\", and with no \".\" or \"-\" first.",
+      "nameTaken": "A profile with the name \"{{name}}\" exists.",
+      "nameLong": "The profile name is too long: at most {{max}} bytes.",
+      "portRange": "The port must be 1024 to 65535: {{port}}",
+      "portClash": "The port {{port}} is inside the port range of the default app or of another profile.",
+      "portTaken": "Another profile saves the port {{port}}.",
+      "portDesktop": "Orca desktop apps also use the ports 6768 to 6799. A running desktop app can take this port first.",
+      "portNear": "The server of another Orca app can use the 31 ports after its own. It can take this port first."
+    },
+    "restartAtLogin": "Restart service at login",
+    "openAtLogin": "Open app at login (in its Settings)",
+    "defaultName": "Default",
+    "icon": {
+      "label": "Badge",
+      "base": "Base icon",
+      "baseClassic": "Classic",
+      "baseWatercolor": "Watercolor",
+      "baseBlue": "Blue",
+      "baseUpload": "Upload…",
+      "baseKept": "The uploaded image",
+      "modeNone": "No badge",
+      "apply": "Apply icon",
+      "applying": "Applying…",
+      "reset": "Reset",
+      "modeBadge": "Badge character",
+      "modeImage": "Badge image",
+      "badge": "Badge character",
+      "badgeNote": "Default: the first letter of the app name, or a number when another profile uses it. A letter or an emoji also works.",
+      "color": "Character color",
+      "colorDark": "Dark",
+      "colorRed": "Red",
+      "colorOrange": "Orange",
+      "colorGreen": "Green",
+      "colorBlue": "Blue",
+      "colorPurple": "Purple",
+      "colorCustom": "Custom color",
+      "chooseImage": "Choose a badge image…",
+      "imageNote": "PNG, JPEG, WebP, SVG or ICNS. Orca puts it in the corner.",
+      "style": "Badge style",
+      "styleRefMatch": "Page curl",
+      "styleRefMatchBigger": "Page curl, bigger",
+      "styleWhiteTile": "White tile",
+      "styleTintTile": "Tint tile",
+      "styleFrosted": "Frosted",
+      "styleRound": "Round",
+      "styleStamp": "Stamp",
+      "styleSticker": "Sticker",
+      "styleLiquidGlass": "Liquid glass",
+      "stylePageCurl": "Curled page",
+      "stylePageCurlSmall": "Curled page, small",
+      "styleGentleCurve": "Gentle curve",
+      "styleRolledCylinder": "Rolled",
+      "styleRoundPeel": "Round peel",
+      "previewAlt": "Preview of the icon",
+      "menuBarAlt": "Preview of the menu-bar icon",
+      "making": "Making the preview…",
+      "preview": "Preview",
+      "imageFiles": "Images",
+      "iconFiles": "Icons"
     }
   },
   "activityBar": {

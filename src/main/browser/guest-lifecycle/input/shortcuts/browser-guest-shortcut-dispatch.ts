@@ -20,6 +20,7 @@ import {
   shortcutProducesText,
   textInputOwnsComposition
 } from '../../../../../shared/keybindings/text-input-shortcut-policy'
+import { showProfileManager } from '../../../../app-profiles/profile-manager-window'
 
 export type ShouldForwardDictationShortcut = () => boolean
 export type IsMobileEmulatorEnabled = () => boolean
@@ -158,6 +159,10 @@ function sendOrcaAction(
   }
   if (action?.type === 'forceReload') {
     renderer.reloadIgnoringCache()
+    return true
+  }
+  if (action?.type === 'openProfileManager') {
+    void showProfileManager()
     return true
   }
   if (action?.type === 'openNewWorkspace') {

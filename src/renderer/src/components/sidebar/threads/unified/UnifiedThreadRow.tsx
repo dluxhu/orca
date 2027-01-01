@@ -3,6 +3,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { cn } from '@/lib/class-names'
 import { useShallow } from '@/store/shallow'
 import type { UnifiedSidebarView } from '#shared/settings/unified-sidebar-view'
+import { DraftPencil, DraftRow } from '../../drafts/SidebarDraftPencil'
 import { SnoozeWakeTime } from '../snooze/SnoozeWakeTime'
 import type { SidebarThread } from '../thread-record'
 import { OpenThreadMenuItems } from './OpenThreadMenuItems'
@@ -158,7 +159,14 @@ export function UnifiedThreadRow({
               'text-foreground/85 can-hover:group-hover/compact-agent-row:text-foreground group-has-[:focus-visible]/compact-agent-row:text-foreground group-data-[state=open]/thread-hover:text-foreground'
           )}
           {...threadRowPlaces({ ...facts, thread: shown, namesProject, view })}
-          marks={<ThreadRowMarks thread={shown} wslMark={wslMark} view={view} />}
+          marks={
+            <>
+              <DraftRow holds={(place) => place.pane === paneKey}>
+                <DraftPencil />
+              </DraftRow>
+              <ThreadRowMarks thread={shown} wslMark={wslMark} view={view} />
+            </>
+          }
           corner={
             <span className="flex h-5 min-w-0 items-center">
               {hasMenu && !closing ? (

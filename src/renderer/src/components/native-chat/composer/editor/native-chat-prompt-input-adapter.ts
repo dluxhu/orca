@@ -34,6 +34,7 @@ import {
   IMAGE_REFERENCE_NODE,
   openingPromptContent
 } from '@/store/native-chat/drafts/native-chat-prompt-document-text'
+import { replacePromptText } from './native-chat-quote-reparse'
 import {
   pillLeadingSideChatCommand,
   sideChatEnabled,
@@ -159,12 +160,14 @@ export function createNativeChatPromptInput({
       isNativeChatComposerEditorDisposed(editor)
         ? () => {}
         : textPositions.track(editor.state.doc, offset, changed),
-    insertAgentReferences: whenLive((references) => insertAgentReferences(editor, references)),
+    insertAgentReferences: (references, replace) =>
+      !isNativeChatComposerEditorDisposed(editor) &&
+      insertAgentReferences(editor, references, replace),
     // Pastes and dictation come through here; each undoes on its own.
     insertText: whenLive((text) =>
       pastePromptContent(
         editor.view,
-        editor.schema.nodeFromJSON(promptMentionContent(text, readMentionHost()))
+        editor.schema.nodeFromJSON(promptMentionContent(text, readMentionHost(), { literal: true }))
       )
     ),
     clearValueAndResetUndoHistory: whenLive(() => {
@@ -223,8 +226,7 @@ export function createNativeChatPromptInput({
         promptMentionContent(value.slice(start, value.length - end), readMentionHost())
       )
       editor.commands.command(({ tr }) => {
-        tr.replaceRange(from, to, new Slice(content.content, 1, 1))
-        tr.setMeta('preventUpdate', true)
+        replacePromptText(tr, from, to, new Slice(content.content, 1, 1))
         return true
       })
       resyncSourcePill(editor)

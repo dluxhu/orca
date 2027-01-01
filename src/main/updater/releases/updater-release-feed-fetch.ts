@@ -1,13 +1,16 @@
 import { getMainHttpClient } from '../../network/http-client'
-import { normalizeTagToVersion } from '#shared/updater/release-channel'
+import { APP_RELEASE_REPO, normalizeTagToVersion } from '#shared/updater/release-channel'
 import { compareVersions, isValidVersion } from './updater-fallback'
 import { raceWithAbort, type DatedReleaseTag } from './updater-release-delay'
 import { FETCH_TIMEOUT_MS } from './updater-release-readiness'
 
-const ATOM_FEED_URL = 'https://github.com/stablyai/orca/releases.atom'
+// Fork patch: the fork's releases (APP_RELEASE_REPO). Repo names allow only [A-Za-z0-9._-]: escape `.`.
+const ATOM_FEED_URL = `https://github.com/${APP_RELEASE_REPO}/releases.atom`
 // Atom includes stable and prerelease tags without channel filtering.
 const ENTRY_RE = /<entry>([\s\S]*?)<\/entry>/g
-const TAG_HREF_RE = /href="https:\/\/github\.com\/stablyai\/orca\/releases\/tag\/([^"]+)"/
+const TAG_HREF_RE = new RegExp(
+  `href="https://github\\.com/${APP_RELEASE_REPO.replaceAll('.', '\\.')}/releases/tag/([^"]+)"`
+)
 const ENTRY_UPDATED_RE = /<updated>([^<]+)<\/updated>/
 // Why: the feed is ~3 MB uncompressed and GitHub can take seconds to render it, so a total 5 s
 // deadline failed slow links mid-body (#55015). Waiting for headers and retries share one budget;
@@ -96,7 +99,8 @@ async function fetchReleaseFeedOnce(
 function parseReleaseFeed(body: string): DatedReleaseTag[] {
   const tags: DatedReleaseTag[] = []
   for (const entry of body.matchAll(ENTRY_RE)) {
-    const tag = entry[1].match(TAG_HREF_RE)?.[1]
+    // Fork patch: the feed writes the `+` of a fork tag as %2B.
+    const tag = decodeURIComponent(entry[1].match(TAG_HREF_RE)?.[1] ?? '')
     if (!tag) {
       continue
     }
