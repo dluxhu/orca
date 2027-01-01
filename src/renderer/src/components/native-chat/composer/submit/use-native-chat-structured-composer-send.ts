@@ -5,14 +5,11 @@ import {
   restoreNativeChatReplyTarget,
   settleNativeChatReplySend
 } from '@/store/native-chat/replies/native-chat-reply-target'
+import { shortenedQuotes } from './native-chat-send-quotes'
 import { addressNativeChatReply } from './native-chat-structured-composer-reply'
 import type { NativeChatPickerState } from '../pickers/use-native-chat-picker-state'
-import {
-  hasNativeChatStagedFiles,
-  hasRestoredNativeChatDraftPaths,
-  captureNativeChatStagedInput,
-  forgetRemovedNativeChatStagedFiles
-} from '@/store/native-chat/drafts/native-chat-draft-attachment-staging'
+// Fork patch: a namespace import, so the quote shortening fits under max-lines.
+import * as staging from '@/store/native-chat/drafts/native-chat-draft-attachment-staging'
 import { mayHoldAgentReferences } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import {
   promptHasInteractionModeSkill,
@@ -66,6 +63,8 @@ export type UseNativeChatStructuredComposerSendArgs = {
   clearSkillOrigin: () => void
   setDraft: (value: string) => void
   setCaret: (caret: number) => void
+  /** This chat's transcript; long quotes of its replies go to the agent shortened. */
+  recallSource?: Parameters<typeof shortenedQuotes>[1]
 }
 
 export type NativeChatStructuredComposerSend = (
@@ -85,7 +84,8 @@ export function useNativeChatStructuredComposerSend({
   classifySend,
   clearSkillOrigin,
   setDraft,
-  setCaret
+  setCaret,
+  recallSource
 }: UseNativeChatStructuredComposerSendArgs): NativeChatStructuredComposerSend {
   const pendingModeScopeRef = useRef<string | null>(null)
   const shownScopeRef = useRef(draftScopeKey)
@@ -165,7 +165,7 @@ export function useNativeChatStructuredComposerSend({
       // the agent's, such as /review) and a picked mode skill go without it, keeping it for the next
       // message: words that merely start like one, such as a path or $HOME, are a message.
       const quoted = addressNativeChatReply(structuredTransport, {
-        text,
+        text: shortenedQuotes(text, recallSource, hostCommand),
         target: pickedModeSkill ? null : readNativeChatReplyTarget(draftScopeKey),
         command: hostCommand || classifySend(text) === 'command',
         hasAttachments: attachments.length > 0,
@@ -192,10 +192,10 @@ export function useNativeChatStructuredComposerSend({
       const stagedInput =
         !hostCommand &&
         (!structuredTransport.attachmentStagingScope || structuredTransport.sessionPending) &&
-        (hasNativeChatStagedFiles(draftScopeKey) ||
+        (staging.hasNativeChatStagedFiles(draftScopeKey) ||
           (structuredTransport.runtimeEnvironmentId !== null &&
-            hasRestoredNativeChatDraftPaths(draftScopeKey)))
-          ? captureNativeChatStagedInput(draftScopeKey, { text, attachments })
+            staging.hasRestoredNativeChatDraftPaths(draftScopeKey)))
+          ? staging.captureNativeChatStagedInput(draftScopeKey, { text, attachments })
           : undefined
       let transferred = false
       const consume = () => {
@@ -302,7 +302,7 @@ export function useNativeChatStructuredComposerSend({
             revealsTranscript && (!hostCommand || isCurrent()) ? revealAdmitted : undefined
           )
           consume()
-          forgetRemovedNativeChatStagedFiles(currentDraftScope(draftScopeKey))
+          staging.forgetRemovedNativeChatStagedFiles(currentDraftScope(draftScopeKey))
           return true
         })
         .catch((error) => {
@@ -331,6 +331,7 @@ export function useNativeChatStructuredComposerSend({
       draftScopeKey,
       imageAttachments,
       isComposing,
+      recallSource,
       composingSubmissionRef,
       setCaret,
       setDraft,
