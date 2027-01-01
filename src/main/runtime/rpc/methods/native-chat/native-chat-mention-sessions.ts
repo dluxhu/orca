@@ -75,6 +75,7 @@ export const NATIVE_CHAT_MENTION_SESSION_METHODS = [
     name: NATIVE_CHAT_MENTION_SESSIONS_METHOD,
     permission: 'workspace',
     share: 'not-shared',
+    callers: { phone: 'refused', teammate: 'refused' },
     params: NativeChatMentionSessionsParams,
     handler: async (params, { runtime }) => {
       const userDataPath = getAppEnvironment().getPath('userData')
@@ -94,9 +95,9 @@ export const NATIVE_CHAT_MENTION_SESSION_METHODS = [
             )
           )
       const own: NativeChatMentionHost = {
-        ps: () => runtime.getWorktreePs(),
+        ps: () => runtime.parts.overview.getWorktreePs(),
         terminals: () =>
-          runtime.listTerminals(undefined, undefined, { includeVisualLayouts: false })
+          runtime.parts.queries.listTerminals(undefined, undefined, { includeVisualLayouts: false })
       }
       const saved = (await listEnvironments(userDataPath))
         .filter((environment) => !isGatedOffWslHost(environment))
