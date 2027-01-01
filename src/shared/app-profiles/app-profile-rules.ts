@@ -50,7 +50,7 @@ export function nextBadgeText(icons: readonly (AppProfileIcon | undefined)[]): s
 }
 
 /** The word "Orca" in any script; an apostrophe and a letter after it belong to the word. */
-const ORCA_WORD = /(?<![\p{L}\p{N}])orca(?![\p{L}\p{N}]|['’]\p{L})/giu
+const ORCA_WORD = /(?<![\p{L}\p{N}])orca(?![\p{L}\p{N}]|['\u2019]\p{L})/giu
 
 /**
  * The default badge of a profile name: its first letter or digit in upper case when no other
