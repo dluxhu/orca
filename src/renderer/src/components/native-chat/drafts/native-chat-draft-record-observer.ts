@@ -1,4 +1,4 @@
-import type { DraftRecord } from './native-chat-composer-draft-memory'
+import type { DraftRecord } from '../../../store/native-chat/drafts/native-chat-composer-draft-memory'
 
 type Observer = (scope: string, draft: DraftRecord | undefined) => void
 let observer: Observer | null = null

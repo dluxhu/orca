@@ -1,17 +1,17 @@
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { stubBots } from '../../../component-fixtures/fixture-bots'
-import { SidebarBotsSection } from '@/components/bots/SidebarBotsSection'
-import { BOT_FOLDER_KEY, notifyBotFolders } from '@/components/bots/bot-folder-preference'
-import { chat } from '@/components/bots/bot-sidebar-entry-fixture'
-import type { BotFolder } from '@/components/bots/bot-sidebar-folders'
+import { SidebarBotsSection } from '@/components/bots/sidebar/SidebarBotsSection'
+import { BOT_FOLDER_KEY, notifyBotFolders } from '@/components/bots/folders/bot-folder-preference'
+import { chat } from '@/components/bots/sidebar/rows/bot-sidebar-entry-fixture'
+import type { BotFolder } from '@/components/bots/folders/bot-sidebar-folders'
 import { ConfirmationDialogProvider } from '@/components/dismiss/confirmation/confirmation-dialog'
 import {
   clearDraftMemoryForTests,
   installNativeChatDraftRecord
-} from '@/components/native-chat/drafts/native-chat-composer-draft-memory'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-memory'
 import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
 import { mascotAvatar } from '#shared/bot-avatar'
-import { makeTestBot } from '#shared/bots/bot.test-fixture'
+import { makeTestBot } from '#shared/bots/core/bot.test-fixture'
 import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import type { HostHeaderRow } from '#shared/sidebar-list/hosts/host-section-rows'
 import { getLineageGroupKey } from '#shared/sidebar-list/sections/group-keys'

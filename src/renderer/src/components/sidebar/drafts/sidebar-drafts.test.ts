@@ -7,18 +7,18 @@ import { chatDraftHolds, createBotDraftHolds } from '@/components/bots/bot-draft
 import {
   clearDraftMemoryForTests,
   installNativeChatDraftRecord
-} from '@/components/native-chat/drafts/native-chat-composer-draft-memory'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-memory'
 import { makeFolderWorkspace } from '@/store/folder-workspaces/folder-workspace.test-fixture'
 import { useAppStore } from '@/store'
 import { getDefaultSettings } from '#shared/orca-profiles/constants'
-import { makeTestBot } from '#shared/bots/bot.test-fixture'
+import { makeTestBot } from '#shared/bots/core/bot.test-fixture'
 import type { RenderRow } from '../worktree-list/listing/render-row'
 import { DraftPencil, DraftRow } from './SidebarDraftPencil'
 import { findDraftHeaders } from './project-draft-headers'
 import type { DraftPlace } from './sidebar-draft-places'
 
 const showBotItem = vi.hoisted(() => vi.fn())
-vi.mock('@/components/bots/items/use-bot-items', () => ({
+vi.mock('@/components/bots/items/list/use-bot-items', () => ({
   botItemLastRead: () => null,
   showBotItem
 }))

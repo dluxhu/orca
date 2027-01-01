@@ -1,9 +1,9 @@
 // Which chat owns a task that has a draft. The draft names only its bot and task, so each such task
 // is read once, and again when its host says it changed.
 import { chatPaneKey } from '#shared/agent-session/view/structured-agent-session-projection'
-import { botItemsNoticeParts } from '#shared/bots/bot-items-notice-parts'
+import { botItemsNoticeParts } from '#shared/bots/items/bot-items-notice-parts'
 import { parseExecutionHostId } from '#shared/execution-host/execution-host'
-import { botItemLastRead, showBotItem } from '@/components/bots/items/use-bot-items'
+import { botItemLastRead, showBotItem } from '@/components/bots/items/list/use-bot-items'
 import type { BotRef } from '@/lib/bot-hosts'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { RuntimeRpcCallError } from '@/runtime/rpc/calls/runtime-rpc-result'

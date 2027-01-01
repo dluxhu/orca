@@ -11,13 +11,13 @@ import { useAppStore } from '@/store'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
 import { selectSidebarChildrenByParentIdentity } from '@/store/slices/worktrees/metadata/cross-store-lineage-parents'
 import { chatPaneKey } from '../../../../shared/agent-session/view/structured-agent-session-projection'
-import type { BotSidebarChatView } from '../../../../shared/bots/bot-sidebar-tree'
+import type { BotSidebarChatView } from '../../../../shared/bots/sidebar/bot-sidebar-tree'
 import type { Worktree } from '../../../../shared/worktree/types'
-import { findBotGroupRoom } from '../../../../shared/bots/bot-group'
+import { findBotGroupRoom } from '../../../../shared/bots/groups/bot-group'
 import { getWorktreeHostIdentity } from '../../../../shared/worktree/host-qualified-identity'
 import { folderWorkspaceKey } from '../../../../shared/workspace/identity/workspace-scope'
-import type { FolderRow } from './bot-sidebar-folders'
-import type { BotSidebarSelectionEntry as Entry } from './use-bot-sidebar-selection'
+import type { FolderRow } from './folders/bot-sidebar-folders'
+import type { BotSidebarSelectionEntry as Entry } from './sidebar/ordering/use-bot-sidebar-selection'
 
 type Holds = (place: DraftPlace) => boolean
 type Pinned = { folded: boolean; reached: readonly Entry[] }

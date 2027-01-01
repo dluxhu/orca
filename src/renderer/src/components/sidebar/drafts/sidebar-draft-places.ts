@@ -5,14 +5,14 @@ import {
   records,
   resolveNativeChatComposerDraftOwner,
   type DraftRecord
-} from '@/components/native-chat/drafts/native-chat-composer-draft-memory'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-memory'
 import {
   BOT_GROUP_DRAFT_SCOPE_PREFIX,
   isNativeChatEditDraft,
   parseDraftPane,
   pendingCreationId,
   structuredAgentSessionIdOfDraftScope
-} from '@/components/native-chat/drafts/native-chat-draft-scope'
+} from '@/store/native-chat/drafts/native-chat-draft-scope'
 import { chatPaneKey } from '#shared/agent-session/view/structured-agent-session-projection'
 import { createDraftItemChats } from './draft-item-chats'
 

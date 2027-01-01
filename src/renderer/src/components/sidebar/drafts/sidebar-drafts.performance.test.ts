@@ -6,7 +6,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import {
   clearDraftMemoryForTests,
   installNativeChatDraftRecord
-} from '@/components/native-chat/drafts/native-chat-composer-draft-memory'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-memory'
 import { useAppStore } from '@/store'
 import { getDefaultSettings } from '#shared/orca-profiles/constants'
 import { DraftPencil, DraftRow } from './SidebarDraftPencil'
