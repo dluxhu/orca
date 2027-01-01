@@ -52,7 +52,7 @@ export function sendResolvedWindowShortcutAction(
       mainWindow.webContents.send('ui:toggleQuickCommandsMenu')
       return
     case 'openNewWorkspace':
-      mainWindow.webContents.send('ui:openNewWorkspace')
+      mainWindow.webContents.send('ui:openNewWorkspace', action.startInChat)
       return
     case 'openWorkspaceBoard':
       mainWindow.webContents.send('ui:openWorkspaceBoard')

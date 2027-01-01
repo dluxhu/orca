@@ -1,162 +1,283 @@
-import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { existsSync } from 'node:fs'
+import {
+  chmodSync,
+  existsSync,
+  linkSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  unlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { tmpdir } from 'node:os'
-import { delimiter, join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { installServeService, uninstallServeService, type ServeServiceDeps } from './serve-service'
-import { rememberTerminalProfileServe } from './serve-terminal-profile'
-import { resolveServiceCommand } from '../runtime/app-launch/serve-app-launcher'
-import { serveSupervisorBrakePath } from '../runtime/serve/supervision/serve-supervisor-brake'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { RuntimeClientError } from '../runtime/connection/types'
+import { getPlatformUserDataPath } from '../runtime/profile/metadata'
+import {
+  isStockOrcaSystemdUnit,
+  ORCA_SYSTEMD_UNIT_MARKER_PREFIX
+} from '../runtime/serve/supervision/serve-service-unit'
+import {
+  readExistingSystemdUnit,
+  writeSystemdUnitSafely
+} from '../runtime/serve/supervision/serve-systemd-unit-file'
+import { installServeService, type ServeServiceDeps } from './serve-service'
 
-describe('orca serve service', () => {
-  let home: string
-  let bin: string
-  let calls: string[]
+const tempDirs: string[] = []
+afterEach(() => {
+  vi.unstubAllEnvs()
+  for (const dir of tempDirs.splice(0)) {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
-  beforeEach(async () => {
-    home = await mkdtemp(join(tmpdir(), 'orca-serve-service-'))
-    bin = join(home, 'bin')
-    await mkdir(bin)
-    await writeFile(join(bin, 'orca'), '#!/bin/sh\n')
-    await chmod(join(bin, 'orca'), 0o755)
-    await writeFile(join(bin, 'orca-ide'), '#!/bin/sh\n')
-    await chmod(join(bin, 'orca-ide'), 0o755)
-    calls = []
-  })
-
-  afterEach(async () => {
-    await rm(home, { recursive: true, force: true })
-  })
-
-  const deps = (platform: NodeJS.Platform): ServeServiceDeps => ({
-    platform,
+function setupLinuxService() {
+  const root = mkdtempSync(join(tmpdir(), 'orca-serve-service-'))
+  tempDirs.push(root)
+  const homeDir = join(root, 'home')
+  const configHome = join(homeDir, '.config')
+  vi.stubEnv('HOME', homeDir)
+  vi.stubEnv('USERPROFILE', homeDir)
+  vi.stubEnv('XDG_CONFIG_HOME', configHome)
+  const unitDir = join(configHome, 'systemd', 'user')
+  const userDataPath = getPlatformUserDataPath('linux', homeDir)
+  vi.stubEnv('ORCA_USER_DATA_PATH', userDataPath)
+  const servicePath = '/usr/local/bin:/usr/bin'
+  const command = join(root, 'bin', 'orca-ide')
+  mkdirSync(join(root, 'bin'), { recursive: true })
+  writeFileSync(command, '#!/bin/sh\n', { mode: 0o755 })
+  const calls: string[][] = []
+  const deps: ServeServiceDeps = {
+    platform: 'linux',
     env: {
-      PATH: ['/nonexistent', bin].join(delimiter),
-      ORCA_USER_DATA_PATH: join(home, 'profile'),
-      ELECTRON_RUN_AS_NODE: '1'
+      PATH: servicePath,
+      HOME: homeDir,
+      XDG_CONFIG_HOME: configHome,
+      ORCA_USER_DATA_PATH: userDataPath
     },
-    homeDir: home,
-    uid: 501,
+    homeDir,
+    uid: 1000,
     run: async (program, args) => {
-      const line = [program, ...args].join(' ')
-      calls.push(line)
+      calls.push([program, ...args])
+      if (program === 'busctl') {
+        return { code: 1, out: '' }
+      }
+      if (program === 'loginctl') {
+        return { code: 0, out: 'yes\n' }
+      }
       return { code: 0, out: '' }
     }
+  }
+  return {
+    root,
+    unitPath: join(unitDir, 'orca-serve.service'),
+    unitDir,
+    command,
+    userDataPath,
+    servicePath,
+    deps,
+    calls
+  }
+}
+
+describe('installServeService systemd unit protection', () => {
+  it('installs a hash-marked stock unit and allows reinstalling over stock or legacy stock units', async () => {
+    const { unitPath, command, userDataPath, servicePath, deps } = setupLinuxService()
+    const expected = { userDataPath, path: servicePath }
+
+    await installServeService({ command, dryRun: false }, deps)
+    const installed = readFileSync(unitPath, 'utf8')
+    expect(installed.startsWith(ORCA_SYSTEMD_UNIT_MARKER_PREFIX)).toBe(true)
+    expect(isStockOrcaSystemdUnit(installed, expected)).toBe(true)
+
+    // Pre-marker stock unit (including one before TasksMax=infinity) may be replaced without --force.
+    const body = installed.slice(installed.indexOf('\n') + 1)
+    const legacyStock = body.replace('TasksMax=infinity\n', '')
+    writeFileSync(unitPath, legacyStock)
+    expect(isStockOrcaSystemdUnit(legacyStock, expected)).toBe(true)
+
+    await installServeService({ command, port: '6769', bind: 'localhost', dryRun: false }, deps)
+    const updated = readFileSync(unitPath, 'utf8')
+    expect(updated).toContain('--port 6769 --bind 127.0.0.1')
+    expect(updated.startsWith(ORCA_SYSTEMD_UNIT_MARKER_PREFIX)).toBe(true)
+
+    const canonicalLegacyWithBindAndPort = updated.slice(updated.indexOf('\n') + 1)
+    expect(isStockOrcaSystemdUnit(canonicalLegacyWithBindAndPort, expected)).toBe(true)
   })
 
-  it('installs and loads a LaunchAgent, clearing an old give-up', async () => {
-    await mkdir(join(home, 'profile'))
-    await writeFile(serveSupervisorBrakePath(join(home, 'profile')), '{}')
-    const result = await installServeService({ command: null, dryRun: false }, deps('darwin'))
-    const unitPath = String(result.unitPath)
-    expect(await readFile(unitPath, 'utf8')).toContain(`<string>${join(bin, 'orca')}</string>`)
-    expect(calls).toEqual([
-      expect.stringMatching(/^launchctl bootout gui\/501\/com\.stablyai\.orca\.serve\./),
-      `launchctl bootstrap gui/501 ${unitPath}`
-    ])
-    expect(existsSync(serveSupervisorBrakePath(join(home, 'profile')))).toBe(false)
-  })
+  it('refuses in-place edits on marked and legacy units without --force, and overwrites with --force', async () => {
+    const { unitPath, command, userDataPath, servicePath, deps, calls } = setupLinuxService()
+    const expected = { userDataPath, path: servicePath }
+    await installServeService({ command, dryRun: false }, deps)
+    const stockMarked = readFileSync(unitPath, 'utf8')
+    const stockLegacy = stockMarked.slice(stockMarked.indexOf('\n') + 1)
 
-  it("gives an app profile's LaunchAgent the caller's HOME and agent folders", async () => {
-    // launchd starts a unit with the login HOME; without these the server writes the shared configs.
-    const profile = join(home, 'profile')
-    await mkdir(profile)
-    const d = deps('darwin')
-    d.env = { ...d.env, HOME: join(home, 'test-home'), CODEX_HOME: join(home, 'codex'), USER: 'u' }
-    const plain = String((await installServeService({ command: null, dryRun: true }, d)).content)
-    expect(plain).not.toContain('<key>HOME</key>')
-    await writeFile(join(profile, 'orca-app-profile.json'), '{"id":"work"}')
-    const unit = String((await installServeService({ command: null, dryRun: true }, d)).content)
-    expect(unit).toContain(`<key>HOME</key>\n    <string>${join(home, 'test-home')}</string>`)
-    expect(unit).toContain(`<key>CODEX_HOME</key>\n    <string>${join(home, 'codex')}</string>`)
-    expect(unit).not.toContain('<key>USER</key>')
-    // The profile's own folders, as the CLI set them for its target.
-    d.env = { ...d.env, ORCA_HOME_DIR: join(profile, 'orca-home') }
-    const withHomes = String(
-      (await installServeService({ command: null, dryRun: true }, d)).content
-    )
-    expect(withHomes).toContain(
-      `<key>ORCA_HOME_DIR</key>\n    <string>${join(profile, 'orca-home')}</string>`
-    )
-  })
+    const edits: [string, (unit: string) => string][] = [
+      [
+        'extra Environment line',
+        (u) =>
+          u.replace(
+            'Restart=on-failure\n',
+            'Environment=ORCA_TERMINAL_MEMORY_MAX=16G\nRestart=on-failure\n'
+          )
+      ],
+      ['ExecStart=- prefix', (u) => u.replace(`ExecStart=${command}`, `ExecStart=-${command}`)],
+      [
+        'modified ORCA_USER_DATA_PATH',
+        (u) =>
+          u.replace(`ORCA_USER_DATA_PATH=${userDataPath}`, 'ORCA_USER_DATA_PATH=/srv/orca-profile')
+      ],
+      [
+        'prepended PATH',
+        (u) => u.replace(`PATH=${servicePath}`, `PATH=/custom/bin:${servicePath}`)
+      ],
+      [
+        'bare ExecStart wrapper',
+        (u) => u.replace(`ExecStart=${command}`, 'ExecStart=orca-wrapper')
+      ],
+      [
+        'non-canonical --bind localhost',
+        (u) =>
+          u.replace(
+            'serve --supervise --no-pairing\n',
+            'serve --supervise --no-pairing --bind localhost\n'
+          )
+      ],
+      [
+        'invalid --bind example.com',
+        (u) =>
+          u.replace(
+            'serve --supervise --no-pairing\n',
+            'serve --supervise --no-pairing --bind example.com\n'
+          )
+      ],
+      [
+        'out-of-range --port 70000',
+        (u) =>
+          u.replace(
+            'serve --supervise --no-pairing\n',
+            'serve --supervise --no-pairing --port 70000\n'
+          )
+      ]
+    ]
 
-  it("lists an app profile's LaunchAgent under the profile app in Login Items (fork)", async () => {
-    const profile = join(home, 'profile')
-    await mkdir(profile)
-    const d = deps('darwin')
-    const plain = String((await installServeService({ command: null, dryRun: true }, d)).content)
-    expect(plain).not.toContain('AssociatedBundleIdentifiers')
-    await writeFile(join(profile, 'orca-app-profile.json'), '{"id":"work"}')
-    // The registry is next to the profile's userData folder.
-    await writeFile(
-      join(home, 'profiles.json'),
-      JSON.stringify({
-        version: 1,
-        profiles: [{ id: 'work', bundleId: 'com.example.profile.work' }]
-      })
-    )
-    const unit = String((await installServeService({ command: null, dryRun: true }, d)).content)
-    expect(unit).toContain(
-      '<key>AssociatedBundleIdentifiers</key>\n  <array>\n    <string>com.example.profile.work</string>\n  </array>'
-    )
-  })
+    for (const [label, mutate] of edits) {
+      for (const base of [stockMarked, stockLegacy]) {
+        calls.length = 0
+        const edited = mutate(base)
+        expect(isStockOrcaSystemdUnit(edited, expected), label).toBe(false)
+        writeFileSync(unitPath, edited)
 
-  it('a terminal serve of a profile writes its login job (fork)', async () => {
-    const d = deps('darwin')
-    await mkdir(join(home, 'profile'), { recursive: true })
-    await writeFile(join(home, 'profile', 'orca-app-profile.json'), JSON.stringify({ id: 'work' }))
-    await rememberTerminalProfileServe({ port: '6900', bind: null, refusePublic: true }, d)
-    const unit = join(home, 'Library', 'LaunchAgents')
-    const [plist] = await import('node:fs/promises').then((fs) => fs.readdir(unit))
-    const content = await readFile(join(unit, plist), 'utf8')
-    expect(content).toContain('<string>6900</string>')
-    expect(content).toContain('<string>--refuse-public</string>')
-    // Written, not started.
-    expect(calls).toEqual([])
-    // Only "Restart service at login": Quit never stops a profile's serve.
-    expect(existsSync(join(home, 'profile', 'keep-running-in-background'))).toBe(false)
-  })
+        let err: unknown
+        try {
+          await installServeService({ command, dryRun: false }, deps)
+        } catch (error) {
+          err = error
+        }
+        expect(err, label).toBeInstanceOf(RuntimeClientError)
+        if (!(err instanceof RuntimeClientError)) {
+          throw new Error(`Expected RuntimeClientError for ${label}`)
+        }
+        expect(err.code, label).toBe('service_unit_customized')
+        expect(err.message, label).toMatch(/override\.conf.*--force/s)
+        expect(readFileSync(unitPath, 'utf8'), label).toBe(edited)
+        expect(
+          calls.some((call) => call.includes('restart')),
+          label
+        ).toBe(false)
+      }
+    }
 
-  it('a terminal serve of the default app changes nothing (fork)', async () => {
-    await rememberTerminalProfileServe({ port: null }, deps('darwin'))
-    expect(existsSync(join(home, 'Library', 'LaunchAgents'))).toBe(false)
-    expect(existsSync(join(home, 'profile', 'keep-running-in-background'))).toBe(false)
-  })
-
-  it('changes only the LaunchAgent file with --no-start and --keep-running (fork)', async () => {
-    const d = deps('darwin')
-    const result = await installServeService({ command: null, dryRun: false, start: false }, d)
-    await expect(uninstallServeService(d, { keepRunning: true })).resolves.toMatchObject({
-      removed: true
+    const unmanaged = '[Unit]\nDescription=Custom Orca\n[Service]\nExecStart=/opt/orca-ide serve\n'
+    writeFileSync(unitPath, unmanaged)
+    await expect(installServeService({ command, dryRun: false }, deps)).rejects.toMatchObject({
+      code: 'service_unit_customized'
     })
-    expect(existsSync(String(result.unitPath))).toBe(false)
-    // No launchctl step: a running server keeps running, a stopped one stays stopped.
-    expect(calls).toEqual([])
-    // No copy of the unit anywhere: the one-off job without a login item is gone.
-    expect(existsSync(join(home, 'profile', 'serve-service-unit.plist'))).toBe(false)
+    expect(readFileSync(unitPath, 'utf8')).toBe(unmanaged)
+
+    await installServeService({ command, force: true, dryRun: false }, deps)
+    expect(readFileSync(unitPath, 'utf8')).toContain(ORCA_SYSTEMD_UNIT_MARKER_PREFIX)
+    expect(calls.some((call) => call.includes('restart'))).toBe(true)
   })
 
-  it('skips a profile launcher and refuses a bare Linux orca', async () => {
-    const scoped = join(home, 'profile', 'cli', 'bin')
-    await mkdir(scoped, { recursive: true })
-    await writeFile(join(scoped, 'orca'), '#!/bin/sh\n')
-    await chmod(join(scoped, 'orca'), 0o755)
-    expect(
-      resolveServiceCommand(null, {
-        platform: 'darwin',
-        env: { PATH: [scoped, bin].join(delimiter), ORCA_USER_DATA_PATH: join(home, 'profile') }
-      })
-    ).toBe(join(bin, 'orca'))
-    // Linux takes only orca-ide, never a bare `orca` (often the screen reader).
-    const onlyOrca = join(home, 'only-orca')
-    await mkdir(onlyOrca)
-    await writeFile(join(onlyOrca, 'orca'), '#!/bin/sh\n')
-    await chmod(join(onlyOrca, 'orca'), 0o755)
-    expect(() =>
-      resolveServiceCommand(null, {
-        platform: 'linux',
-        env: { PATH: onlyOrca, ORCA_USER_DATA_PATH: join(home, 'profile') }
-      })
-    ).toThrow(/PATH/)
+  it('refuses symlinked units without --force and never overwrites or creates symlink targets even with --force', async () => {
+    const { root, unitPath, unitDir, command, deps, calls } = setupLinuxService()
+    await installServeService({ command, dryRun: false }, deps)
+    const stockContent = readFileSync(unitPath, 'utf8')
+    unlinkSync(unitPath)
+
+    // Symlink pointing to an external copy of a stock unit in dotfiles.
+    const dotfilesTarget = join(root, 'dotfiles-orca-serve.service')
+    writeFileSync(dotfilesTarget, stockContent)
+    mkdirSync(unitDir, { recursive: true })
+    symlinkSync(dotfilesTarget, unitPath)
+    calls.length = 0
+
+    await expect(installServeService({ command, dryRun: false }, deps)).rejects.toMatchObject({
+      code: 'service_unit_customized'
+    })
+    expect(lstatSync(unitPath).isSymbolicLink()).toBe(true)
+    expect(readFileSync(dotfilesTarget, 'utf8')).toBe(stockContent)
+    expect(calls.some((call) => call.includes('restart'))).toBe(false)
+
+    // With --force, only the unit entry itself is atomically replaced; the symlink target stays intact.
+    await installServeService({ command, port: '7001', force: true, dryRun: false }, deps)
+    expect(lstatSync(unitPath).isSymbolicLink()).toBe(false)
+    expect(lstatSync(unitPath).isFile()).toBe(true)
+    expect(readFileSync(unitPath, 'utf8')).toContain('--port 7001')
+    expect(readFileSync(dotfilesTarget, 'utf8')).toBe(stockContent)
+
+    // Dangling symlink must neither be followed nor have its target created.
+    unlinkSync(unitPath)
+    const danglingTarget = join(root, 'dangling-target.service')
+    symlinkSync(danglingTarget, unitPath)
+    await expect(installServeService({ command, dryRun: false }, deps)).rejects.toMatchObject({
+      code: 'service_unit_customized'
+    })
+    expect(existsSync(danglingTarget)).toBe(false)
+
+    await installServeService({ command, force: true, dryRun: false }, deps)
+    expect(existsSync(danglingTarget)).toBe(false)
+    expect(lstatSync(unitPath).isFile()).toBe(true)
+
+    // Hard-linked regular unit is atomically replaced without truncating its sibling link, and mode is preserved.
+    chmodSync(unitPath, 0o640)
+    const beforeContent = readFileSync(unitPath, 'utf8')
+    const hardLink = join(root, 'sibling-hardlink.service')
+    linkSync(unitPath, hardLink)
+    await installServeService({ command, port: '7002', dryRun: false }, deps)
+    expect(readFileSync(hardLink, 'utf8')).toBe(beforeContent)
+    expect(readFileSync(unitPath, 'utf8')).toContain('--port 7002')
+    expect(lstatSync(unitPath).mode & 0o777).toBe(0o640)
+  })
+
+  it('refuses replacing a regular unit when its mode changes between snapshot and commit', async () => {
+    const { unitPath, unitDir, command, deps } = setupLinuxService()
+    await installServeService({ command, dryRun: false }, deps)
+    chmodSync(unitPath, 0o644)
+    const originalContent = readFileSync(unitPath, 'utf8')
+    const snapshot = readExistingSystemdUnit(unitPath)
+    expect(snapshot.kind).toBe('regular')
+
+    chmodSync(unitPath, 0o600)
+
+    let err: unknown
+    try {
+      writeSystemdUnitSafely(unitPath, `${originalContent}# updated\n`, snapshot, false)
+    } catch (error) {
+      err = error
+    }
+    expect(err).toBeInstanceOf(RuntimeClientError)
+    if (!(err instanceof RuntimeClientError)) {
+      throw new Error('Expected RuntimeClientError on concurrent chmod')
+    }
+    expect(err.code).toBe('service_unit_customized')
+    expect(lstatSync(unitPath).mode & 0o777).toBe(0o600)
+    expect(readFileSync(unitPath, 'utf8')).toBe(originalContent)
+    expect(readdirSync(unitDir)).toEqual(['orca-serve.service'])
   })
 })

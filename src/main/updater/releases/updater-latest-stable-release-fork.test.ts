@@ -70,6 +70,28 @@ describe('fork latest stable release', () => {
     expect(await fetchLatestStableReleaseTag('1.4.259-dlux.7')).toEqual({ tag: 'v1.4.259-dlux.8' })
   })
 
+  it.each(['1.4.323-dlux.4', '1.4.329+dlux.1'])(
+    'finds a `+dlux.N` release in both GitHub feeds from %s',
+    async (installed) => {
+      respond('v1.4.329+dlux.2')
+      const answer = netFetchMock.getMockImplementation()
+      // GitHub writes the tag as it is in the redirect, and with %2B in the Atom feed.
+      const entry = `<entry><updated>2027-01-01T00:00:00Z</updated><link href="${RELEASES}/tag/v1.4.329%2Bdlux.2"/></entry>`
+      netFetchMock.mockImplementation((url: string, init?: { method?: string }) =>
+        url.endsWith('/releases.atom')
+          ? Promise.resolve(new Response(entry, { status: 200 }))
+          : answer?.(url, init)
+      )
+      const { fetchLatestStableReleaseTag } = await import('./updater-latest-stable-release')
+      const { fetchNewerReleaseTagsWithReadiness } = await import('./updater-prerelease-feed')
+
+      expect(await fetchLatestStableReleaseTag(installed)).toEqual({ tag: 'v1.4.329+dlux.2' })
+      expect(
+        await fetchNewerReleaseTagsWithReadiness(installed, 1, { includePrerelease: false })
+      ).toMatchObject({ state: 'ready', tags: ['v1.4.329+dlux.2'] })
+    }
+  )
+
   it('refuses a nightly from /releases/latest', async () => {
     respond(NIGHTLY)
     const { fetchLatestStableReleaseTag } = await import('./updater-latest-stable-release')

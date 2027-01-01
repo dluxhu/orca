@@ -85,7 +85,8 @@ function main() {
     outDir: join(root, 'out'),
     upstreamResources,
     upstreamVersion,
-    version: JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version
+    // A release tree has the fork version, <base>+dlux.<N>.
+    version: JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version.split('+')[0]
   })
   process.stdout.write(`[graft-orcad-template-targets] ok: grafted ${grafted.join(', ')}\n`)
 }
