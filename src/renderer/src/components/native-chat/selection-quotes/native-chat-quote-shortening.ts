@@ -1,4 +1,7 @@
-import { promptTextContent, QUOTE_NODE } from '../composer/editor/native-chat-prompt-document-text'
+import {
+  promptTextContent,
+  QUOTE_NODE
+} from '../../../store/native-chat/drafts/native-chat-prompt-document-text'
 import { quotedText } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import {
   nativeChatQuoteSource,
@@ -13,7 +16,6 @@ import { unified } from 'unified'
 import remarkParse from 'remark-parse'
 import remarkGfm from 'remark-gfm'
 import { withoutListMarkers } from './native-chat-quote-highlight'
-import { getCodeFenceLanguageLabel } from '../markdown/code/code-fence-language-label'
 
 const EDGE = 80
 // A first or last sentence shorter than this ("E.g.") says too little: the edge is cut instead.
@@ -77,7 +79,6 @@ const isContextBoundary = (message: NativeChatMessage): boolean =>
 type MarkdownNode = {
   type: string
   value?: string
-  lang?: string | null
   children?: MarkdownNode[]
 }
 
@@ -85,17 +86,14 @@ const markdown = unified().use(remarkParse).use(remarkGfm)
 
 /**
  * The text of a reply as the chat draws it, which is the text a quote of it has: no Markdown
- * marks, list numbers or link targets, and each code block after its language label.
+ * marks, list numbers or link targets.
  */
 function drawnText(node: MarkdownNode): string {
-  if (node.type === 'code') {
-    return `${node.lang ? getCodeFenceLanguageLabel(node.lang) : ''}${node.value ?? ''}`
-  }
   return node.value ?? (node.children ?? []).map(drawnText).join('')
 }
 
-// A selection has line breaks between blocks that the drawn text has not.
-const bare = (text: string): string => text.replace(/\s/g, '')
+// A selection has line breaks between blocks, and fences around code, that the drawn text has not.
+const bare = (text: string): string => text.replace(/\s|`{3,}/g, '')
 
 /**
  * Who wrote the message `messageId` with the quote in it, while the agent still has it; null

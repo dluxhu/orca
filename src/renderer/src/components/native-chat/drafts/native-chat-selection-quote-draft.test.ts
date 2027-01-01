@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createMemoryNativeChatComposerDraftStorage } from './native-chat-composer-draft-storage'
+import { createMemoryNativeChatComposerDraftStorage } from '../../../store/native-chat/drafts/native-chat-composer-draft-storage'
 
 let storage = createMemoryNativeChatComposerDraftStorage()
 const cleanups: (() => void)[] = []
@@ -8,12 +8,14 @@ const cleanups: (() => void)[] = []
 /** A fresh renderer over the same saved drafts. */
 async function renderer(hydrate: boolean) {
   vi.resetModules()
-  const storageModule = await import('./native-chat-composer-draft-storage')
+  const storageModule =
+    await import('../../../store/native-chat/drafts/native-chat-composer-draft-storage')
   storageModule.setNativeChatComposerDraftStorageForTests(storage)
-  const store = await import('./native-chat-composer-draft-store')
-  const load = await import('./native-chat-composer-draft-load')
-  const persistence = await import('./native-chat-composer-draft-persistence')
-  const reset = await import('./native-chat-draft-reset')
+  const store = await import('../../../store/native-chat/drafts/native-chat-composer-draft-store')
+  const load = await import('../../../store/native-chat/drafts/native-chat-composer-draft-load')
+  const persistence =
+    await import('../../../store/native-chat/drafts/native-chat-composer-draft-persistence')
+  const reset = await import('../../../store/native-chat/drafts/native-chat-draft-reset')
   const quotes = await import('./native-chat-selection-quote-draft')
   cleanups.push(() => reset.clearNativeChatComposerDraftsForTests())
   if (hydrate) {

@@ -3,7 +3,7 @@ import '@testing-library/jest-dom/vitest'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-vi.mock('@/components/native-chat/telemetry/native-chat-telemetry', () => ({
+vi.mock('@/lib/agent-session/telemetry/native-chat-telemetry', () => ({
   emitNativeChatMessageSent: vi.fn()
 }))
 vi.mock('@/lib/syntax-highlighting/oniguruma', async () => ({
@@ -24,7 +24,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { TranslationScopeProvider } from '@/i18n/translation-scope-provider'
 import { MessageRow } from '../../messages/rows/NativeChatMessageRow'
 import { NativeChatMarkdown } from '../../markdown/NativeChatMarkdown'
-import { clearNativeChatComposerDraftsForTests } from '../../drafts/native-chat-draft-reset'
+import { clearNativeChatComposerDraftsForTests } from '../../../../store/native-chat/drafts/native-chat-draft-reset'
 import {
   formatNativeChatQuote,
   quotedText,
@@ -281,7 +281,11 @@ function drawnQuote(markdown: string): string {
 }
 
 it.each([
-  ['a code block', `Run this:\n\n\`\`\`ts\nconst answer = 42\n\`\`\`\n\n${FILLER}`, 'TypeScript'],
+  [
+    'a code block',
+    `Run this:\n\n\`\`\`ts\nconst answer = 42\n\`\`\`\n\n${FILLER}`,
+    '```\nconst answer = 42\n```'
+  ],
   ['a numbered list', `Steps:\n\n1. Open the file.\n2. Save it.\n\n${FILLER}`, 'Save it.'],
   ['a link', `Read [the guide](https://example.com/guide) first.\n\n${FILLER}`, 'the guide']
 ])('sends a drawn quote of a recent reply with %s shortened', async (_name, markdown, part) => {

@@ -6,7 +6,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useTranslate } from '@/i18n/use-translate'
 import { openDetectedFilePath } from '@/components/terminal-pane/links/files/terminal-file-open-routing'
 import { openLinkedFileInEditor } from '@/components/terminal-pane/links/files/terminal-file-link-editor-open'
-import { isHtmlFilePath } from '@/components/terminal-pane/links/files/local-html-file-destinations'
+import { isHtmlFilePath } from '@/lib/files/open/local-html-file-destinations'
 import { relativePathInsideRoot } from '../../../../../shared/file-access/cross-platform-path'
 import type { NativeChatFileLinkContext } from '../links/actions/native-chat-file-link-context'
 import { resolveNativeChatFileLink } from '../links/actions/native-chat-file-link'
