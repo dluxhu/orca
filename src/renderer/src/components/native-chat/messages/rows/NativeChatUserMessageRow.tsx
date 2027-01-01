@@ -118,6 +118,7 @@ function PendingUserBubbleContent({
       onRefolded={onRefolded}
       prose={prose}
       replyQuote={replyQuote ? <NativeChatReplyQuoteChip quote={replyQuote} /> : null}
+      quoteChips
     />
   ) : (
     <NativeChatImageAttachments
@@ -263,6 +264,7 @@ export function NativeChatUserMessageRow({
               onRefolded={onRefolded}
               prose={prose}
               replyQuote={replyQuote ? <NativeChatReplyQuoteChip quote={replyQuote} /> : null}
+              quoteChips
             />
           ) : (
             <NativeChatImageAttachments

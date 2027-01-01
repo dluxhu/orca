@@ -11,6 +11,7 @@ import {
 } from '../../media/text/NativeChatTextAttachments'
 import { NativeChatUserMessageFold } from './NativeChatUserMessageFold'
 import type { SentAgentMention } from '#shared/orchestration/mailbox/orchestration-agent-reference'
+import { nativeChatQuoteSourceProps } from '#shared/native-chat/input/quotes/native-chat-quote-selection'
 import { nativeChatAttachmentPaths } from '#shared/native-chat/attachments/native-chat-text-attachment-references'
 import { isAgentInlineImagePath } from '#shared/native-chat/input/composer/agent-inline-image-types'
 
@@ -27,7 +28,8 @@ export function NativeChatUserMessageBody({
   structuredAttachments = false,
   runtimeContext,
   stagedScope,
-  onRefolded
+  onRefolded,
+  quoteChips = false
 }: {
   messageId: string
   prose?: NativeChatBlock[]
@@ -41,6 +43,8 @@ export function NativeChatUserMessageBody({
   runtimeContext?: RuntimeFileOperationArgs | null
   stagedScope?: string | null
   onRefolded?: () => void
+  /** A chat message: "Add to chat" quotes show as chips, and a selection can quote it. */
+  quoteChips?: boolean
 }): React.JSX.Element {
   const content = drawnMarkdown ?? markdown
   // A launch prompt is text only, so its images arrive as `@` paths.
@@ -109,11 +113,13 @@ export function NativeChatUserMessageBody({
               content={text}
               imageCount={imageCount && text.includes('[Image #') ? imageCount : 0}
               variant="document"
+              quoteChips={quoteChips}
               slackMentions={drawnMarkdown !== undefined}
               agentMentions={agentMentions}
               className="text-sm"
               renderCodeBlock={NativeChatCodeBlock}
               linkifyFilePaths={text.length <= MAX_PATH_LINK_TEXT_LENGTH}
+              {...(quoteChips ? nativeChatQuoteSourceProps(messageId) : {})}
             />
           )}
         />

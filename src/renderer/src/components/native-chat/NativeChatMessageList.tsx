@@ -1,3 +1,4 @@
+import { NativeChatQuotes, useExpandFoldedItem } from './NativeChatQuotes'
 import type { NativeChatMessageListProps } from './native-chat-message-list-props'
 import { NativeChatNeedsYouIsland } from './bot-items/NativeChatNeedsYouIsland'
 import { NativeChatTranscriptViewport } from './NativeChatTranscriptViewport'
@@ -73,7 +74,6 @@ import { useNativeChatMessageListHandle } from './messages/actions/use-native-ch
 
 import { useNativeChatTurnDiffs } from './tools/diffs/use-native-chat-turn-diffs'
 import { useNativeChatTurnOpenedPullRequests } from './tools/pull-requests/use-native-chat-turn-opened-pull-requests'
-import { NativeChatPullRequestChangeContext } from './tools/pull-requests/NativeChatOpenedPullRequestCard'
 import { useNativeChatTranscriptTail } from './conversation/slots/native-chat-transcript-tail-row'
 import { useRereadWorkersOnNewRows } from './native-chat-workers-context'
 import { NativeChatLiveStepScope } from './conversation/turns/NativeChatLiveClock'
@@ -352,14 +352,7 @@ export function NativeChatMessageList({
     readerLeavesEnd,
     readerAtEnd,
     scrollToBottom,
-    expandFoldedItem: (itemId) => {
-      const turnKey = transcript.foldedTurnOf(itemId)
-      if (turnKey === undefined) {
-        return false
-      }
-      expandTurn(turnKey)
-      return true
-    }
+    expandFoldedItem: useExpandFoldedItem(transcript.foldedTurnOf, expandTurn)
   })
   const { askForOlder } = historyRetention
   const onReaderScroll = useCallback(
@@ -409,7 +402,7 @@ export function NativeChatMessageList({
 
   const list = (
     <NativeChatBotHomeScope kickoff={botHome} isVisible={isVisible}>
-      <NativeChatPullRequestChangeContext.Provider value={openedPullRequests.latestChangeKey}>
+      <NativeChatQuotes pullRequests={openedPullRequests} navigation={navigation}>
         <div className="relative flex min-h-0 flex-1 flex-col bg-chat-pane">
           {scope.header}
           <NativeChatTranscriptViewport
@@ -505,7 +498,7 @@ export function NativeChatMessageList({
           />
           {scope.footer}
         </div>
-      </NativeChatPullRequestChangeContext.Provider>
+      </NativeChatQuotes>
     </NativeChatBotHomeScope>
   )
   return (
