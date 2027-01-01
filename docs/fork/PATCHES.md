@@ -477,6 +477,12 @@ fork identity, so it is stacked on `dlux/fork-setup` and comes after it in the r
 update it, merge the new `dlux/fork-setup` into it. Its PR on the fork holds the description, the
 files and the check.
 
+A rebuild of a profile app after an Orca update hands its Keychain key to the new build with the
+addon `native/macos-keychain-handoff` (design section 7, "The Keychain handoff"). After a change to
+the refresh, the addon or Electron, run its proof on macOS:
+`node_modules/.bin/bun native/macos-keychain-handoff/prove-handoff.ts <electron darwin zip> <folder with node_api.h>`.
+It uses a scratch `HOME` with its own keychain and shows no window.
+
 Since v1.4.323 upstream finds `~/.orca` with `orcaUserDir()`
 (`src/main/credentials/orca-user-directory.ts`). It calls our `orcaHomeDir()`, so the files that use
 it need no change of ours. A static test (`app-profile-home-paths.test.ts`) lists each raw path into
