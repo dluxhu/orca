@@ -4,12 +4,16 @@ import { useRef } from 'react'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { makeTestBotItem } from '../../../../../shared/bots/bot-item.test-fixture'
-import type { BotItemEvent } from '../../../../../shared/bots/bot-items'
+import { makeTestBotItem } from '../../../../../shared/bots/items/bot-item.test-fixture'
+import type { BotItemEvent } from '../../../../../shared/bots/items/bot-items'
 import { agentReferenceNote } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
+import { botItemHeldAnswer } from '../../../../../shared/bots/items/bot-item-held-answers'
+import { readNativeChatDraftCache } from '@/store/native-chat/drafts/native-chat-draft-views'
+import { botItemCommentDraftScope } from './comments/bot-item-comment-draft'
+import { returnBotItemHeldAnswer } from './questions/bot-item-held-answers'
 import { fixtureCos } from '../../../component-fixtures/fixture-bot-panel'
 import { NativeChatSelectionQuote } from '../../native-chat/selection-quotes/NativeChatSelectionQuote'
-import { BotItemActivityList } from './BotItemActivityList'
+import { BotItemActivityList } from './activity/BotItemActivityList'
 
 const opened = vi.hoisted(() => vi.fn(async () => {}))
 vi.mock('@/lib/agent-session/open/open-agent-message-sender', () => ({
@@ -104,4 +108,12 @@ it('a quote chip jumps back to the quoted words in the Activity', async () => {
     screen.getByRole('button', { name: 'Quote: Approve the first two; hold the rest.' })
   )
   expect(document.activeElement).toBe(list)
+})
+
+it('puts a held answer back in the box with its mention as a chip, not as its note', () => {
+  const address = 'orca_session_id:chat_aaaaaaaa'
+  const scope = botItemCommentDraftScope(fixtureCos, 'restore-mention')
+  const note = agentReferenceNote('Release notes', address)
+  returnBotItemHeldAnswer(scope, botItemHeldAnswer(`ask @Release notes first\n\n${note}`))
+  expect(readNativeChatDraftCache(scope)).toBe(`ask @Release notes (Orca agent ${address}) first`)
 })

@@ -1,6 +1,10 @@
 import { Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
-import { promptLeafString, QUOTE_LINE, QUOTE_NODE } from './native-chat-prompt-document-text'
+import {
+  promptLeafString,
+  QUOTE_LINE,
+  QUOTE_NODE
+} from '../../../../store/native-chat/drafts/native-chat-prompt-document-text'
 
 const lineText = (nodes: readonly ProseMirrorNode[]): string =>
   nodes.map(({ type, attrs, text }) => promptLeafString(type.name, attrs, text)).join('')

@@ -14,6 +14,7 @@ import {
   type RefObject,
   type SetStateAction
 } from 'react'
+import type { ExecutionHostId } from '#shared/execution-host/execution-host'
 import type { AgentType } from '../../../../../../shared/agent-status/contracts/agent-status-types'
 import { getNativeChatAgentProfile } from '../../../../../../shared/native-chat/input/commands/native-chat-agent-profiles'
 
@@ -30,7 +31,7 @@ import type {
 } from '../../../../../../shared/native-chat/input/commands/native-chat-slash-commands'
 import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
 import { nativeChatPickerCommands } from '../../../../../../shared/native-chat/input/commands/native-chat-skill-visibility'
-import { setNativeChatComposerDraftSkillOrigin } from '../../drafts/native-chat-composer-draft-store'
+import { setNativeChatComposerDraftSkillOrigin } from '@/store/native-chat/drafts/native-chat-composer-draft-store'
 import {
   isLiveNativeChatSkillOrigin,
   resolveNativeChatSkillOrigin
@@ -38,7 +39,6 @@ import {
 import { useNativeChatSkills } from './use-native-chat-skills'
 import type { NativeChatMentionSession } from './native-chat-mentions'
 import { useNativeChatSendClassification } from './use-native-chat-send-classification'
-import { useNativeChatPreferredSuggestion } from './use-native-chat-preferred-suggestion'
 import { useNativeChatPickerOpenEvents } from './use-native-chat-picker-open-events'
 import { useNativeChatPickerDismissal } from './use-native-chat-picker-dismissal'
 
@@ -60,8 +60,6 @@ export type NativeChatPickerState = {
   completeSessionMention: (session: NativeChatMentionSession) => void
   dismiss: (triggerKey: string) => void
   handleDraftOrCaretChange: (value: string, caret: number) => void
-  /** Arrow-key highlight moves; a catalog refresh keeps the row they land on until the next edit. */
-  navigateSuggestion: Dispatch<SetStateAction<number>>
 }
 
 export function useNativeChatPickerState(args: {
@@ -69,6 +67,8 @@ export function useNativeChatPickerState(args: {
   terminalTabId: string
   /** A launch panel's workspace, whose skills it lists before any tab exists. */
   launchWorktreeId?: string
+  launchHostId?: ExecutionHostId
+  launchRepoId?: string
   draftScopeKey: string
   draft: string
   caret: number
@@ -78,7 +78,7 @@ export function useNativeChatPickerState(args: {
   disabled: boolean
   isComposing: () => boolean
   /** Skill names the running session reports; undefined keeps the host disk scan. */
-  commandAvailable?: (name: string) => boolean
+  acceptsCommandText?: (text: string) => boolean
   sessionSkills?: readonly NativeChatSessionSkill[]
   /** A room's `@` query may hold spaces while this says a pickable member's name still matches. */
   mentionNameMatches?: (query: string) => boolean
@@ -97,6 +97,8 @@ export function useNativeChatPickerState(args: {
     agent,
     terminalTabId,
     launchWorktreeId,
+    launchHostId,
+    launchRepoId,
     draftScopeKey,
     draft,
     caret,
@@ -105,7 +107,7 @@ export function useNativeChatPickerState(args: {
     disabled,
     isComposing,
     sessionSkills,
-    commandAvailable,
+    acceptsCommandText,
     mentionNameMatches,
     skillsChecking = false,
     persistSkillOrigin = true,
@@ -124,7 +126,9 @@ export function useNativeChatPickerState(args: {
     agent,
     terminalTabId,
     skillPickerTriggered,
-    launchWorktreeId
+    launchWorktreeId,
+    launchHostId,
+    launchRepoId
   )
   const pickerCommands = useMemo(
     () => nativeChatPickerCommands(agent, agentCommands, discovery.skills),
@@ -155,12 +159,12 @@ export function useNativeChatPickerState(args: {
             discovery,
             dismissed?.context === dismissalContext ? dismissed.triggerKey : null,
             sessionSkills,
-            commandAvailable,
+            acceptsCommandText,
             mentionNameMatches
           ),
     [
       caret,
-      commandAvailable,
+      acceptsCommandText,
       disabled,
       discovery,
       dismissalContext,
@@ -179,12 +183,6 @@ export function useNativeChatPickerState(args: {
         ? { ...derivedAutocomplete, skillsChecking }
         : derivedAutocomplete,
     [derivedAutocomplete, skillsChecking]
-  )
-  const navigateSuggestion = useNativeChatPreferredSuggestion(
-    autocomplete,
-    draft,
-    caret,
-    setActiveSuggestion
   )
 
   useNativeChatPickerOpenEvents(args, autocomplete, dismissalContext)
@@ -244,7 +242,7 @@ export function useNativeChatPickerState(args: {
         discovery,
         null,
         sessionSkills,
-        commandAvailable,
+        acceptsCommandText,
         mentionNameMatches
       )
       if (next.mode === 'none' || next.triggerKey !== dismissed.triggerKey) {
@@ -253,7 +251,7 @@ export function useNativeChatPickerState(args: {
     },
     [
       clearDismissed,
-      commandAvailable,
+      acceptsCommandText,
       discovery,
       dismissalContext,
       dismissed,
@@ -297,7 +295,6 @@ export function useNativeChatPickerState(args: {
     completeMention,
     completeSessionMention,
     dismiss,
-    handleDraftOrCaretChange,
-    navigateSuggestion
+    handleDraftOrCaretChange
   }
 }

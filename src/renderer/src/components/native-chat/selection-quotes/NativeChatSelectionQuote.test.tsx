@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type * as I18n from '@/i18n/i18n'
 import { createGlobalSettingsFixture } from '../../../../../shared/settings/global-settings-test-fixture'
 import { useAppStore } from '../../../store/index'
-import type { NativeChatComposerHandle } from '../composer/native-chat-composer-types'
+import type { NativeChatComposerHandle } from '@/store/native-chat/mounted-composers/native-chat-composer-handle'
 import { NativeChatMarkdown } from '../markdown/NativeChatMarkdown'
 import { NativeChatSelectionQuote } from './NativeChatSelectionQuote'
 import { nativeChatQuoteSourceProps } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
@@ -108,9 +108,11 @@ describe('NativeChatSelectionQuote', () => {
     render(<Chat />)
     releaseSelection(screen.getByTestId('first'))
     fireEvent.click(screen.getByRole('button', { name: 'Add to Chat' }))
-    expect(insertQuote).toHaveBeenCalledWith('> Use the draft store.\n>\n> It already appends.\n\n')
-    // The place is in the reply element's own text.
-    expect(nativeChatQuoteSource('Use the draft store.\n\nIt already appends.')).toEqual({
+    expect(insertQuote).toHaveBeenCalledWith(
+      '> ```\n> Use the draft store.\n>\n> It already appends.\n> ```\n\n'
+    )
+    // The place is in the reply element's own text, which has no code fences.
+    expect(nativeChatQuoteSource('```\nUse the draft store.\n\nIt already appends.\n```')).toEqual({
       messageId: 'reply-1',
       place: {
         offset: 0,

@@ -2,7 +2,7 @@
 // a blank line, then one routing note each for the agent. One comment has one such block, last, so
 // answers sent together give their notes to it and readers take it off before reading the lines.
 import { splitAgentReferenceNotes } from '../orchestration/mailbox/orchestration-agent-reference'
-import { botMentionLabel, splitBotMentions } from './bot-mention-context'
+import { botMentionLabel, splitBotMentions } from './turns/bot-mention-context'
 
 /** Sent words, and the routing notes that follow them. */
 export function botItemWordsAndNotes(sent: string): { words: string; notes: string[] } {
