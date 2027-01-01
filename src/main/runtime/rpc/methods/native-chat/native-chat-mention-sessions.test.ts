@@ -74,13 +74,17 @@ describe('nativeChat.mentionSessions', () => {
     remotes.set('env-dead', () => Promise.reject(new Error('unreachable')))
     calls.length = 0
     const runtime = {
-      getWorktreePs: async () => ({
-        worktrees: [
-          ...chatPs('chat_aaaaaaaa', 'This chat', 'repo').worktrees,
-          ...chatPs('chat_bbbbbbbb', 'Other chat', 'repo').worktrees
-        ]
-      }),
-      listTerminals: async () => terminalList('term_own', 'pty-own', 'main')
+      parts: {
+        overview: {
+          getWorktreePs: async () => ({
+            worktrees: [
+              ...chatPs('chat_aaaaaaaa', 'This chat', 'repo').worktrees,
+              ...chatPs('chat_bbbbbbbb', 'Other chat', 'repo').worktrees
+            ]
+          })
+        },
+        queries: { listTerminals: async () => terminalList('term_own', 'pty-own', 'main') }
+      }
     }
     const method = NATIVE_CHAT_MENTION_SESSION_METHODS[0]
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the handler reads only `runtime`, and the fake has the two methods it calls.
