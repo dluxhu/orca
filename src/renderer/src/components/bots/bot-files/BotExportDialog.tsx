@@ -21,10 +21,6 @@ import { callBotRpc } from '@/lib/bot-hosts'
 import { getShowInFileManagerLabel } from '@/lib/files/os-open/local-file-manager-label'
 import { joinPath } from '@/lib/path'
 import type { Bot } from '../../../../../shared/bot-types'
-import type {
-  BotFullExportResult,
-  BotPlainExportResult
-} from '../../../../../shared/bots/bot-migration-full'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import {
   botFileErrorText,
@@ -126,15 +122,11 @@ export function BotExportDialog({ bot }: { bot: Bot }): React.JSX.Element {
       encrypt
     }
     if (copy === 'full') {
-      const { path, key, report } = await callBotRpc<BotFullExportResult>(
-        bot,
-        'bots.export.full',
-        params
-      )
+      const { path, key, report } = await callBotRpc(bot, 'bots.export.full', params)
       const { secretLines } = report
       setExported({ path, key, contents: fullContents(t, report), secretLines })
     } else {
-      const result = await callBotRpc<BotPlainExportResult>(bot, 'bots.export.file', params)
+      const result = await callBotRpc(bot, 'bots.export.file', params)
       setExported({
         path: result.path,
         key: result.key,
