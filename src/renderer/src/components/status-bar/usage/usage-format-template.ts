@@ -1,25 +1,28 @@
 import type {
   ProviderRateLimits,
   RateLimitWindow
-} from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
+} from '#shared/agent-usage/rate-limits/rate-limit-types'
 import type { Translate } from '@/i18n/use-translate'
-import { validResetAt } from '../../../../../shared/agent-usage/rate-limits/rate-limit-reset-format'
+import { validResetAt } from '#shared/agent-usage/rate-limits/rate-limit-reset-format'
 import {
   clampUsedPercent,
   getDisplayedUsagePercentage,
   type UsagePercentageDisplay
-} from '../../../../../shared/agent-usage/display/usage-percentage-display'
-import { selectAntigravitySummaryBuckets } from '../../../../../shared/agent-usage/rate-limits/antigravity-usage-buckets'
-import { getProviderDisplayName } from '../../../../../shared/agent-usage/display/usage-provider-windows'
-import { formatPrepaidBalanceSummary } from '../../../../../shared/agent-usage/display/prepaid-balance-format'
+} from '#shared/agent-usage/display/usage-percentage-display'
+import { selectAntigravitySummaryBuckets } from '#shared/agent-usage/rate-limits/antigravity-usage-buckets'
+import { getProviderDisplayName } from '#shared/agent-usage/display/usage-provider-windows'
+import { formatPrepaidBalanceSummary } from '#shared/agent-usage/display/prepaid-balance-format'
 import { formatCompactResetDuration, formatWindowLabel } from './rate-limit-window-localized-label'
-import { formatPlanLabel } from './usage-roster-formatting'
+import { formatPlanLabel } from '@/lib/provider-accounts/usage-roster-formatting'
 
-export type UsageFormatValues = Record<string, string>
+type UsageFormatValues = Record<string, string>
 
-const PLACEHOLDER_RE = /\{([a-zA-Z0-9_.]+)\}/g
+// Why: `%` lets `{5h.time%}` match; a `{...%}` that is no key still stays verbatim.
+const PLACEHOLDER_RE = /\{([a-zA-Z0-9_.%]+)\}/g
 // Why: one level of brackets only — nested optional groups aren't worth the parsing cost for a footer string.
-const OPTIONAL_GROUP_RE = /\[([^[\]]*)\]/g
+// `[[...]]` (a separator) is tried first, so it is never read as a group. One with a placeholder is
+// not a separator: a saved `[[{5h}]]` keeps showing a group in literal brackets.
+const SEGMENT_RE = /\[\[([^[\]{}]*)\]\]|\[([^[\]]*)\]/g
 
 /** Replaces known `{key}` placeholders; unknown ones are left verbatim. */
 function substitute(text: string, values: UsageFormatValues): string {
@@ -28,27 +31,62 @@ function substitute(text: string, values: UsageFormatValues): string {
   )
 }
 
-/** Renders `{key}` placeholders; `[...]` groups vanish when any known placeholder inside is empty.
+type Segment = { kind: 'text' | 'group' | 'separator'; text: string | null }
+
+/** Renders `{key}` placeholders; `[...]` groups vanish when any known placeholder inside is empty;
+ *  a `[[...]]` separator shows only when a group before it and the next group after it both show.
  *  Whitespace is the author's: nothing is collapsed or trimmed, so render it with `whitespace-pre`. */
 export function renderUsageFormatTemplate(template: string, values: UsageFormatValues): string {
-  const withGroups = template.replace(OPTIONAL_GROUP_RE, (match, inner: string) => {
-    const keys = [...inner.matchAll(PLACEHOLDER_RE)].map((m) => m[1])
-    if (keys.length === 0) {
-      return match
+  const segments: Segment[] = []
+  let last = 0
+  for (const m of template.matchAll(SEGMENT_RE)) {
+    segments.push({ kind: 'text', text: template.slice(last, m.index) })
+    last = m.index + m[0].length
+    if (m[1] !== undefined) {
+      segments.push({ kind: 'separator', text: m[1] })
+      continue
     }
+    const keys = [...m[2].matchAll(PLACEHOLDER_RE)].map((k) => k[1])
     const missing = keys.some((key) => Object.hasOwn(values, key) && values[key] === '')
-    return missing ? '' : substitute(inner, values)
-  })
-  return substitute(withGroups, values)
+    // A bracket pair without placeholders is literal text, not a group.
+    segments.push(
+      keys.length === 0
+        ? { kind: 'text', text: m[0] }
+        : { kind: 'group', text: missing ? null : m[2] }
+    )
+  }
+  segments.push({ kind: 'text', text: template.slice(last) })
+  let nextShows = false
+  const nextGroupShows = segments
+    .toReversed()
+    .map((segment) => {
+      const shows = nextShows
+      nextShows = segment.kind === 'group' ? segment.text !== null : nextShows
+      return shows
+    })
+    .toReversed()
+  // Why "a group before", not "the group before": `[A][[, ]][B][[, ]][C]` without B reads "A, C".
+  let shownBefore = false
+  return segments
+    .map((segment, index) => {
+      if (segment.kind === 'separator') {
+        return shownBefore && nextGroupShows[index] ? segment.text : ''
+      }
+      if (segment.kind === 'group' && segment.text !== null) {
+        shownBefore = true
+      }
+      return segment.text === null ? '' : substitute(segment.text, values)
+    })
+    .join('')
 }
 
-export type UsageFormatValueOptions = {
+type UsageFormatValueOptions = {
   display: UsagePercentageDisplay
   now?: number
   t: Translate
   /** Test hook; production uses the viewer's zone. */
   timeZone?: string
-  locale?: string
+  locale: string
 }
 
 function pickAntigravityWindow(
@@ -89,7 +127,8 @@ const WINDOW_KEYS: readonly [
   ['5h', 300, (p) => p.session],
   ['7d', 10080, (p) => p.weekly],
   ['fable', null, (p) => p.fableWeekly],
-  ['30d', MONTHLY_WINDOW_MINUTES, (p) => p.monthly]
+  // Codex Free/Go report their only (30-day) window in the session slot.
+  ['30d', MONTHLY_WINDOW_MINUTES, (p) => p.monthly ?? p.session]
 ]
 
 function resolveTemplateWindow(
@@ -154,10 +193,18 @@ export function buildUsageFormatValues(
     values[`${key}.reset`] =
       window && resetsAt != null ? resetLabel(resetsAt, window.windowMinutes, now, options.t) : ''
     values[`${key}.resetAt`] = resetsAt != null ? resetClock(resetsAt, options) : ''
+    const windowMs = window && window.windowMinutes > 0 ? window.windowMinutes * 60_000 : null
+    // Time passed in Used mode, time left in Remaining mode, rounded like the usage percentage.
+    values[`${key}.time%`] =
+      windowMs !== null && resetsAt != null
+        ? `${getDisplayedUsagePercentage(100 - ((resetsAt - now) / windowMs) * 100, options.display)}%`
+        : ''
   }
   values.buckets = (p.buckets ?? [])
     .map((bucket) => `${bucket.name} ${percent(bucket, options.display)}`)
     .join(' · ')
-  values.balance = p.prepaidBalance ? formatPrepaidBalanceSummary(p.prepaidBalance) : ''
+  values.balance = p.prepaidBalance
+    ? formatPrepaidBalanceSummary(p.prepaidBalance, options.locale)
+    : ''
   return values
 }
