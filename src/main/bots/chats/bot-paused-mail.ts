@@ -42,7 +42,8 @@ export function pausedBotOfChat(
   const bot = founding
     ? botOfHomeWorkspace(records.list(), founding.location.workspaceId)
     : botOfSession(records, sessionId)
-  if (!bot?.paused) {
+  // A bot in a move is paused but talks with its owner and takes the questions its mail rule lets through (botMoveMailAllowed).
+  if (!bot?.paused || bot.move) {
     return null
   }
   const store = readAgentSessionRecordStore()

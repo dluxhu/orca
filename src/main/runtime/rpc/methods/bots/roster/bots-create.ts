@@ -13,6 +13,7 @@ import {
   createBotFromTemplate
 } from '../../../../../bots/create/bot-template-create'
 import { botShareCreateDeps } from '../sharing/share-create-deps'
+import { createMovingBot } from '../../../../../bots/moving/bot-move-create'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../../../core'
 import { rememberClientWrite } from '../../client-writes/client-write-answers'
 
@@ -46,6 +47,15 @@ async function createOwnerBot(
     context,
     'A bot can’t create a bot. Propose one with `orca bot create --offer`; your owner creates it from the card.'
   )
+  if (params.fromMove) {
+    return {
+      bot: await createMovingBot(
+        runtime,
+        { ...params, fromMove: params.fromMove },
+        context.pairedDeviceId
+      )
+    }
+  }
   let bot: Bot
   if (fromShare) {
     bot = await createBotFromShare(botShareCreateDeps(runtime), { ...params, fromShare })
