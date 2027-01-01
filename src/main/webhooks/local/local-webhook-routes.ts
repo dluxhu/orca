@@ -5,7 +5,7 @@ import type { WebhookCloudCalls } from '../webhook-cloud-routes'
 import {
   webhookAdapterGeneratesSecret,
   webhookAdapterTakesPastedSecret
-} from '../../../shared/bots/webhook-card-view'
+} from '../../../shared/bots/connectors/webhook-card-view'
 import { newSigningSecret, standardWebhookKey } from './local-webhook-signatures'
 import type { LocalCall, LocalHook, LocalWebhookStore } from './local-webhook-store'
 import { settledState, type LocalSettledOutcome } from './local-webhook-records'

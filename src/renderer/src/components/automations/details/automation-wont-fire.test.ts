@@ -13,12 +13,14 @@ const automationOn = (rule: Pick<AutomationEventTrigger, 'source' | 'event'>) =>
 
 describe('automationWontFire on a computer signed out of Orca', () => {
   it("doesn't pause a webhook rule this computer's local webhooks take", () => {
-    expect(automationWontFire(automationOn(WEBHOOK), [BOT], true, true, true)).toBeNull()
+    expect(automationWontFire(automationOn(WEBHOOK), [BOT], true, true, undefined, true)).toBeNull()
   })
 
   it('pauses a webhook rule with local webhooks off, and a Slack rule either way', () => {
     const paused = 'Runs on its schedule only: its events are paused while signed out of Orca'
     expect(automationWontFire(automationOn(WEBHOOK), [BOT], true, true)?.label).toBe(paused)
-    expect(automationWontFire(automationOn(SLACK), [BOT], true, true, true)?.label).toBe(paused)
+    expect(automationWontFire(automationOn(SLACK), [BOT], true, true, undefined, true)?.label).toBe(
+      paused
+    )
   })
 })

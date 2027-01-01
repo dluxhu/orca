@@ -3,12 +3,12 @@ import type { WebhookHostService } from '../webhooks/webhook-host-service'
 
 /** Gives the host its webhooks, starts them and keeps them on each change; returns their stop. */
 export function startHostWebhooks(
-  runtime: Pick<OrcaRuntimeService, 'setWebhooks' | 'onClientEvent' | 'onBotsWritten'>,
+  { parts }: Pick<OrcaRuntimeService, 'parts'>,
   webhooks: WebhookHostService,
   composio: { soon: () => void } | null
 ): () => void {
-  runtime.setWebhooks(webhooks)
-  runtime.onClientEvent(
+  parts.commands.automations.setWebhooks(webhooks)
+  parts.events.clientEvents.on(
     (event) => {
       if (event.type === 'automationsChanged' || event.type === 'reposChanged') {
         webhooks.changed()
@@ -20,7 +20,7 @@ export function startHostWebhooks(
     },
     { consumesTerminalSideEffects: false }
   )
-  runtime.onBotsWritten(() => webhooks.botsWritten())
+  parts.bots.onBotsWritten(() => webhooks.botsWritten())
   void webhooks.start()
   return () => webhooks.stop()
 }

@@ -29,7 +29,7 @@ describe('webhooks.reveal', () => {
   it('answers the desktop and a paired client', async () => {
     const runtime = new OrcaRuntimeService(null)
     // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: reveal alone is called.
-    runtime.setWebhooks({
+    runtime.parts.commands.automations.setWebhooks({
       reveal: async () => ({ key: 'k', url: 'http://x/hooks/h/k' })
     } as unknown as WebhookHostService)
     expect(await dispatch(runtime, 'webhooks.reveal')).toEqual({ ok: true })
@@ -41,7 +41,7 @@ describe('webhooks.reveal', () => {
     async (code) => {
       const runtime = new OrcaRuntimeService(null)
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: reveal alone is called.
-      runtime.setWebhooks({
+      runtime.parts.commands.automations.setWebhooks({
         reveal: async () => {
           throw new Error(code)
         }
