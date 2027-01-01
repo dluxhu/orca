@@ -27,6 +27,17 @@
   font-size: 1.0714285714em;
 }
 
+/* Agents structure a subagent's prompt with headings; at document size they shout over the chat. */
+.native-chat-markdown.native-chat-subagent-prompt :is(h1, h2, h3, h4, h5, h6) {
+  margin-block: calc(var(--spacing) * 3) var(--spacing);
+  font-size: inherit;
+  line-height: inherit;
+}
+
+.native-chat-markdown.native-chat-subagent-prompt > :first-child {
+  margin-top: 0;
+}
+
 /* A step under body text; em follows Text size the way headings do. */
 .native-chat-markdown table {
   font-size: 0.9285714286em;
@@ -85,6 +96,11 @@
   color: var(--chat-code-foreground);
 }
 
+/* Match diff line spacing in fenced chat blocks without altering shared text-chat-code consumers. */
+.native-chat-markdown pre[data-native-chat-code-content] {
+  line-height: 1.625;
+}
+
 /* Dark code colors are translucent. Keep the chat canvas behind them inside a colored bubble. */
 [data-native-chat-user-bubble]
   .native-chat-markdown
@@ -135,6 +151,24 @@
       opacity: 0;
     }
   }
+}
+
+/* A quote chip line is a line of its own, as in the composer: no paragraph gap above or below it. */
+.native-chat-markdown
+  > :is(p, ul, ol, pre, div, table, blockquote, hr, h1, h2, h3, h4, h5, h6):has(
+    + [data-native-chat-quote-line]
+  ) {
+  margin-bottom: 0;
+}
+.native-chat-markdown > [data-native-chat-quote-line] + * {
+  margin-top: 0;
+}
+
+/* The quoted text, for a short time after a sent quote jumps back to it. */
+:where(html.native-shell) [data-native-chat-root]::highlight(native-chat-quote-jump),
+:where(html.web-shell) [data-native-chat-root] ::highlight(native-chat-quote-jump) {
+  background-color: color-mix(in srgb, var(--markdown-search-match-active) 60%, transparent);
+  color: inherit;
 }
 
 /* KaTeX's 2px .vlist-s strut overflows fitting LTR inline-math scrollers (#56850); :not() not :dir(), which lightningcss rewrites to :lang(). */

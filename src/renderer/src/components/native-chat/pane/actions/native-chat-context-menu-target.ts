@@ -1,14 +1,18 @@
+import type { QuoteSource } from '../../selection-quotes/native-chat-quote-sources'
+import { quoteSourceOf } from '../../selection-quotes/native-chat-quote-highlight'
 import type { FileLinkActions } from '@/components/terminal-pane/links/files/terminal-file-link-actions'
-import type { NativeChatComposerHandle } from '../../composer/native-chat-composer-types'
+import type { NativeChatComposerHandle } from '@/store/native-chat/mounted-composers/native-chat-composer-handle'
 import type { NativeChatFileLinkContext } from '../../links/actions/native-chat-file-link-context'
 import { nativeChatLinkActions } from '../../links/actions/native-chat-link-target-actions'
 import { readNativeChatQuotableSelection } from '../../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import type { NativeChatMessageListHandle } from '../../messages/actions/use-native-chat-reveal-latest'
-import type { NativeChatReplySource } from '../../composer/reply/native-chat-reply-context'
+import type { NativeChatReplySource } from '@/store/native-chat/replies/native-chat-reply-target'
 
 export type NativeChatContextMenuTarget = {
   /** The selection the "Add to chat" offer would quote. */
   quoteText: string | null
+  /** The message and the place the quote comes from, for the sent quote's jump. */
+  quoteSource: QuoteSource | null
   link: FileLinkActions | null
   codeText: string | null
   messageText: string | null
@@ -21,6 +25,7 @@ export type NativeChatContextMenuTarget = {
 
 export const noNativeChatContextMenuTarget: NativeChatContextMenuTarget = {
   quoteText: null,
+  quoteSource: null,
   link: null,
   codeText: null,
   messageText: null,
@@ -34,7 +39,7 @@ export type NativeChatLinkContextResolver = (
   link: Element
 ) => NativeChatFileLinkContext | null
 
-export type NativeChatContextMenuTargetSources = {
+type NativeChatContextMenuTargetSources = {
   root: HTMLElement | null
   composer: Pick<NativeChatComposerHandle, 'acceptsText'> | null
   messageList: Partial<
@@ -64,6 +69,7 @@ export function readNativeChatContextMenuTarget(
   const messageText = (messageId && messageList?.messageCopyText?.(messageId)) || null
   return {
     quoteText: quotable?.text ?? null,
+    quoteSource: quotable ? quoteSourceOf(quotable.sourceElement, quotable.range) : null,
     link:
       href && link
         ? nativeChatLinkActions(
