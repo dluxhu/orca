@@ -1,12 +1,10 @@
 // A comment in an item's Activity: one quiet surface for every author, with avatar, name and time, then
 // the text as Markdown, its images and its file links. An agent's Needs you question is a comment too:
 // its body and attachments, then its question footer (BotItemQuestionLines). A reply to a question quotes it, and leads back to it.
-// Older plain comments clamp to 3 lines behind an Underlined Show more control; the latest bot comment shows whole. Asks always show whole:
-// an open ask's context reads muted over the bold question and its reply rows, a Needs you tag by its name.
-// Answered, a one-question ask folds to "Answered <question>", which opens the whole comment again;
-// the owner's answer stays its own card.
+// Every comment shows whole, nothing folds or clamps (fork-only): an open ask's context reads muted over the
+// bold question and its reply rows, a Needs you tag by its name; the owner's answer stays its own card.
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ChevronRight, CircleAlert, CornerDownRight } from 'lucide-react'
+import { CircleAlert, CornerDownRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -25,7 +23,6 @@ import { BotItemCommentImages } from './BotItemCommentImages'
 import { BotItemCommentFiles } from './BotItemCommentFiles'
 import { stripSentImagePromptMarkers } from '../../../../../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
 import { BotItemActivityCard, BotItemActorAvatar } from '../activity/BotItemActivityCard'
-import { BotItemClampedText } from './BotItemClampedText'
 import { BotItemMarkdown } from '../BotItemMarkdown'
 import { plainNativeChatAgentMentions } from '../../../native-chat/markdown/native-chat-agent-mentions'
 import { splitAgentReferenceNotes } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
@@ -35,11 +32,7 @@ import {
   botItemActorName,
   showsBotItemSenderHeader
 } from '../../../../../../shared/bots/items/bot-item-actor-name'
-import {
-  botItemQuestionLine,
-  botItemQuestionShape
-} from '../../../../../../shared/bots/items/bot-item-ask'
-import { botItemPlainWords } from '../../../../../../shared/bots/bot-item-answer-mentions'
+import { botItemQuestionShape } from '../../../../../../shared/bots/items/bot-item-ask'
 import { botItemAnswerWords } from '../../../../../../shared/bots/items/bot-item-answer-lines'
 import { BotItemQuestionLines } from '../questions/BotItemQuestionLines'
 import { BOT_ITEM_COMMENT_ATTRIBUTE } from './bot-item-comment-reveal'
@@ -73,7 +66,6 @@ export function BotItemCommentCard({
   onRetry,
   onDiscard,
   quickReplies,
-  latest = false,
   grows = false
 }: {
   bot: Bot
@@ -89,15 +81,12 @@ export function BotItemCommentCard({
   onDiscard?: () => void
   /** On the question the item waits on, until the owner replies. */
   quickReplies?: BotItemQuickReplyActions
-  /** The newest bot comment in the Activity: shows in full without clamping. */
-  latest?: boolean
   /** The answer a waiting card stood in for. */
   grows?: boolean
 }): React.JSX.Element {
   const t = useTranslate()
   const { event, replyTo } = entry
   const waiting = entry.waiting === true
-  const [unfolded, setUnfolded] = useState(false)
   const images = botItemCommentImages(event.data)
   const shape = botItemQuestionShape(event.data)
   const total = shape.decisions.length
@@ -120,27 +109,21 @@ export function BotItemCommentCard({
           ? // A send that failed keeps its lines closed but isn't sent: its Retry is in the Activity.
             steps !== null && steps.lines.length === 0 && (steps.sending || postedCount === total)
           : answeredCount === total || (entry.ended === 'skipped' && answeredCount > 0))
-  const folded = done && !unfolded
-  const body = useRef<HTMLDivElement | null>(null)
-  const summary = useRef<HTMLButtonElement | null>(null)
   const article = useRef<HTMLDivElement | null>(null)
-  // Folding hides what had focus (Send, a reply row, Other…): focus goes to the summary instead, so
-  // the pane's keys keep working. A send that fails unfolds it again: focus goes to the card.
-  const wasFolded = useRef(folded)
+  // Answering removes what had focus (Send, a reply row, Other…): focus goes to the card, so the
+  // pane's keys keep working. A card already answered as the item opens never takes focus.
+  const wasDone = useRef(done)
   useLayoutEffect(() => {
     const active = document.activeElement
-    // Only when it folds here: a card already folded as the item opens never takes focus.
     if (
-      folded &&
-      !wasFolded.current &&
-      (active === document.body || (active && body.current?.contains(active)))
+      done &&
+      !wasDone.current &&
+      (active === document.body || (active && article.current?.contains(active)))
     ) {
-      summary.current?.focus({ preventScroll: true })
-    } else if (!folded && wasFolded.current && active === document.body) {
       article.current?.focus({ preventScroll: true })
     }
-    wasFolded.current = folded
-  }, [folded])
+    wasDone.current = done
+  }, [done])
   // The open ask with reply rows: its context reads muted over them.
   const rows = waiting && quickReplies !== undefined && !done && (total === 1 || steps !== null)
   // Its images show after the words, so the [Image #N] its send wrote go, as in chat's sent messages.
@@ -219,54 +202,14 @@ export function BotItemCommentCard({
           <span className="min-w-0 truncate">{replyTo.text}</span>
         </button>
       ) : null}
-      {folded ? (
-        <button
-          type="button"
-          aria-expanded={false}
-          title={
-            total === 1
-              ? `${shape.decisions[0]!.question}: ${botItemPlainWords(lineWords[0] ?? '')}`
-              : undefined
-          }
-          className="-mx-1 flex w-[calc(100%+var(--spacing)*2)] min-w-0 items-center gap-1 rounded-sm px-1 text-left text-[13px] leading-[19px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
-          ref={summary}
-          onClick={() => {
-            setUnfolded(true)
-            // The summary goes; focus stays in the pane, on the card it opened.
-            article.current?.focus({ preventScroll: true })
-          }}
-        >
-          {total === 1 ? (
-            <>
-              <span className="shrink-0">{t('bots.items.ask.answered', 'Answered')}</span>
-              <span className="min-w-0 truncate font-medium text-foreground">
-                {botItemQuestionLine(shape.decisions[0]!.question)}
-              </span>
-            </>
-          ) : (
-            <span className="min-w-0 truncate">
-              {t('bots.items.ask.answeredCount', '{{count}} of {{total}} answered', {
-                count: answeredCount,
-                total
-              })}
-            </span>
-          )}
-          <ChevronRight className="size-3.5 shrink-0" />
-        </button>
-      ) : null}
-      <div ref={body} className={folded ? 'hidden' : undefined}>
+      <div>
         {shown.trim() ? (
-          // The owner's words keep their chips, so only other comments clamp.
-          total === 0 && !waiting && !latest && !owner ? (
-            <BotItemClampedText text={words} clampClassName="max-h-[57px]" variant="underlined" />
-          ) : (
-            <BotItemMarkdown
-              text={shown}
-              quoteChips={owner}
-              agentMentions={ownerSent?.mentions}
-              className={rows ? 'text-muted-foreground [&_*]:text-muted-foreground' : undefined}
-            />
-          )
+          <BotItemMarkdown
+            text={shown}
+            quoteChips={owner}
+            agentMentions={ownerSent?.mentions}
+            className={rows ? 'text-muted-foreground [&_*]:text-muted-foreground' : undefined}
+          />
         ) : null}
         <BotItemCommentImages
           images={images}
