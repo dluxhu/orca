@@ -6,6 +6,7 @@ import {
 } from '../../../markdown/markdown-math-selection'
 import {
   selectedTextEntersListItem,
+  selectedTextTouchesCodeBlock,
   type SelectionTextOptions
 } from '../../../markdown/selection-list-markers'
 import {
@@ -68,6 +69,8 @@ export function nativeChatQuoteSourceProps(messageId: string): Record<string, st
 }
 /** The same attribute as react-native-web's `dataSet`, for the phone's chat page. */
 export const NATIVE_CHAT_QUOTE_SOURCE_DATASET = { nativeChatQuoteSource: '' } as const
+/** Marks the phone's code text as code, for its chat page. */
+export const NATIVE_CHAT_CODE_DATASET = { nativeChatCodeContent: '' } as const
 
 const QUOTE_SOURCE_SELECTOR = '[data-native-chat-quote-source]'
 
@@ -98,7 +101,7 @@ export function nativeChatSelectionText(
     ? [...root.querySelectorAll(SECRET_SELECTOR)].filter((node) => range.intersectsNode(node))
     : []
   // The selection's own text has no list markers; CSS draws them.
-  if (range && (options.listMarkers || secrets.length > 0)) {
+  if (range && (options.listMarkers || options.codeFences || secrets.length > 0)) {
     const bounded = root.contains(range.commonAncestorContainer)
       ? range
       : (boundedRangeInRoot(range, root) ?? range)
@@ -246,15 +249,24 @@ export function readNativeChatQuotableSelection(
     }
   } else if (root.contains(range.commonAncestorContainer)) {
     const text = nativeChatSelectionText(selection, root, {
-      listMarkers: selectedTextEntersListItem(edges)
+      listMarkers: selectedTextEntersListItem(edges),
+      codeFences: selectedTextTouchesCodeBlock(edges)
     }).trim()
     return text === '' ? null : { text, range, sourceElement: source }
   }
   const clamped = clampRangeTo(range, source)
-  const text = serializeVisibleRangeText(clamped, source, {
-    listMarkers: selectedTextEntersListItem(selectedTextEdges(clamped))
-  }).trim()
+  const text = nativeChatRangeText(clamped, source)
   return text === '' ? null : { text, range: clamped, sourceElement: source }
+}
+
+/** The part of `range` inside `root` as a quote reads it, with list markers and code fences. */
+export function nativeChatRangeText(range: Range, root: Element): string {
+  const clamped = clampRangeTo(range, root)
+  const edges = selectedTextEdges(clamped)
+  return serializeVisibleRangeText(clamped, root, {
+    listMarkers: selectedTextEntersListItem(edges),
+    codeFences: selectedTextTouchesCodeBlock(edges)
+  }).trim()
 }
 
 /** Clamping a selection that ends in or crosses another reply would drop reply text the user selected. */

@@ -1,7 +1,7 @@
 import { act } from '@testing-library/react'
 import type { Editor } from '@tiptap/react'
 import { promptText } from './native-chat-prompt-document'
-import { promptTextContent } from './native-chat-prompt-document-text'
+import { promptTextContent } from '../../../../store/native-chat/drafts/native-chat-prompt-document-text'
 
 export function promptEditor(element: HTMLElement): Editor {
   return (element as HTMLElement & { editor: Editor }).editor

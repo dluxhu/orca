@@ -2,8 +2,8 @@ import type { JSONContent } from '@tiptap/react'
 import {
   readNativeChatComposerDraft,
   updateNativeChatComposerDraft
-} from './native-chat-composer-draft-store'
-import { appendPromptDocumentText } from '../composer/editor/native-chat-prompt-document-text'
+} from '@/store/native-chat/drafts/native-chat-composer-draft-store'
+import { appendPromptDocumentText } from '@/store/native-chat/drafts/native-chat-prompt-document-text'
 
 /**
  * The draft with the quote in place of `from`..`to`. A quote starts a line, so it gets a line break

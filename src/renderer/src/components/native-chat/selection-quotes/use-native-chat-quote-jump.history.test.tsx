@@ -6,7 +6,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 const shown = vi.hoisted(() => vi.fn())
 vi.mock('./native-chat-quote-highlight', () => ({ showQuotedText: shown }))
 
-import type { NativeChatOlderPageResult } from '../viewport/history/native-chat-pagination'
+import type { NativeChatOlderPageResult } from '../../../runtime/native-chat/session-read/native-chat-pagination'
 import type { NativeChatTranscriptSlot } from '../conversation/slots/native-chat-transcript-slots'
 import {
   useNativeChatNavigation,

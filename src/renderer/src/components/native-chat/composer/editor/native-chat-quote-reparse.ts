@@ -1,7 +1,7 @@
 import type { Slice } from '@tiptap/pm/model'
 import type { Transaction } from '@tiptap/pm/state'
-import { promptTextContent } from './native-chat-prompt-document-text'
-import { reparseQuoteBlocks } from './native-chat-quote-blocks'
+import { promptTextContent } from '@/store/native-chat/drafts/native-chat-prompt-document-text'
+import { reparseQuoteBlocks } from '@/store/native-chat/drafts/native-chat-quote-blocks'
 
 /**
  * Makes the quote chips of the document equal to what the composer parser reads from its text.
@@ -34,9 +34,4 @@ export function replacePromptText(tr: Transaction, from: number, to: number, sli
   tr.replaceRange(from, to, slice)
   reparseQuoteChips(tr)
   tr.setMeta('preventUpdate', true)
-}
-
-/** Typed and pasted text is text: a `>` line in it stays text, not a quote chip. */
-export function literalText(text: string): ReturnType<typeof promptTextContent> {
-  return promptTextContent(text, { literal: true })
 }

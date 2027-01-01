@@ -16,7 +16,7 @@ import {
   type NativeChatComposerInput
 } from './native-chat-composer-input'
 import { promptEditor } from './native-chat-prompt-editor.test-support'
-import { promptTextContent } from './native-chat-prompt-document-text'
+import { promptTextContent } from '../../../../store/native-chat/drafts/native-chat-prompt-document-text'
 import { useNativeChatTypedInsertion } from './use-native-chat-typed-insertion'
 import { formatNativeChatQuote } from '../../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 
