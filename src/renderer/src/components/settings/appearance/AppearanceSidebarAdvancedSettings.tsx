@@ -1,4 +1,4 @@
-import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
+import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import { useTranslate } from '@/i18n/use-translate'
 import { appStoreActions } from '@/store/actions'
 import {
@@ -9,7 +9,11 @@ import {
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroupSubsection } from '../section-layout/SettingsGroup'
-import { getShowPinnedWorktreesInGroupsEntry, getSidebarEntries } from './appearance-sidebar-search'
+import {
+  getShowPinnedWorktreesInGroupsEntry,
+  getSidebarDraftsEntry,
+  getSidebarEntries
+} from './appearance-sidebar-search'
 
 export function AppearanceSidebarAdvancedSettings({
   settings,
@@ -23,6 +27,7 @@ export function AppearanceSidebarAdvancedSettings({
 }): React.JSX.Element {
   const t = useTranslate()
   const sidebarEntries = getSidebarEntries(t)
+  const draftsEntry = getSidebarDraftsEntry(t)
   const pinnedInGroupsEntry = getShowPinnedWorktreesInGroupsEntry(t)
 
   return (
@@ -104,13 +109,28 @@ export function AppearanceSidebarAdvancedSettings({
       >
         <SettingsSwitchRow
           label={t('auto.components.settings.AppearancePane.d2b4ddbea0', 'Show Orca Mobile button')}
-          // Explain the remaining Toolbox route so hiding the shortcut cannot imply feature removal.
+          // Explain the remaining Settings route so hiding the shortcut cannot imply feature removal.
           description={t(
             'auto.components.settings.AppearancePane.61d842eca0',
-            'Orca Mobile stays in Toolbox when hidden from the sidebar.'
+            'Orca Mobile stays in Settings > Mobile when hidden from the sidebar.'
           )}
           checked={settings.showMobileButton === true}
           onChange={() => updateSettings({ showMobileButton: settings.showMobileButton !== true })}
+        />
+      </SearchableSetting>
+
+      <SearchableSetting
+        title={draftsEntry.title}
+        description={draftsEntry.description}
+        keywords={draftsEntry.keywords}
+      >
+        <SettingsSwitchRow
+          label={draftsEntry.title}
+          description={draftsEntry.description}
+          checked={settings.showSidebarDrafts === true}
+          onChange={() =>
+            updateSettings({ showSidebarDrafts: settings.showSidebarDrafts !== true })
+          }
         />
       </SearchableSetting>
 

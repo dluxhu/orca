@@ -36,7 +36,9 @@ import { EMPTY_PROJECT_GROUPS, type VirtualizedWorktreeViewportProps } from './v
 import { useWorktreeDropCommitContext } from '../drag/use-drop-commit-context'
 import { buildWorktreeVirtualRowContext } from './virtual-row-context'
 import { useRepoHeaderProjectActions } from './use-repo-header-project-actions'
+import { ProjectDraftHeaders } from '../../drafts/project-draft-headers'
 import { renderWorktreeVirtualRows } from '../rows/virtual-row-dispatch'
+import { useStartPageFocused } from '../../use-start-page-focused'
 import { selectDrawnWorktreeCardStyle } from '@/store/appearance/worktree-card-style'
 import { useWindowOwnershipIndex } from '@/lib/workspace/ownership/window-ownership-index'
 
@@ -90,6 +92,7 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
     repoMap,
     projectGrouping: props.projectGrouping
   })
+  const startPageFocused = useStartPageFocused()
   const cardStyle = useAppStore(selectDrawnWorktreeCardStyle)
   const newCardStyle = cardStyle !== 'classic'
   const newCardStyleV2 = cardStyle === 'v2'
@@ -309,6 +312,8 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
     props: rowProps,
     projection,
     activeFamilyRoots,
+    // A card being previewed with the keyboard still has to show.
+    startPageFocused: startPageFocused && keyboardPreview === null,
     renderRows,
     firstHeaderIndex,
     virtualization,
@@ -346,7 +351,9 @@ export const VirtualizedWorktreeViewport = React.memo(function VirtualizedWorktr
           headerDrag,
           worktreeDragState
         })}
-        {renderWorktreeVirtualRows(rowContext, virtualItems, t)}
+        <ProjectDraftHeaders rows={renderRows}>
+          {renderWorktreeVirtualRows(rowContext, virtualItems, t)}
+        </ProjectDraftHeaders>
       </div>
       {showScrollToTop && scrollElement.parentElement
         ? createPortal(

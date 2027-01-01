@@ -17,6 +17,7 @@ import {
   WindowMarkerBadge
 } from '@/components/window-ownership/WindowMarkerBadge'
 import { useTranslate } from '@/i18n/use-translate'
+import { HeaderDraftPencil } from '../../drafts/project-draft-headers'
 import { cn } from '@/lib/class-names'
 import {
   focusWindowByKey,
@@ -28,7 +29,7 @@ import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-reco
 import type {
   ProjectWindowMarkerRow,
   ProjectWindowMarkerWorktreeRef
-} from '../../../../../../shared/sidebar-list/row-types'
+} from '#shared/sidebar-list/row-types'
 import { selectWorktreeActivityStatus } from '../../workspace-card/activity/use-worktree-activity-status'
 import { getVirtualRowTransform } from '../viewport/virtual-rows'
 import {
@@ -306,6 +307,7 @@ export const ProjectWindowMarkerRowView = React.memo(function ProjectWindowMarke
                 </span>
               ) : null}
             </div>
+            <HeaderDraftPencil row={row} />
             <WindowMarkerBadge windowKey={row.windowKey} variant="icon" />
           </div>
           <ProjectWindowAggregateStatus worktreeRefs={row.worktreeRefs} />

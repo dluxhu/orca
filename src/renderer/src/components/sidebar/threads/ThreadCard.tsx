@@ -1,15 +1,18 @@
 import { memo, type ReactNode } from 'react'
-import { Check, RotateCcw, ChevronRight } from 'lucide-react'
+import { Check, RotateCcw, ChevronRight, Pencil } from 'lucide-react'
 import { AgentTypeIcon } from '@/components/agent/icons/agent-type-icon'
 import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
 import { RepoMark } from '@/components/repo/RepoMark'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { useDraftPencilLabel, useHoldsDraft } from '../drafts/SidebarDraftPencil'
+import { sidebarWorkspaceName } from '../workspace-card/identity/worktree-card-title-display'
 import { useThreadDisplay } from './ThreadDisplayMenu'
 import { Button } from '@/components/ui/button'
 import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
 import { useNowSnapshot } from '@/lib/window-activity/use-now'
+import { getWorktreeHostIdentity } from '#shared/worktree/host-qualified-identity'
 import { formatAgentTypeLabel } from '../../../../../shared/agent-status/presentation/agent-type-label'
 import {
   activityThreadStatusId,
@@ -88,8 +91,8 @@ export const ThreadCard = memo(function ThreadCard({
   )
   const project = thread.repo?.displayName
   const workspace = home
-    ? t('threads.home', 'Home')
-    : thread.worktree.displayName?.trim() || thread.worktree.branch?.trim()
+    ? t('threads.home', 'No project')
+    : sidebarWorkspaceName(thread.worktree, t).trim() || thread.worktree.branch?.trim()
   const taskTitle =
     thread.paneTitle.trim() || workspace || project || t('threads.untitled', 'New thread')
   const location = [project, workspace !== project && workspace].filter(Boolean).join(' · ')
@@ -118,9 +121,12 @@ export const ThreadCard = memo(function ThreadCard({
         : t('threads.finished', 'Agent finished')
       : threadAgentStateLabel(thread, t))
   const agent = formatAgentTypeLabel(thread.agentType)
+  const draftLabel = useDraftPencilLabel()
+  const draft = useHoldsDraft((place) => place.pane === thread.paneKey) && draftLabel
   const showState = !pending && state !== 'idle'
   return (
     <div
+      data-thread-workspace-identity={getWorktreeHostIdentity(thread.worktree)}
       className={cn(
         'group/thread worktree-agent-row-hover relative rounded-md text-[13px]',
         selected && 'bg-worktree-sidebar-accent'
@@ -134,7 +140,7 @@ export const ThreadCard = memo(function ThreadCard({
             data-thread-target=""
             aria-current={selected || undefined}
             data-current={selected || undefined}
-            aria-label={[taskTitle, agent, location, label].filter(Boolean).join(', ')}
+            aria-label={[taskTitle, agent, location, label, draft].filter(Boolean).join(', ')}
             onClick={() => open(thread)}
             className="absolute inset-0 cursor-pointer rounded-md focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-worktree-sidebar-ring"
           />
@@ -166,7 +172,7 @@ export const ThreadCard = memo(function ThreadCard({
                 {showState && !thread.saved && (
                   <ThreadStatusMark state={state} unread={thread.unread} />
                 )}
-                {label}
+                {[label, draft].filter(Boolean).join(' · ')}
               </span>
             </div>
           </div>
@@ -195,6 +201,8 @@ export const ThreadCard = memo(function ThreadCard({
               {taskTitle}
             </span>
             {action}
+            {/* The card's own name and tooltip say it. */}
+            {draft && <Pencil aria-hidden className="size-3 shrink-0 text-muted-foreground" />}
             {showTime && (
               <span
                 aria-hidden
@@ -227,10 +235,12 @@ export const ThreadCard = memo(function ThreadCard({
 export function DoneHeader({
   expanded,
   count,
+  draft,
   onToggle
 }: {
   expanded: boolean
   count: number
+  draft: ReactNode
   onToggle: () => void
 }) {
   const t = useTranslate()
@@ -245,6 +255,7 @@ export function DoneHeader({
     >
       {t('threads.done', 'Done')}
       <span className="text-2xs font-normal tabular-nums">{count}</span>
+      {draft}
       {count > 0 && (
         <ChevronRight className={cn('ml-auto size-3.5 shrink-0', expanded && 'rotate-90')} />
       )}

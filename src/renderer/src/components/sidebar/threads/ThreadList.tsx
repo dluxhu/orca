@@ -3,6 +3,7 @@ import { useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'rea
 import { useComposedRefs } from 'radix-ui/internal'
 import { VirtualizedList } from '@/components/ui/virtualized-list'
 import { DoneHeader } from './ThreadCard'
+import { FoldedThreadsDraft } from './thread-drafts'
 import type { SidebarThread } from './thread-history'
 import { cn } from '@/lib/class-names'
 
@@ -69,7 +70,11 @@ export function ThreadList({
     />
   )
   return (
-    <div ref={ref} className="worktree-sidebar-scrollbar min-h-0 scroll-py-9 overflow-y-auto pl-1">
+    <div
+      ref={ref}
+      data-thread-workspaces=""
+      className="worktree-sidebar-scrollbar min-h-0 scroll-py-9 overflow-y-auto pl-1"
+    >
       <div ref={active}>{list(openOrder)}</div>
       <div
         className={cn(
@@ -82,6 +87,11 @@ export function ThreadList({
         <DoneHeader
           count={count}
           expanded={expanded && hasDone}
+          draft={
+            !expanded && (
+              <FoldedThreadsDraft doneThreads={[...doneThreads, ...(closed?.doneThreads ?? [])]} />
+            )
+          }
           onToggle={() => {
             if (!expanded) {
               savedTop.current = scroller?.scrollTop ?? 0
