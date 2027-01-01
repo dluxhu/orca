@@ -1,7 +1,7 @@
 import { agentHomeDirIn } from '../../shared/app-profiles/app-profile-homes'
 import { join } from 'node:path'
-import { resolveAbsoluteDirOverride } from '../../shared/file-access/absolute-dir-override'
-import { readEnvironmentVariable } from '../../shared/shell/launch/environment-overlay'
+import { resolveAbsoluteDirOverride } from '#shared/file-access/absolute-dir-override'
+import { readEnvironmentVariable } from '#shared/shell/launch/environment-overlay'
 
 /** Qoder 1.2.0 user config root: `<P>_CONFIG_DIR`, else `<P>_CLI_HOME/<dir>`, else `<home>/<dir>`; Qoder expands no `~`. */
 export function qoderUserConfigDir(

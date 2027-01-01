@@ -23,10 +23,10 @@ import type {
   KeybindingActionId,
   KeybindingInput,
   KeybindingOverrides
-} from '../../../../../shared/keybindings/types'
+} from '#shared/keybindings/types'
 import { orcaHomeDisplay, profilePathDisplay } from '@/lib/app-profile-path-display'
 import { LocalPathLink } from '../../file-actions/LocalPathLink'
-import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
+import { LOCAL_EXECUTION_HOST_ID } from '#shared/execution-host/execution-host'
 import { appStoreActions } from '@/store/actions'
 import { readIpcErrorDetail } from '@/runtime/errors/ipc-error'
 

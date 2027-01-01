@@ -169,7 +169,7 @@ describe('app profile homes', () => {
   })
 
   it("read only the profile's Claude servers for a bot of the default account", async () => {
-    const { readClaudeOwnerTools } = await import('../../main/bots/bot-tools-claude')
+    const { readClaudeOwnerTools } = await import('../../main/bots/tools/bot-tools-claude')
     const claude = join(work, 'orca-home', 'agents', 'claude')
     mkdirSync(claude, { recursive: true })
     writeFileSync(join(home, '.claude.json'), JSON.stringify({ mcpServers: { user: {} } }))
