@@ -59,7 +59,7 @@ export function agentReferenceNote(
   return `[Orca ${kind ?? 'agent'} "${label}": ${address} — message it with orca orchestration send --to ${address} --subject '<topic>' --body '<message>']`
 }
 
-const NOTE_HEAD = /^\[Orca (agent|chat|terminal) "((?:[^"\\]|\\.)*)": (\S+) — /
+const NOTE_HEAD = /^\[Orca (agent|chat|terminal) "((?:[^"\\]|\\.)*)": (\S+) \u2014 /
 const NOTE_KINDS: Record<string, readonly (AgentReferenceKind | null)[]> = {
   agent: [null],
   chat: ['chat'],
