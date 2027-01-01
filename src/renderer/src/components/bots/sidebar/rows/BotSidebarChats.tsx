@@ -1,5 +1,5 @@
 import { useBotHostDown } from '@/lib/bot-host-views'
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef } from 'react'
 import { useShallow } from '@/store/shallow'
 import { AttachedWorktreeCards } from '@/components/sidebar/AttachedWorktreeCards'
 import { useTranslate } from '@/i18n/use-translate'
@@ -33,6 +33,8 @@ import {
 } from '../../chat-tree/BotChatRowMenu'
 import { openBotSession } from '../../chats/bot-session-open'
 import { botSidebarEntryKey } from '../../hosts/bot-sidebar-entry-keys'
+import { chatDraftHolds } from '../../bot-draft-holds'
+import { DraftRow } from '@/components/sidebar/drafts/SidebarDraftPencil'
 import {
   findFoldedRevealChatId,
   toRevealHeld,
@@ -241,22 +243,23 @@ export function BotSidebarChats({
   const workerLines = useBotWorkerLines(view.notes, tree.workspaceTasks, hostId)
 
   const chatRow = (chatView: BotSidebarChatView<Worktree>, folded: boolean): React.JSX.Element => (
-    <BotSidebarChat
-      key={chatView.chat.chatId}
-      bot={bot}
-      // Listed under "Hide older", a chat is its row alone: its workspace cards (and their reads) stay
-      // unmounted until it is opened or lifts back up.
-      view={folded ? olderRowView(chatView) : chatView}
-      folded={folded}
-      // The list's one front-tab read marks the current row, so no row subscribes to the tabs itself.
-      active={front?.entityId === chatView.chat.chatId}
-      onOlderFocus={setOlderFocused}
-      workerLines={workerLines}
-      others={down ? null : others}
-      lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
-      onStep={(next) => onStep(chatView.chat.chatId, next)}
-      onOpen={onOpen}
-    />
+    <DraftRow key={chatView.chat.chatId} holds={chatDraftHolds([chatView])}>
+      <BotSidebarChat
+        bot={bot}
+        // Listed under "Hide older", a chat is its row alone: its workspace cards (and their reads) stay
+        // unmounted until it is opened or lifts back up.
+        view={folded ? olderRowView(chatView) : chatView}
+        folded={folded}
+        // The list's one front-tab read marks the current row, so no row subscribes to the tabs itself.
+        active={front?.entityId === chatView.chat.chatId}
+        onOlderFocus={setOlderFocused}
+        workerLines={workerLines}
+        others={down ? null : others}
+        lineageChildrenByParentIdentity={lineageChildrenByParentIdentity}
+        onStep={(next) => onStep(chatView.chat.chatId, next)}
+        onOpen={onOpen}
+      />
+    </DraftRow>
   )
   // One keyed list, toggle included, so a chat moving between recent and older keeps its row (focus,
   // open menu) instead of mounting again under another parent.
@@ -264,14 +267,15 @@ export function BotSidebarChats({
     ...recent.map((chatView) => chatRow(chatView, false)),
     ...(older.length > 0
       ? [
-          <BotSidebarOlderToggle
-            key={OLDER_TOGGLE_KEY}
-            count={older.length}
-            open={showOlder}
-            onToggle={onToggleOlder}
-            onRemovedWithFocus={markToggleLeftWithFocus}
-            olderFocused={olderFocused}
-          />
+          <DraftRow key={OLDER_TOGGLE_KEY} holds={showOlder ? null : chatDraftHolds(older)}>
+            <BotSidebarOlderToggle
+              count={older.length}
+              open={showOlder}
+              onToggle={onToggleOlder}
+              onRemovedWithFocus={markToggleLeftWithFocus}
+              olderFocused={olderFocused}
+            />
+          </DraftRow>
         ]
       : []),
     ...(older.length > 0 && showOlder ? older.map((chatView) => chatRow(chatView, true)) : [])
@@ -330,6 +334,7 @@ function BotSidebarChat({
   const t = useTranslate()
   const { chat, foldable, open, lines, paging, steps } = view
   const { toggle, highlight } = useBotChatPress(bot, chat.chatId)
+  const draftId = useId()
   const title = chat.origin === 'home' ? t('bots.chats.home', 'Home Chat') : chat.title
   const { waiting, running, beside, label } = useBotChatAsks(bot, view, title, others)
   // A press only switches to the chat; only the chevron shows or hides its workers. Pressed while
@@ -361,6 +366,8 @@ function BotSidebarChat({
           role="button"
           data-bot-sidebar-chat={chat.chatId}
           aria-label={label}
+          // The label hides what is inside it; with no draft, this names nothing.
+          aria-describedby={draftId}
           // The chat whose tab is in front reads as the current row, as the open workspace's does.
           aria-current={active ? 'true' : undefined}
           tabIndex={0}
@@ -380,6 +387,7 @@ function BotSidebarChat({
         >
           <BotChatStatusSlot chat={chat} />
           <BotRowText
+            draftId={draftId}
             value={waiting && !running ? null : beside}
             badge={waiting ? <BotNeedsYouBadge count={waiting} /> : null}
             fold={foldable ? { open, name: title, onToggle: () => toggle(open) } : null}

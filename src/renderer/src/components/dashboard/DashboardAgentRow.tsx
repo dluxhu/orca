@@ -46,6 +46,7 @@ import { getIntlLocaleForCopy } from '@/i18n/i18n'
 import { formatUiShortTimeAgo } from '@/i18n/short-time-ago'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
+import { DraftPencil } from '@/components/sidebar/drafts/SidebarDraftPencil'
 import type { RowDismissKind } from '@/components/sidebar/threads/unified/use-row-archive'
 import { useAgentRowMenuTrigger } from '@/components/sidebar/workspace-actions/context-menu/agent-row-menu-target'
 
@@ -385,6 +386,7 @@ const DashboardAgentRow = React.memo(function DashboardAgentRow({
             {childCountBadge}
           </>
         )}
+        <DraftPencil />
         <DashboardAgentRowTrailingControls
           paneKey={agent.paneKey}
           relativeTimestamp={relativeTimestamp}
