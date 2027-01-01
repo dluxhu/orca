@@ -1,6 +1,7 @@
 type ParsedVersion = {
   core: [string, string, string]
   prerelease: string[]
+  forkBuild: number
 }
 
 function parseVersion(value: string): ParsedVersion | null {
@@ -14,7 +15,9 @@ function parseVersion(value: string): ParsedVersion | null {
 
   return {
     core: [match[1], match[2], match[3]],
-    prerelease: match[4]?.split('.') ?? []
+    prerelease: match[4]?.split('.') ?? [],
+    // Fork patch: `+dlux.N` ranks above its base; every other build part stays ignored, as in semver.
+    forkBuild: Number(match[5]?.match(/^dlux\.(\d+)$/)?.[1] ?? 0)
   }
 }
 
@@ -83,7 +86,7 @@ export function compareAppVersions(left: string, right: string): number {
   const leftPrerelease = leftVersion.prerelease
   const rightPrerelease = rightVersion.prerelease
   if (leftPrerelease.length === 0 && rightPrerelease.length === 0) {
-    return 0
+    return leftVersion.forkBuild - rightVersion.forkBuild
   }
   if (leftPrerelease.length === 0) {
     return 1
@@ -108,7 +111,7 @@ export function compareAppVersions(left: string, right: string): number {
     }
   }
 
-  return 0
+  return leftVersion.forkBuild - rightVersion.forkBuild
 }
 
 /** True when `current` is at or past `target`. Unparseable or absent versions never qualify. */

@@ -156,8 +156,8 @@ export function parseDevBuildStamp(version: string): Date | null {
   return parseHourlyVersionStamp(version) ?? parseAdhocVersionStamp(version)
 }
 
-// Fork patch: `<upstream stable>-dlux.N` is a stable fork build.
-const FORK_STABLE_VERSION = /^\d+\.\d+\.\d+-dlux\.\d+$/
+// Fork patch: `<upstream stable>+dlux.N` is a stable fork build; before 1.4.329 it was `-dlux.N`.
+const FORK_STABLE_VERSION = /^\d+\.\d+\.\d+[-+]dlux\.\d+$/
 
 export function getVersionChannel(version: string): ReleaseChannel | null {
   const normalized = normalizeTagToVersion(version)

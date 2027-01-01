@@ -94,7 +94,8 @@ async function fetchReleaseFeedOnce(deadline: AbortSignal): Promise<DatedRelease
 function parseReleaseFeed(body: string): DatedReleaseTag[] {
   const tags: DatedReleaseTag[] = []
   for (const entry of body.matchAll(ENTRY_RE)) {
-    const tag = entry[1].match(TAG_HREF_RE)?.[1]
+    // Fork patch: the feed writes the `+` of a fork tag as %2B.
+    const tag = decodeURIComponent(entry[1].match(TAG_HREF_RE)?.[1] ?? '')
     if (!tag) {
       continue
     }
