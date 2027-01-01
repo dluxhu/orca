@@ -153,6 +153,8 @@ Before the first merge:
   also the ones that Playwright starts, runs a hidden install that points the `@orca/*` links of the
   shared folder at the check worktree.
 
+- Since v1.4.329 the server build refuses a non-ASCII character in a regular expression: write it as
+  `\u2014`. Only the server build shows it.
 - The tests of an Orca terminal inherit `ORCA_PROFILES_ROOT`, so upstream's updater tests find this Mac's
   real app profiles and fail. Run them with `ORCA_PROFILES_ROOT=<an empty folder>`.
 
@@ -254,7 +256,8 @@ bin folder>` puts that Node first in `PATH`.
      1.4.323-dlux.4 has `dlux/item-chat-chips` at `b9be882f23b` and `dlux/glue-chips-no-fold` at
      `088fbb0fa17`: no item mentions (the `@` list in Other…, the note for each mentioned bot).
      On v1.4.329, `dlux/bot-move` without fork PR #64 (the moved bot's own chat records) is
-     `dlux/bot-move-released` (`00c07610221`), and `dlux/glue-move-export` is `ddf8d0850a7`.
+     `dlux/bot-move-released`, and `dlux/glue-move-export` is `dlux/glue-move-export-released`. Leave
+     `dlux/draft-indicator` out by removing its line from the list: nothing is stacked on it.
    - A pick that rerere resolves to the tree as it is adds nothing, and the script skips it.
    - On a conflict it stops with the branch, the files and the clean-up commands. Merge the
      tag into the branch and resolve there, or fix the files in the release worktree and run
