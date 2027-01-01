@@ -55,6 +55,11 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     load: async () => (await import('./bot-import.js')).BOT_IMPORT_HANDLERS
   },
   {
+    name: 'bot-migration',
+    keys: ['bot export', 'bot import'],
+    load: async () => (await import('./bot-migration.js')).BOT_MIGRATION_HANDLERS
+  },
+  {
     name: 'bot-tools',
     keys: ['bot tools', 'bot tools add', 'bot tools rm', 'bot tools connect'],
     load: async () => (await import('./bot-tools.js')).BOT_TOOLS_HANDLERS
@@ -148,6 +153,7 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     keys: [
       'gmail draft',
       'gmail send',
+      'gmail trash-draft',
       'gmail archive',
       'gmail label',
       'gmail mark-read',
@@ -178,6 +184,11 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
     load: async () => (await import('../slack/slack.js')).SLACK_HANDLERS
   },
   {
+    name: 'discord',
+    keys: ['discord read'],
+    load: async () => (await import('../discord/discord.js')).DISCORD_HANDLERS
+  },
+  {
     name: 'lark',
     keys: [
       'lark find',
@@ -185,6 +196,7 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
       'lark post',
       'lark attach',
       'lark react',
+      'lark pin',
       'lark edit',
       'lark delete'
     ],
@@ -192,7 +204,17 @@ export const BOT_HANDLER_GROUPS: HandlerGroup[] = [
   },
   {
     name: 'telegram',
-    keys: ['telegram find', 'telegram read', 'telegram post'],
+    keys: ['telegram find', 'telegram read', 'telegram post', 'telegram attach'],
     load: async () => (await import('../telegram/telegram.js')).TELEGRAM_HANDLERS
+  },
+  {
+    name: 'chat-app',
+    keys: ['chat-app find', 'chat-app post'],
+    load: async () => (await import('../chat-apps/plugin-chat-app.js')).PLUGIN_CHAT_APP_HANDLERS
+  },
+  {
+    name: 'teams',
+    keys: ['teams find', 'teams read', 'teams post', 'teams react'],
+    load: async () => (await import('../teams/teams.js')).TEAMS_HANDLERS
   }
 ]

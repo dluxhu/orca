@@ -29,11 +29,16 @@ function setFlagValue(
   flags: Map<string, string | boolean>,
   name: string,
   value: string,
-  repeatable: ReadonlySet<string>
+  repeatable: ReadonlySet<string>,
+  preserveMissingValueFlags?: readonly string[],
+  isBoolean = false
 ): void {
   const existing = flags.get(name)
+  if ((existing === true || existing === '') && preserveMissingValueFlags?.includes(name)) {
+    return
+  }
   // A later value must not erase an earlier missing repeatable-string value.
-  if (existing === true && repeatable.has(name) && !BOOLEAN_FLAGS.has(name)) {
+  if (existing === true && repeatable.has(name) && !isBoolean) {
     return
   }
   if (typeof existing === 'string' && repeatable.has(name)) {
@@ -81,6 +86,14 @@ export function parseArgs(
 
   for (let i = 0; i < argv.length; i += 1) {
     const token = argv[i]
+    if (token === '--') {
+      commandPath.push(...argv.slice(i + 1))
+      break
+    }
+    if (token === '-h' || token === '--h') {
+      flagEntries.push(['help', true])
+      continue
+    }
     if (!token.startsWith('--')) {
       commandPath.push(token)
       continue
@@ -110,7 +123,8 @@ export function parseArgs(
     }
     const hasNext = i + 1 < argv.length
     const next = argv[i + 1]
-    if (!hasNext || next.startsWith('--')) {
+    // Why: `-h` after a flag that takes a value is a help request, not the value.
+    if (!hasNext || next === '-h' || next.startsWith('--')) {
       flagEntries.push([flag, true])
       continue
     }
@@ -123,7 +137,14 @@ export function parseArgs(
   const flags = new Map<string, string | boolean>()
   for (const [name, value] of flagEntries) {
     if (typeof value === 'string') {
-      setFlagValue(flags, name, value, repeatable)
+      setFlagValue(
+        flags,
+        name,
+        value,
+        repeatable,
+        commandSpec?.preserveMissingValueFlags,
+        isBooleanFlag(name, commandSpec)
+      )
     } else if (value) {
       // Why: a later bare switch must not hide `--secure=false` from the does-not-take-a-value check.
       if (!(typeof flags.get(name) === 'string' && isBooleanFlag(name, commandSpec))) {
@@ -184,6 +205,11 @@ export function isCommandGroup(specs: CommandSpec[], commandPath: string[]): boo
 }
 
 export function normalizeCommandPositionals(specs: CommandSpec[], parsed: ParsedArgs): ParsedArgs {
+  // Never let a shorter command's positional argument steal an exact canonical subcommand.
+  if (specs.some((spec) => matches(spec.path, parsed.commandPath))) {
+    return { ...parsed, positionalFlagConflicts: [] }
+  }
+  let best: { spec: CommandSpec; base: string[]; positionalArgs: string[] } | undefined
   for (const spec of specs) {
     const positionalArgs = spec.positionalArgs ?? []
     // Alias-only paths still need canonicalization without positional arguments.
@@ -202,23 +228,29 @@ export function normalizeCommandPositionals(specs: CommandSpec[], parsed: Parsed
       if (!matches(parsed.commandPath.slice(0, base.length), base)) {
         continue
       }
-      const flags = new Map(parsed.flags)
-      const values = parsed.commandPath.slice(base.length)
-      // Record ambiguity here; validation reports it through the CLI error formatter.
-      const providedPositionals = values.map(
-        (_, index) => positionalArgs[Math.min(index, positionalArgs.length - 1)]
-      )
-      const positionalFlagConflicts = providedPositionals.filter((name) => flags.has(name))
-      values.forEach((value, index) => {
-        const name = providedPositionals[index]
-        if (!parsed.flags.has(name)) {
-          setFlagValue(flags, name, value, new Set(spec.repeatableFlags ?? []))
-        }
-      })
-      return { commandPath: spec.path, flags, positionalFlagConflicts }
+      if (!best || base.length > best.base.length) {
+        best = { spec, base, positionalArgs }
+      }
     }
   }
-  return parsed
+  if (!best) {
+    return parsed
+  }
+  const { spec, base, positionalArgs } = best
+  const flags = new Map(parsed.flags)
+  const values = parsed.commandPath.slice(base.length)
+  // Record ambiguity here; validation reports it through the CLI error formatter.
+  const providedPositionals = values.map(
+    (_, index) => positionalArgs[Math.min(index, positionalArgs.length - 1)]
+  )
+  const positionalFlagConflicts = providedPositionals.filter((name) => flags.has(name))
+  values.forEach((value, index) => {
+    const name = providedPositionals[index]
+    if (!parsed.flags.has(name)) {
+      setFlagValue(flags, name, value, new Set(spec.repeatableFlags ?? []))
+    }
+  })
+  return { commandPath: spec.path, flags, positionalFlagConflicts }
 }
 
 export function findCommandSpec(
@@ -278,7 +310,7 @@ export function validateCommandAndFlags(specs: CommandSpec[], parsed: ParsedArgs
     if (typeof value === 'string' && isBooleanFlag(flag, spec)) {
       throw new RuntimeClientError('invalid_argument', `--${flag} does not take a value.`)
     }
-    if (repeatable.has(flag) && !BOOLEAN_FLAGS.has(flag) && typeof value !== 'string') {
+    if (repeatable.has(flag) && !isBooleanFlag(flag, spec) && typeof value !== 'string') {
       throw new RuntimeClientError('invalid_argument', `Flag --${flag} requires a value.`)
     }
   }
