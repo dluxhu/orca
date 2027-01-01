@@ -3,10 +3,10 @@
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import * as z from 'zod'
-import { BotSchema } from '../../shared/bots/bot-record-schemas'
+import { BotSchema } from '../../shared/bots/core/bot-record-schemas'
 import { BotFullMigrationNotesSchema } from '../../shared/bots/bot-migration-full'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
-import { BOT_ITEMS_MIGRATIONS } from './bot-items-schema'
+import { BOT_ITEMS_MIGRATIONS } from './items/bot-items-schema'
 import {
   BotFullExportIdSchema,
   BotFullExportItemRowsSchema,

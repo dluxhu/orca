@@ -11,7 +11,7 @@ import {
   type BotMigrationSecretRequirement,
   type BotMigrationWarning
 } from '../../shared/bots/bot-migration-bundle'
-import { redactBotText } from '../../shared/bots/bot-text-scan'
+import { redactBotText } from '../../shared/bots/sharing/bot-text-scan'
 import {
   decodeTextFile,
   isWithinHome,

@@ -5,8 +5,8 @@
 import { lstat, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { Bot } from '../../../shared/bot-types'
-import { localBotHomeFilesystem, writeBotHome } from '../bot-home'
-import { scanBotText } from '../../../shared/bots/bot-text-scan'
+import { localBotHomeFilesystem, writeBotHome } from '../workspaces/bot-home'
+import { scanBotText } from '../../../shared/bots/sharing/bot-text-scan'
 import type { BotMovePackageEntry } from './bot-move-package'
 
 /** Orca writes these from the bot record; see generatedBotHomeFiles. */

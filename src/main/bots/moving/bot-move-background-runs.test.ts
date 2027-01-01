@@ -10,7 +10,7 @@ import { claudeProviderHandle } from '../../../shared/agent-session/lifecycle/pr
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { AgentSessionRecordReader } from '../../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { sessionRecord } from '../../runtime/rpc/orchestration/callers/session.test-fixture'
-import { BotLookAroundStore } from '../bot-look-around-store'
+import { BotLookAroundStore } from '../look-around/bot-look-around-store'
 import { isCarriedBackgroundRun } from './bot-move-background-runs'
 import { claudeTranscriptFileFor, type BotMoveChatAgent } from './bot-move-chats'
 import { readBotMoveTranscripts } from './bot-move-source-chats'
@@ -29,7 +29,7 @@ vi.mock(
     readAgentSessionRecordStore: () => records.store
   })
 )
-vi.mock('../bot-home', async (original) => ({
+vi.mock('../workspaces/bot-home', async (original) => ({
   ...(await original<object>()),
   botHomeFolder: () => '/bots/mover'
 }))
@@ -86,11 +86,15 @@ it('packs a bot’s chats with their place, never its Look around and Tidy-up ru
   }))
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the pack reads only these two of the runtime.
   const runtime = {
-    lookAround,
-    getOrchestrationDb: () => ({
-      getWorkerTerminalResourceByProcessIncarnation: () => undefined,
-      hasRecordedStructuredWorkerSession: () => false
-    })
+    parts: {
+      bots: { lookAround },
+      orchestration: {
+        getOrchestrationDb: () => ({
+          workerTerminals: { getWorkerTerminalResourceByProcessIncarnation: () => undefined },
+          dispatchLookup: { hasRecordedStructuredWorkerSession: () => false }
+        })
+      }
+    }
   } as unknown as OrcaRuntimeService
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the pack reads only these fields of the bot.
   const bot = { id: 'bot-1', folderWorkspaceId: 'home-1', agent: 'claude', folder: 'mover' } as Bot

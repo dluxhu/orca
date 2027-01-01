@@ -7,8 +7,8 @@ import { claudeProviderHandle } from '../../shared/agent-session/lifecycle/provi
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import type { AgentSessionRecordReader } from '../runtime/orchestration/addressing/session-lineage/structured-session-lineage'
 import { sessionRecord } from '../runtime/rpc/orchestration/callers/session.test-fixture'
-import { asRuntime, HOME_FOLDER_ID, makeBot } from './bot-finished-chat-close.test-fixture'
-import { BotLookAroundStore } from './bot-look-around-store'
+import { asRuntime, HOME_FOLDER_ID, makeBot } from './chats/bot-finished-chat-close.test-fixture'
+import { BotLookAroundStore } from './look-around/bot-look-around-store'
 import { exportFullBot } from './bot-migration-full-export'
 import { claudeTranscriptFileFor } from './moving/bot-move-chats'
 
@@ -30,7 +30,7 @@ vi.mock(
     readAgentSessionRecordStore: () => here.store
   })
 )
-vi.mock('./bot-home', async (original) => ({
+vi.mock('./workspaces/bot-home', async (original) => ({
   ...(await original<object>()),
   botHomeFolder: () => here.home
 }))
@@ -85,14 +85,22 @@ it('leaves Look around and Tidy-up runs out, unnamed, and names a chat it can’
     result: undefined
   }))
   const runtime = asRuntime({
-    lookAround,
-    getOrchestrationDb: () => ({
-      getWorkerTerminalResourceByProcessIncarnation: () => undefined,
-      hasRecordedStructuredWorkerSession: () => false
-    }),
-    requireStore: () => ({}),
-    botItems: { store: () => ({ exportMoveRows: () => ({ items: [], links: [], events: [] }) }) },
-    botWork: { moveStore: () => ({ exportMoveRows: () => [] }) }
+    parts: {
+      orchestration: {
+        getOrchestrationDb: () => ({
+          workerTerminals: { getWorkerTerminalResourceByProcessIncarnation: () => undefined },
+          dispatchLookup: { hasRecordedStructuredWorkerSession: () => false }
+        })
+      },
+      host: { requireStore: () => ({}) },
+      bots: {
+        lookAround,
+        botItems: {
+          store: () => ({ exportMoveRows: () => ({ items: [], links: [], events: [] }) })
+        },
+        botWork: { moveStore: () => ({ exportMoveRows: () => [] }) }
+      }
+    }
   })
 
   const { report } = await exportFullBot(runtime, bot, join(root, 'atlas.orcabot'), false)

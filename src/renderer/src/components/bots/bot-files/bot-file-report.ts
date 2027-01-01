@@ -6,7 +6,7 @@ import type {
   BotPlainExportResult
 } from '../../../../../shared/bots/bot-migration-full'
 import type { BotMigrationImportReport } from '../../../../../shared/bots/bot-migration-report'
-import { botErrorMessage, botErrorText } from '../bot-presentation'
+import { botErrorMessage, botErrorText } from '../core/bot-presentation'
 
 export type BotFileContents = {
   carried: string[]

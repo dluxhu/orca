@@ -6,8 +6,8 @@ import { listStructuredProviderSessionOwnership } from '../native-chat/agent-ses
 import { findConflictingStructuredAdoption } from '../native-chat/conversation-adoption/structured-agent-session-history-adoption'
 import { getProfileUserDataPath } from '../orca-profiles/profile-storage-paths'
 import type { OrcaRuntimeService } from '../runtime/orca-runtime'
-import { closeBotSession, runtimeBotChats } from './bot-chat-session'
-import { botsRootFolder } from './bot-home'
+import { closeBotSession, runtimeBotChats } from './chats/bot-chat-session'
+import { botsRootFolder } from './workspaces/bot-home'
 import { ConversationAlreadyHere } from './bot-migration-full-chat'
 import { withKimiFolderHere } from './bot-migration-full-check'
 import { codexThreadIsElsewhere } from './bot-migration-full-codex'
@@ -52,7 +52,7 @@ function conversationHolder(host: Host, agent: Bot['agent'], providerSessionId: 
 /** Whether a chat's bot was deleted here: its record stays, but its folder is no workspace now. */
 function leftByDeletedBot(runtime: OrcaRuntimeService, workspaceId: string): boolean {
   const scope = parseWorkspaceKey(workspaceId)
-  const folders = runtime.requireStore().getFolderWorkspaces?.()
+  const folders = runtime.parts.host.requireStore().getFolderWorkspaces?.()
   return (
     scope?.type === 'folder' &&
     folders !== undefined &&
@@ -63,14 +63,14 @@ function leftByDeletedBot(runtime: OrcaRuntimeService, workspaceId: string): boo
 export function botFullImportDeps(runtime: OrcaRuntimeService): BotFullImportDeps {
   const roots = botMoveChatRootsHere()
   return {
-    bots: runtime.bots,
+    bots: runtime.parts.bots.records,
     botsRoot: () => botsRootFolder(),
     stagingRoot: join(getProfileUserDataPath(), 'bot-imports'),
-    items: () => runtime.botItems.store(),
-    work: () => runtime.botWork.moveStore(),
-    createAutomation: (input) => runtime.createAutomation(input),
+    items: () => runtime.parts.bots.botItems.store(),
+    work: () => runtime.parts.bots.botWork.moveStore(),
+    createAutomation: (input) => runtime.parts.commands.automations.create(input),
     layLookAround: (botId, carried) =>
-      runtime.lookAround.update(botId, (current) => ({
+      runtime.parts.bots.lookAround.update(botId, (current) => ({
         state: withBotMoveLookAround(current, carried),
         result: undefined
       })),

@@ -7,7 +7,7 @@ import { lazyZodSchema } from '../../../shared/schema/lazy-zod-schema'
 import type { Automation } from '../../../shared/automations/automation-definition'
 import type { AutomationBotTarget } from '../../../shared/automation-bot-target'
 import type { Bot } from '../../../shared/bot-types'
-import { BotAgentSetupSchema } from '../../../shared/bots/bot-agent-setup'
+import { BotAgentSetupSchema } from '../../../shared/bots/settings/bot-agent-setup'
 
 const resultPlaceFields = () => ({ ref: z.string().optional(), label: z.string().optional() })
 

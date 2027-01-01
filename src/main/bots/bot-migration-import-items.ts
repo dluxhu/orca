@@ -7,7 +7,7 @@ import type {
   BotMigrationItem,
   BotMigrationSkippedEntry
 } from '../../shared/bots/bot-migration-bundle'
-import type { BotItemLinkInput } from './bot-items-input'
+import type { BotItemLinkInput } from './items/bot-items-input'
 import { resolveTargetResultsTo } from './bot-migration-dry-run'
 import type {
   BotMigrationCreateAutomationInput,

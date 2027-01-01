@@ -8,7 +8,7 @@ import {
 } from '../../shared/bots/bot-migration-full'
 import { lazyZodSchema } from '../../shared/schema/lazy-zod-schema'
 import { recordConnectorRequirements } from './bot-migration-export-automations'
-import { botToolsPath } from './bot-tools-path'
+import { botToolsPath } from './tools/bot-tools-path'
 
 const ToolSignInsSchema = lazyZodSchema(() =>
   z.object({ servers: z.array(z.object({ name: z.string(), credential: z.string().optional() })) })

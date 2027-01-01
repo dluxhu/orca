@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import type { Bot } from '../../shared/bot-types'
-import { makeBot } from './bot-finished-chat-close.test-fixture'
+import { makeBot } from './chats/bot-finished-chat-close.test-fixture'
 import { importBotMigrationBundle } from './bot-migration-import'
-import { changeBotToolServers, readBotToolServers } from './bot-tools-file'
+import { changeBotToolServers, readBotToolServers } from './tools/bot-tools-file'
 
 const file = (path: string, content: string) => ({ path, content, encoding: 'utf8' })
 const bundle = {

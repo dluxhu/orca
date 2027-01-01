@@ -18,8 +18,8 @@ import {
   isZstdTranscriptPath,
   zstdTranscriptStream
 } from '../../native-chat/transcript-streaming/transcript-zstd-decompression'
-import { LOOK_AROUND_PROMPT_OPENING } from '../bot-look-around-prompt'
-import { TIDY_UP_PROMPT_OPENING } from '../bot-memory-tidy-up'
+import { LOOK_AROUND_PROMPT_OPENING } from '../look-around/bot-look-around-prompt'
+import { TIDY_UP_PROMPT_OPENING } from '../soul-memory/bot-memory-tidy-up'
 import { botMoveCodexRolloutPath } from './bot-move-codex-chats'
 import {
   botMoveGrokSessionPath,
