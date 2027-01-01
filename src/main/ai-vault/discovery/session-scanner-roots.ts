@@ -2,8 +2,8 @@ import { claudeProfileHistoryDirs } from '../../claude-accounts/profiles/routing
 import { defaultAgentHomeDir } from '../../../shared/app-profiles/app-profile-homes'
 import { realpath } from 'node:fs/promises'
 import { join } from 'node:path'
-import { resolveAbsoluteDirOverride } from '../../../shared/file-access/absolute-dir-override'
-import { isWslUncPath } from '../../../shared/file-access/wsl-paths'
+import { resolveAbsoluteDirOverride } from '#shared/file-access/absolute-dir-override'
+import { isWslUncPath } from '#shared/file-access/wsl-paths'
 import { WSL_CODEX_RUNTIME_HOME_SEGMENTS } from '../../pty/shell-startup/codex-home-wsl-env'
 import { ompProfileSessionsDirs, resolveOmpSessionsDir } from '../scanners/omp/omp-session-root'
 
