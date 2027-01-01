@@ -6,13 +6,9 @@ import type { GitHubWorkItem } from '#shared/github/work-items/work-item-types'
 import type { JiraIssue } from '#shared/jira/jira-types'
 import type { LinearIssue } from '#shared/linear/issue-types'
 import type { GitLabWorkItem } from '#shared/gitlab/gitlab-types'
-import {
-  getTaskSourceCacheScope,
-  type TaskSourceContext
-} from '#shared/work-items/task-source-context'
+import type { TaskSourceContext } from '#shared/work-items/task-source-context'
 import { isPersonWorkspaceKey } from '#shared/workspace/identity/person-workspace-key'
 import {
-  automationsPageLocationKey,
   isAutomationsHistoryEntry,
   type AutomationsPageLocation
 } from './automations-page-location'
@@ -27,18 +23,18 @@ import {
   workspaceHistoryEntry,
   workspaceHistoryEntryMatches
 } from './workspace-navigation-workspace-entry'
+import {
+  isChatPlace,
+  shownEntry,
+  type WorktreeNavHistoryChatQuoteEntry
+} from './workspace-navigation-history-chat-place'
+import { getHistoryEntryKey, isSimpleViewEntry } from './workspace-navigation-history-entry-key'
 
 // Why: bound per-session history growth; 50 keeps goBack/goForward's linear scans cheap yet is never hit in normal use.
 export const MAX_WORKSPACE_HISTORY = 50
 
 // Why: entries may be page sentinels, not just worktree IDs; names keep the "worktree" prefix for call-site stability.
-type WorktreeNavHistorySimpleViewEntry = 'tasks' | 'automations' | 'artifacts' | 'skills'
-const SIMPLE_VIEW_ENTRIES: readonly WorktreeNavHistorySimpleViewEntry[] = [
-  'tasks',
-  'automations',
-  'artifacts',
-  'skills'
-]
+export type WorktreeNavHistorySimpleViewEntry = 'tasks' | 'automations' | 'artifacts' | 'skills'
 type WorktreeNavHistoryTaskDetailEntry =
   | {
       kind: 'task-detail'
@@ -74,6 +70,7 @@ export type WorktreeNavHistoryViewEntry =
   | { kind: 'start-page'; id: number }
   | WorktreeNavHistorySimpleViewEntry
   | WorktreeNavHistoryTaskDetailEntry
+  | WorktreeNavHistoryChatQuoteEntry
   | WorktreeNavHistoryAutomationsPageEntry
 export type WorktreeNavHistoryEntry = (string & {}) | WorktreeNavHistoryViewEntry
 
@@ -92,7 +89,8 @@ export type WorktreeNavHistorySlice = {
 }
 
 type ActivateFn = (worktreeId: string, executionHostId?: ExecutionHostId) => unknown
-type ViewActivateFn = (entry: WorktreeNavHistoryViewEntry) => void
+// False means the activation was refused; the history index then stays.
+type ViewActivateFn = (entry: WorktreeNavHistoryViewEntry) => boolean | void
 
 // Why: injected via setWorktreeNavActivator to avoid an import cycle (activation imports the store).
 let activator: ActivateFn | null = null
@@ -107,59 +105,25 @@ export function setWorktreeNavViewActivator(fn: ViewActivateFn | null): void {
   viewActivator = fn
 }
 
-function isSimpleViewEntry(
-  entry: WorktreeNavHistoryEntry
-): entry is WorktreeNavHistorySimpleViewEntry {
-  return (
-    typeof entry === 'string' &&
-    SIMPLE_VIEW_ENTRIES.includes(entry as WorktreeNavHistorySimpleViewEntry)
-  )
-}
-
 export function isViewEntry(entry: WorktreeNavHistoryEntry): entry is WorktreeNavHistoryViewEntry {
   return isSimpleViewEntry(entry) || typeof entry === 'object'
 }
 
-function isTaskStackEntry(entry: WorktreeNavHistoryEntry): boolean {
-  return entry === 'tasks' || (typeof entry === 'object' && entry.kind === 'task-detail')
+/** The workspace entry behind an entry: a chat place counts as its workspace. Null for a page. */
+export function historyEntryWorkspace(entry: WorktreeNavHistoryEntry | undefined): string | null {
+  if (isChatPlace(entry)) {
+    return entry.workspace
+  }
+  return typeof entry === 'string' && !isSimpleViewEntry(entry) ? entry : null
 }
 
-export function getHistoryEntryKey(entry: WorktreeNavHistoryEntry): string {
-  if (typeof entry === 'string') {
-    return isSimpleViewEntry(entry) ? `view:${entry}` : `worktree:${entry}`
-  }
-  if (entry.kind === 'start-page') {
-    return `view:start-page:${entry.id}`
-  }
-  if (entry.kind === 'automations-page') {
-    return `view:automations-page:${automationsPageLocationKey(entry.location)}`
-  }
-  if (entry.source === 'github') {
-    const sourceScope =
-      entry.sourceContext?.provider === 'github'
-        ? getTaskSourceCacheScope(entry.sourceContext)
-        : 'legacy'
-    return `view:task-detail:github:${sourceScope}:${entry.workItem.repoId}:${entry.workItem.type}:${entry.workItem.number}:${entry.initialTab ?? 'conversation'}`
-  }
-  if (entry.source === 'gitlab') {
-    const sourceScope =
-      entry.sourceContext?.provider === 'gitlab'
-        ? getTaskSourceCacheScope(entry.sourceContext)
-        : 'legacy'
-    return `view:task-detail:gitlab:${sourceScope}:${entry.workItem.repoId}:${entry.workItem.type}:${entry.workItem.number}`
-  }
-  if (entry.source === 'jira') {
-    const sourceScope =
-      entry.sourceContext?.provider === 'jira'
-        ? getTaskSourceCacheScope(entry.sourceContext)
-        : 'legacy'
-    return `view:task-detail:jira:${sourceScope}:${entry.issue.siteId ?? 'selected'}:${entry.issue.key}`
-  }
-  const sourceScope =
-    entry.sourceContext?.provider === 'linear'
-      ? getTaskSourceCacheScope(entry.sourceContext)
-      : 'legacy'
-  return `view:task-detail:linear:${sourceScope}:${entry.issue.workspaceId ?? 'selected'}:${entry.issue.id}`
+export function historyEntryWorkspaceId(entry: WorktreeNavHistoryEntry | undefined): string | null {
+  const workspace = historyEntryWorkspace(entry)
+  return workspace === null ? null : readWorkspaceHistoryEntry(workspace).worktreeId
+}
+
+function isTaskStackEntry(entry: WorktreeNavHistoryEntry): boolean {
+  return entry === 'tasks' || (typeof entry === 'object' && entry.kind === 'task-detail')
 }
 
 function isSameHistoryEntry(
@@ -186,6 +150,10 @@ export function isLiveEntry(
       state.settings?.experimentalUnifiedSidebar === true &&
       !isStartPageHandingOver(page, state.pendingWorktreeCreations ?? {})
     )
+  }
+  if (isChatPlace(entry)) {
+    // A chat place whose tab is closed still shows its workspace.
+    return isLiveEntry(entry.workspace, state, snap)
   }
   if (entry === 'skills') {
     return state.settings?.skillsPageAvailable === true
@@ -236,16 +204,17 @@ export function appendHistoryEntry(
   return { worktreeNavHistory, worktreeNavHistoryIndex: worktreeNavHistory.length - 1 }
 }
 
-/** The most recent still-existing workspace at or before the current history entry, skipping pages. */
+/** The most recent still-existing workspace at or before the current history entry, skipping
+ *  pages. A chat place counts as its workspace. */
 export function findLastVisitedLiveWorkspaceEntry(
   history: readonly WorktreeNavHistoryEntry[],
   index: number,
   catalog: WorkspaceNavigationCatalog
 ): string | null {
   for (let i = index; i >= 0; i--) {
-    const entry = history[i]
-    if (!isViewEntry(entry) && isLiveEntry(entry, catalog)) {
-      return entry
+    const workspace = historyEntryWorkspace(history[i])
+    if (workspace !== null && isLiveEntry(workspace, catalog)) {
+      return workspace
     }
   }
   return null
@@ -263,8 +232,12 @@ export function findLastVisitedLiveWorkspaceId(
 /** Nearest live entry in the `step` direction, skipping repeats of the current one left by a deleted entry between them. */
 function findLiveHistoryIndex(state: AppState, step: -1 | 1, snap?: OwnershipSnap): number | null {
   const { worktreeNavHistory: history, worktreeNavHistoryIndex: cursor } = state
+  const current = history[cursor] && shownEntry(history[cursor], state)
   for (let i = cursor + step; i >= 0 && i < history.length; i += step) {
-    if (isLiveEntry(history[i], state, snap) && !isSameHistoryEntry(history[cursor], history[i])) {
+    if (
+      isLiveEntry(history[i], state, snap) &&
+      !isSameHistoryEntry(current, shownEntry(history[i], state))
+    ) {
       return i
     }
   }
@@ -333,7 +306,7 @@ export function historyIndexAfterLeavingStartPage(
     if (view === 'terminal') {
       return workspaceHistoryEntryMatches(
         state,
-        entry,
+        historyEntryWorkspace(entry),
         state.activeWorktreeId,
         state.activeWorkspaceExecutionHostId
       )
@@ -431,8 +404,9 @@ function navigateToIndex(
         return
       }
       // Why: use setActiveView (not open*Page) so replay doesn't mutate previousViewBefore* or fire page-open side effects.
-      viewActivator(targetEntry)
-      set({ worktreeNavHistoryIndex: targetIndex })
+      if (viewActivator(targetEntry) !== false) {
+        set({ worktreeNavHistoryIndex: targetIndex })
+      }
     } else {
       if (!activator) {
         // Why: warn (not a silent no-op) so a missing activator is diagnosable.
