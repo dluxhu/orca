@@ -1,7 +1,7 @@
 // `orca bot export` and `orca bot import`: Orca-to-Orca bot migration via file or paired server.
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
-import { gunzipSync, gzipSync } from 'node:zlib'
+import { gzipSync } from 'node:zlib'
 import { BOT_AGENTS, isBotAgent, type BotAgent } from '../../shared/bot-types'
 import {
   BotMigrationBundleV1Schema,
@@ -15,6 +15,16 @@ import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClient } from '../runtime/client'
 import { RuntimeClientError } from '../runtime/connection/types'
+import { callBots } from './bot-migration-request'
+import {
+  decodeMigrationBundleBytes,
+  printableReport,
+  withKeyLine,
+  writeBundle,
+  type BundleFiles
+} from './bot-migration-files'
+
+export { decodeMigrationBundleBytes }
 
 export type PairedSourceClientFactory = (
   userDataPath: string,
@@ -24,44 +34,9 @@ export type PairedSourceClientFactory = (
 const defaultPairedSourceClientFactory: PairedSourceClientFactory = (userDataPath, server) =>
   new RuntimeClient(userDataPath, undefined, null, server)
 
-function isGzipBytes(bytes: Buffer): boolean {
-  return bytes.length >= 2 && bytes[0] === 0x1f && bytes[1] === 0x8b
-}
-
 export function encodeMigrationBundleBytes(bundle: BotMigrationBundleV1, outPath: string): Buffer {
   const jsonBytes = Buffer.from(`${JSON.stringify(bundle, null, 2)}\n`, 'utf8')
   return outPath.toLowerCase().endsWith('.gz') ? gzipSync(jsonBytes) : jsonBytes
-}
-
-const MAX_BUNDLE_BYTES = 32 * 1024 * 1024
-
-export function decodeMigrationBundleBytes(bytes: Buffer, label: string): BotMigrationBundleV1 {
-  let text: string
-  try {
-    if (bytes.length > MAX_BUNDLE_BYTES) {
-      throw new Error('too large')
-    }
-    text = (
-      isGzipBytes(bytes) ? gunzipSync(bytes, { maxOutputLength: MAX_BUNDLE_BYTES }) : bytes
-    ).toString('utf8')
-  } catch {
-    throw new RuntimeClientError('invalid_argument', `Could not decompress ${label}.`)
-  }
-  let parsedJson: unknown
-  try {
-    parsedJson = JSON.parse(text)
-  } catch {
-    throw new RuntimeClientError('invalid_argument', `${label} is not valid JSON.`)
-  }
-  const validated = BotMigrationBundleV1Schema.safeParse(parsedJson)
-  if (!validated.success) {
-    const issue = validated.error.issues[0]
-    throw new RuntimeClientError(
-      'invalid_argument',
-      `${label}: ${issue?.path.join('.') || 'bundle'}: ${issue?.message ?? 'invalid migration bundle'}`
-    )
-  }
-  return validated.data
 }
 
 export function formatBotExportSummary(bundle: BotMigrationBundleV1, outPath: string): string {
@@ -173,7 +148,8 @@ export function formatBotImportReport(report: BotMigrationImportReport): string 
 }
 
 export function createBotMigrationHandlers(
-  createPairedSourceClient: PairedSourceClientFactory = defaultPairedSourceClientFactory
+  createPairedSourceClient: PairedSourceClientFactory = defaultPairedSourceClientFactory,
+  files: BundleFiles = {}
 ): Record<string, CommandHandler> {
   return {
     'bot export': async ({ flags, cwd, client, json }) => {
@@ -192,18 +168,19 @@ export function createBotMigrationHandlers(
         maxFileBytes = parsed
       }
       const resolvedOut = resolveCallerFilePath(out, cwd)
-      const response = await client.call<{ bundle: BotMigrationBundleV1 }>('bots.export', {
+      const response = await callBots<{ bundle: BotMigrationBundleV1 }>(client, 'bots.export', {
         bot,
         ...(maxFileBytes !== undefined ? { maxFileBytes } : {})
       })
       const bundle = BotMigrationBundleV1Schema.parse(response.result.bundle)
       await mkdir(dirname(resolvedOut), { recursive: true })
-      await writeFile(resolvedOut, encodeMigrationBundleBytes(bundle, resolvedOut))
+      const keyFile = await writeBundle(files, resolvedOut, bundle, encodeMigrationBundleBytes)
       printResult(
         {
           ...response,
           result: {
             out: resolvedOut,
+            ...(keyFile ? { keyFile } : {}),
             bot: bundle.bot.name,
             agent: bundle.bot.agent,
             files: bundle.files.length,
@@ -226,7 +203,7 @@ export function createBotMigrationHandlers(
           }
         },
         json,
-        () => formatBotExportSummary(bundle, out)
+        () => withKeyLine(formatBotExportSummary(bundle, out), keyFile)
       )
     },
     'bot import': async ({ flags, cwd, client, json }) => {
@@ -295,10 +272,10 @@ export function createBotMigrationHandlers(
         const bytes = await readFile(resolvedFile).catch(() => {
           throw new RuntimeClientError('invalid_argument', `Can't read ${fileFlag}.`)
         })
-        bundle = decodeMigrationBundleBytes(bytes, fileFlag)
+        bundle = (files.decode ?? decodeMigrationBundleBytes)(bytes, fileFlag)
       }
 
-      const response = await client.call<{ report: BotMigrationImportReport }>('bots.import', {
+      const response = await callBots<{ report: BotMigrationImportReport }>(client, 'bots.import', {
         bundle,
         ...(name !== undefined ? { name } : {}),
         ...(agent !== undefined ? { agent } : {}),
@@ -306,7 +283,7 @@ export function createBotMigrationHandlers(
         ...(noHandoff ? { noHandoff: true } : {}),
         ...(dryRun ? { dryRun: true } : {})
       })
-      printResult(response, json, (value) => formatBotImportReport(value.report))
+      printResult(response, json, (value) => printableReport(formatBotImportReport(value.report)))
     }
   }
 }

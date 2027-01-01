@@ -12,7 +12,11 @@ import {
   type BotMigrationBundleV1,
   type BotMigrationImportReport
 } from '../../shared/bots/bot-migration-bundle'
-import { isHomeFileContained, writeContainedHomeFile } from './bot-migration-file-safety'
+import {
+  addContainedHomeFile,
+  isHomeFileContained,
+  writeContainedHomeFile
+} from './bot-migration-file-safety'
 
 const MAX_HOME_CHAT_HANDOFF_CHARS = 16_000
 
@@ -244,7 +248,7 @@ export async function applyBotMigrationHandoff(
     chosenTranscriptRel =
       priorArtifacts?.transcriptPath ??
       (await chooseNonCollidingPath(home, BOT_MIGRATION_TRANSCRIPT_PATH))
-    await writeContainedHomeFile(home, chosenTranscriptRel, `${transcript}\n`)
+    await addContainedHomeFile(home, chosenTranscriptRel, `${transcript}\n`)
     transcriptArchived = true
   }
 
@@ -254,7 +258,7 @@ export async function applyBotMigrationHandoff(
     chosenSummaryRel =
       priorArtifacts?.summaryPath ??
       (await chooseNonCollidingPath(home, BOT_MIGRATION_HANDOFF_PATH))
-    await writeContainedHomeFile(home, chosenSummaryRel, `${summary}\n`)
+    await addContainedHomeFile(home, chosenSummaryRel, `${summary}\n`)
     summaryWritten = true
   }
 

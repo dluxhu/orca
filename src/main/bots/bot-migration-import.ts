@@ -1,6 +1,6 @@
 // Host-side Orca-to-Orca bot import: recreates a bot on the target Orca from a migration bundle,
 // regenerating Orca-owned files, remapping references, and returning a structured import report.
-import { access, chmod, mkdir, realpath, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, realpath, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { AutomationBotResultsTo } from '../../shared/automation-bot-target'
 import type { BotToolServer } from '../../shared/bot-tools'
@@ -17,7 +17,11 @@ import { errorMessage } from '../../shared/errors/error-message'
 import type { BotController } from './core/bot-controller'
 import { botHomeFolder } from './workspaces/bot-home'
 import type { BotItemsStore } from './items/bot-items-store'
-import { assertReimportStaysInHome, isTargetContained } from './bot-migration-file-safety'
+import {
+  assertReimportStaysInHome,
+  heldHomeFile,
+  isTargetContained
+} from './bot-migration-file-safety'
 import { buildMigrationDryRunReport } from './bot-migration-dry-run'
 import {
   applyOrRecordBotMigrationHandoff,
@@ -170,26 +174,22 @@ export async function importBotMigrationBundle(
         })
         continue
       }
-      // On idempotent re-import, preserve an existing MEMORY.md so target-side notes and the
-      // migration pointer line are not overwritten.
-      if (
-        reimported &&
-        file.path === 'MEMORY.md' &&
-        (await access(targetPath).then(
-          () => true,
-          () => false
-        ))
-      ) {
-        writtenFiles += 1
-        memoryFiles += 1
-        continue
+      const bytes = Buffer.from(file.content, file.encoding === 'base64' ? 'base64' : 'utf8')
+      const held = reimported ? await heldHomeFile(targetPath, bytes) : null
+      // MEMORY.md always differs, by its pointer line.
+      if (held === 'blocked' || (held === 'changed' && file.path !== 'MEMORY.md')) {
+        skipped.push({
+          kind: 'file',
+          name: file.path,
+          reason: 'kept as it is here: it changed since the first import'
+        })
       }
-      await mkdir(dirname(targetPath), { recursive: true })
-      await (file.encoding === 'base64'
-        ? writeFile(targetPath, Buffer.from(file.content, 'base64'))
-        : writeFile(targetPath, file.content, 'utf8'))
-      if (file.executable && process.platform !== 'win32') {
-        await chmod(targetPath, 0o755)
+      if (!held) {
+        await mkdir(dirname(targetPath), { recursive: true })
+        await writeFile(targetPath, bytes)
+        if (file.executable && process.platform !== 'win32') {
+          await chmod(targetPath, 0o755)
+        }
       }
       writtenFiles += 1
       if (file.path === 'MEMORY.md' || file.path.startsWith('memory/')) {
@@ -210,13 +210,14 @@ export async function importBotMigrationBundle(
       : bundle.bot.avatar
         ? 'emoji'
         : undefined
-    if (bundle.bot.avatarImageBase64) {
+    // The picture, Look Around and tools are the owner's from the first import on.
+    if (bundle.bot.avatarImageBase64 && !reimported) {
       await deps.bots.setAvatarImage(bot.id, Buffer.from(bundle.bot.avatarImageBase64, 'base64'))
       avatarKind = 'upload'
     }
 
     let migratedLookAround: BotMigrationImportReport['migrated']['lookAround']
-    if (bundle.bot.lookAround) {
+    if (bundle.bot.lookAround && !reimported) {
       await deps.bots.update?.(bot.id, {
         lookAround: { ...bundle.bot.lookAround, on: false }
       })
@@ -225,7 +226,7 @@ export async function importBotMigrationBundle(
     }
 
     const migratedTools: string[] = []
-    if (bundle.tools.length > 0) {
+    if (bundle.tools.length > 0 && !reimported) {
       const servers: BotToolServer[] = bundle.tools.map((tool) => {
         if (tool.kind === 'http') {
           const { url } = sanitizeMigrationToolUrl(tool.url)
