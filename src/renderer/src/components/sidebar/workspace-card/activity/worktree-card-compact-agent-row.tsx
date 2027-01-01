@@ -28,6 +28,7 @@ import { getCompactAgentLineOrder } from './worktree-card-compact-agent-line-ord
 import type { ProgramStatusPresentation } from '#shared/program-status/presentation'
 import { resolveRowProgramStatus } from '@/lib/program-status/agent-row-presentation'
 import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
+import { DraftPencil } from '../../drafts/SidebarDraftPencil'
 import { RowDoneButton } from '../../threads/unified/RowDoneButton'
 import { useAgentRowMenuTrigger } from '../../workspace-actions/context-menu/agent-row-menu-target'
 
@@ -337,6 +338,7 @@ export const CompactAgentRow = React.memo(function CompactAgentRow({
           )}
         </>
       )}
+      <DraftPencil />
       {hasChildDisclosure ? (
         <DashboardAgentChildDisclosure
           childAgentCount={childAgentCount}

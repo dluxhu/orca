@@ -102,6 +102,18 @@ export const getShowPinnedWorktreesInGroupsEntry = createLocalizedCatalog(
   })
 )
 
+export const getSidebarDraftsEntry = createLocalizedCatalog((): SettingsSearchEntry => ({
+  title: translate('sidebar.drafts.settingTitle', 'Mark unsent drafts'),
+  description: translate(
+    'sidebar.drafts.settingDescription',
+    'Show a pencil on chats with an unsent draft. A closed group shows it for the chats inside.'
+  ),
+  keywords: searchKeywords([
+    ['auto.components.settings.appearance.search.5bff6a2ef0', 'sidebar'],
+    ['sidebar.drafts.unsent', 'Unsent draft']
+  ])
+}))
+
 export const getSidebarEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
   {
     title: translate('auto.components.settings.appearance.search.9bc701a4d1', 'Show Tasks button'),
@@ -157,6 +169,7 @@ export const getSidebarEntries = createLocalizedCatalog((): SettingsSearchEntry[
       ['auto.components.settings.appearance.search.839fb1e3ed', 'toolbox']
     ])
   },
+  getSidebarDraftsEntry(),
   getSidebarSectionsEntry(),
   getShowPinnedWorktreesInGroupsEntry()
 ])

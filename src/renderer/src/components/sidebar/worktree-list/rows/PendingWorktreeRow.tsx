@@ -12,6 +12,7 @@ import {
   pendingCreationTitle,
   type PendingWorktreeCreation
 } from '@/lib/workspace/creation/pending-worktree-creation'
+import { DraftPencil, DraftRow } from '../../drafts/SidebarDraftPencil'
 import { useTranslate } from '@/i18n/use-translate'
 
 type PendingRowLayout = 'cards' | 'threads'
@@ -146,6 +147,9 @@ export function PendingWorktreeRow({
         )}
       >
         <CreationLines entry={entry} />
+        <DraftRow holds={(place) => place.creation === creationId}>
+          <DraftPencil />
+        </DraftRow>
       </button>
       <button
         type="button"

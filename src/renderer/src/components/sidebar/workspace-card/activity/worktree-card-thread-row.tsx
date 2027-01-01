@@ -17,6 +17,7 @@ import { getAgentRowPrimaryText } from '#shared/agent-status/presentation/agent-
 import { formatAgentTypeLabel } from '#shared/agent-status/presentation/agent-type-label'
 import { agentRowDisplayDotState } from '#shared/agent-row-dot-state'
 import { RowDoneButton } from '../../threads/unified/RowDoneButton'
+import { DraftPencil } from '../../drafts/SidebarDraftPencil'
 import { useAgentRowMenuTrigger } from '../../workspace-actions/context-menu/agent-row-menu-target'
 import { CardHostBadge } from '../host/CardHostBadge'
 import { WorktreeCardNotificationsMutedBadge } from '../identity/WorktreeCardNotificationsMutedBadge'
@@ -354,16 +355,19 @@ export function ThreadAgentRow({
       aria-expanded={onToggleChildAgents ? childAgentsExpanded : undefined}
       aria-description={parentConversationDescription}
       end={
-        onArchive && sendTargetStatus === undefined ? (
-          <RowDoneButton
-            hoverOnly
-            running={archiveRunning}
-            onArchive={() => onArchive(agent.paneKey)}
-            time={status}
-          />
-        ) : (
-          status
-        )
+        <>
+          <DraftPencil className="mr-1.5" />
+          {onArchive && sendTargetStatus === undefined ? (
+            <RowDoneButton
+              hoverOnly
+              running={archiveRunning}
+              onArchive={() => onArchive(agent.paneKey)}
+              time={status}
+            />
+          ) : (
+            status
+          )}
+        </>
       }
       below={
         <>
