@@ -1,6 +1,7 @@
 import type { TerminalRestoreStep } from '#shared/backend/backend-desktop-core-contract'
 import { ipcMain, type WebContents } from 'electron'
 import { abortWhenRendererGone } from '../ipc/renderer-requests/renderer-lifetime-abort'
+import { registerProfileManagerIpc } from '../app-profiles/profile-manager'
 import { logStartupMilestone } from '../diagnostics/startup-diagnostics'
 import { mainProcessState as state } from './main-process-state'
 import { parseOpenInMainWindowRequest } from '#shared/window-ownership/main-window-view-request'
@@ -44,6 +45,7 @@ async function restoreTerminals(sender: WebContents, step: TerminalRestoreStep):
 }
 
 export function registerMainProcessIpcHandlers(): void {
+  registerProfileManagerIpc()
   registerDesktopCoreOwnerIpcHandlers()
   ipcMain.handle('app:awaitFirstWindowStartupServices', async () => {
     await Promise.all([

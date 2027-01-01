@@ -24,8 +24,8 @@ describe('the Dock tile of a profile serve', () => {
     vi.resetModules()
     const dock = await import('./app-profile-dock')
     const target = { setActivationPolicy: vi.fn(), dock: { setMenu: vi.fn() } }
-    expect(dock.keepsDockTileWithoutWindow()).toBe(false)
-    expect(dock.installProfileDockMenu(vi.fn(), () => null, target)).toBe(false)
+    expect(dock.isProfileServe()).toBe(false)
+    expect(dock.installProfileDockMenu(vi.fn(), () => null, vi.fn(), target)).toBe(false)
     expect(target.setActivationPolicy).not.toHaveBeenCalled()
   })
 
@@ -33,18 +33,19 @@ describe('the Dock tile of a profile serve', () => {
     vi.resetModules()
     const dock = await import('./app-profile-dock')
     dock.markProfileServe()
-    expect(dock.keepsDockTileWithoutWindow()).toBe(true)
+    expect(dock.isProfileServe()).toBe(true)
     const target = { setActivationPolicy: vi.fn(), dock: { setMenu: vi.fn() } }
     const openWindow = vi.fn()
-    expect(dock.installProfileDockMenu(openWindow, () => null, target)).toBe(true)
+    const quitCompletely = vi.fn()
+    expect(dock.installProfileDockMenu(openWindow, () => null, quitCompletely, target)).toBe(true)
     expect(target.setActivationPolicy).toHaveBeenCalledWith('regular')
     expect(target.dock.setMenu).toHaveBeenCalledTimes(1)
-    expect(h.items.map((item) => item.label)).toEqual(['Open Window', 'Quit Completely'])
+    // Upstream's one Quit Completely... item: it stops the terminal sessions and the serve.
+    expect(h.items.map((item) => item.label)).toEqual(['Open Window', 'Quit Completely...'])
     h.items[0].click()
     expect(openWindow).toHaveBeenCalledTimes(1)
-    // A serve without a supervisor (its parent is launchd here) quits itself.
     h.items[1].click()
-    await vi.waitFor(() => expect(h.quit).toHaveBeenCalledTimes(1))
+    expect(quitCompletely).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -95,14 +96,5 @@ describe('Quit Completely', () => {
     await quitServeCompletely({ run: byHand, kill, quit })
     expect(quit).toHaveBeenCalledTimes(1)
     expect(kill).not.toHaveBeenCalled()
-  })
-
-  it("adds Quit Completely to the app menu only in a profile's serve", async () => {
-    vi.resetModules()
-    const dock = await import('./app-profile-dock')
-    const onQuit = vi.fn()
-    expect(dock.withProfileQuitCompletely({ onQuit })).toEqual({ onQuit })
-    dock.markProfileServe()
-    expect(dock.withProfileQuitCompletely({ onQuit }).onQuitServeCompletely).toBeTypeOf('function')
   })
 })
