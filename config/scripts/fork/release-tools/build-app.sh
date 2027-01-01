@@ -92,7 +92,8 @@ step node config/scripts/fork/graft-orcad-template-targets.mjs "$BUILD/up/Orca.a
 rm -rf "$BUILD/up"
 # ORCA_MAC_RELEASE=1 is upstream's release signing: hardened runtime, timestamps, the helpers'
 # entitlements, and notarization of the app (with APPLE_KEYCHAIN_PROFILE) before the zip and the
-# dmg are made. It ignores ORCA_LOCAL_BUILD_VERSION, so the version is set with extraMetadata.
+# dmg are made. The version is set with extraMetadata: electron-builder drops
+# the `+dlux.<N>` of package.json, and a release build ignores ORCA_LOCAL_BUILD_VERSION.
 step env -u APPLE_ID -u APPLE_APP_SPECIFIC_PASSWORD -u APPLE_API_KEY ORCA_MAC_RELEASE=1 \
   APPLE_KEYCHAIN_PROFILE="$NOTARY_PROFILE" ORCA_REQUIRE_ORCAD_TEMPLATE=1 \
   pnpm exec electron-builder --config config/electron-builder.config.cjs --mac zip dmg --arm64 --publish never \

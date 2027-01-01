@@ -127,4 +127,14 @@ merged r2 (rerere)
 combined" "$(combine)"
 expect "combine: the replayed text is the fix" "r1+r2" "$(cat k.txt)"
 
+# d: VERSION puts the fork version into package.json, as build-release.sh does.
+git checkout -q v2.0.0; printf '{\n  "version": "2.0.0",\n  "x": "2.0.0"\n}\n' >package.json; git add package.json; git commit -q -m pkg; git tag -f v2.0.0 >/dev/null
+order k
+expect "combine: VERSION is stamped" "merged k
+combined" "$(VERSION=2.0.0+dlux.1 combine)"
+expect "combine: only the version line changes" '{
+  "version": "2.0.0+dlux.1",
+  "x": "2.0.0"
+}' "$(cat package.json)"
+
 [ $failures -eq 0 ] && echo "release.test.sh: all passed" || { echo "release.test.sh: $failures failed"; exit 1; }

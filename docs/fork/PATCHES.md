@@ -17,7 +17,9 @@ script reads its "Release order" list.
   tag into it.
 - Only `dlux/fork-setup` changes this file. Other branches keep their notes in their PR.
 - A release is cut from the newest upstream stable tag whenever a release is necessary. There
-  is no weekly limit and no wait for a newer tag. The version is `<upstream version>-dlux.<N>`.
+  is no weekly limit and no wait for a newer tag. The version is `<upstream version>+dlux.<N>`:
+  a build part, so a fork build ranks above its base (dlux, 2027-01-01). Releases before 1.4.329 have
+  `-dlux.<N>`, which ranks below it.
 - Turn on `git rerere` (`git config rerere.enabled true`), so a resolved conflict is reused
   in the next merge and in the release build.
 
@@ -55,7 +57,7 @@ The release build adds these branches onto the upstream stable tag, in this orde
 28. `dlux/draft-indicator` - upstream candidate, not offered yet: a pencil in the sidebar on the lowest visible row that leads to an unsent draft; Settings > Appearance > Sidebar > "Mark unsent drafts", off by default (fork PR #79).
 29. `dlux/glue-chips-no-fold` - glue: the resolution of `dlux/item-chat-chips` and `dlux/activity-no-fold`, which change the same lines of the Activity comment card (see "Glue branches"). Right before `dlux/activity-no-fold`.
 30. `dlux/activity-no-fold` - fork-only (dlux preference), not offered: in a bot item's Activity nothing folds; an answered ask shows whole (its context, the question, the answer), and older plain comments no longer clamp to 3 lines (fork PR #70). It removes folding upstream chose.
-31. `dlux/fork-release-channel` - fork-only: the release channel Stable; a fork version `<upstream version>-dlux.N` is a stable build (fork PR #38). The Nightly ended on 2026-11-30.
+31. `dlux/fork-release-channel` - fork-only: the release channel Stable; a fork version `<upstream version>+dlux.N` is a stable build and newer than its base (fork PR #38). The Nightly ended on 2026-11-30.
 32. `dlux/fork-setup` - fork-only: identity, shared profile, update feed, headless orcad fallback, this file. Stacked on `dlux/cli-wrapper-exec`, `dlux/cli-link-notice` and `dlux/fork-release-channel` (it holds the resolution of their release repo lines, as a glue branch does). Last, except the branches stacked on it.
 33. `dlux/profiles` - upstream candidate: app profiles, each a separate app with its own data, `~/.orca` and agent folders (fork PR #43). Stacked on `dlux/fork-setup`.
 34. `dlux/profile-manager` - upstream candidate: the Profile Manager, `orca profiles` commands for user-set ids, kept data, rename, port and Start at login; saved ports (also the default app's `defaultPort`) that `orca serve` uses without `--port`; Settings > General "Port"; the runtime file names its owner (`role`) for the profile states (fork PR #46). Stacked on `dlux/profiles`.
@@ -227,8 +229,9 @@ bin folder>` puts that Node first in `PATH`.
    upstream remote.
    - The base is the newest upstream stable tag (`vX.Y.Z`). The script refuses a base that is
      not a stable tag.
-   - The version is `<base version>-dlux.<N>`, for example `1.4.259-dlux.1`. N goes up by
-     one when the same base is built again.
+   - The version is `<base version>+dlux.<N>`, for example `1.4.329+dlux.1`. N goes up by
+     one when the same base is built again. The last commit puts it into `package.json`
+     (`stamp-version.sh`): the Linux server reports that version.
    - It makes `release/<version>` from the base in a new worktree and adds each branch of
      "Release order" as one commit: the branch's diff from the stable commit it is based on,
      by a 3-way cherry-pick. A stacked branch adds only its own change: its diff from the part
@@ -247,7 +250,7 @@ bin folder>` puts that Node first in `PATH`.
    - On a conflict it stops with the branch, the files and the clean-up commands. Merge the
      tag into the branch and resolve there, or fix the files in the release worktree and run
      `git rerere` to record the fix. Clean up, and run the script again: rerere replays the fix.
-   - The release tree must be the checked tree: `git diff --quiet <combined HEAD> release/<version>`.
+   - The release tree must be the checked tree (make that one with `VERSION=<version> combine.sh`): `git diff --quiet <combined HEAD> release/<version>`.
      `build-release.sh` reads `origin/` refs and `combine.sh` local ones (`REMOTE=origin` for the same refs), so push first.
      A fix after the checks means: remove the local tag, branch and worktree, move the local
      `release/latest` back, and run it again.
@@ -435,9 +438,17 @@ the table above.
 ## Branch dlux/fork-release-channel
 
 Fork-only. The release channel switcher (Option-click the "About" header in Settings > General)
-lists only Stable. A fork version `<upstream version>-dlux.N` is the `stable` channel, so a fork
+lists only Stable. A fork version `<upstream version>+dlux.N` (before 1.4.329: `-dlux.N`) is the `stable` channel, so a fork
 build gets the stable agent-state rules and release-asset policies, and `/releases/latest`
 accepts it. Its PR on the fork holds the description, the files and the re-apply notes.
+
+Semver ignores a build part, so `+dlux.N` needs our own order in two places: `compareAppVersions`
+(`app-version.ts`, also used by `compareVersions` in `updater-fallback.ts`), and electron-updater's
+`isUpdateAvailable`, in `config/patches/electron-updater@6.8.12.patch`. Without them an installed
+`+dlux.1` is never offered `+dlux.2`. Any other build part compares as in semver. Re-apply: when
+upstream changes that patch file, add our `out/AppUpdater.js` part again and put the file's sha256 into
+`pnpm-lock.yaml` (three places). Every new compare of app versions goes through these functions. GitHub
+writes the `+` as `%2B` in the Atom feed and as `+` in a redirect.
 
 The fork's Nightly ended on 2026-11-30, because upstream stopped its daily builds
 (stablyai/orca#52449). The `nightly/*` branches and the three Nightly prereleases stay as they
@@ -670,7 +681,7 @@ with a tag, and on `ci/combined-*`). It builds `orca-server-linux-{x64,arm64}.ta
 runs `config/docker/orca-server/smoke.sh` (pair, a worktree terminal, a recreate after a kill, a
 refused second server, two replacements at once). `publish.sh` attaches the tarballs of that run and
 `orca-server-sha256sums.txt` to the release. When the release is published, the workflow pushes
-`ghcr.io/dluxhu/orca-server:<version>`. How to run and update a container:
+`ghcr.io/dluxhu/orca-server:<base>-dlux.<N>` (a Docker tag cannot have a `+`). How to run and update a container:
 `docs/fork/linux-server.md`.
 
 **Why.** Upstream's server tarball is upstream code; a fork server needs the fork patches.

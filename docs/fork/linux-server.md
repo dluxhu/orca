@@ -12,8 +12,9 @@ and `codex`, a container recreate after a kill, a refused second server). Only t
 out, with:
 
 - `orca-server-linux-x64.tar.gz`, `orca-server-linux-arm64.tar.gz`, `orca-server-sha256sums.txt`
-- the image `ghcr.io/dluxhu/orca-server:<version>` (and `:latest`), for example
-  `ghcr.io/dluxhu/orca-server:1.4.306-dlux.3`
+- the image `ghcr.io/dluxhu/orca-server:<base>-dlux.<N>` (and `:latest`). A Docker tag cannot have a
+  `+`, so the image of `1.4.329+dlux.1` is `ghcr.io/dluxhu/orca-server:1.4.329-dlux.1`. The server in
+  it reports `1.4.329+dlux.1`.
 
 For an older tag: `gh workflow run fork-server-release.yml -R dluxhu/orca --ref <tag> -f tag=<tag>`
 (the tag must contain the workflow).
@@ -35,11 +36,12 @@ For an older tag: `gh workflow run fork-server-release.yml -R dluxhu/orca --ref 
 ## Build it yourself
 
 ```sh
-tag=v1.4.306-dlux.3
+tag=v1.4.329+dlux.1
 gh release download "$tag" -R dluxhu/orca -p 'orca-server-linux-x64.tar.gz' -p orca-server-sha256sums.txt
 sha256sum -c --ignore-missing orca-server-sha256sums.txt
 cp orca-server-linux-x64.tar.gz config/docker/orca-server/
-docker build -t orca-server:${tag#v} config/docker/orca-server
+version=${tag#v}
+docker build -t "orca-server:${version/+/-}" config/docker/orca-server
 ```
 
 ## Run one instance
@@ -50,7 +52,7 @@ Publish the port only on the private address, never on `0.0.0.0` of the host:
 NB=100.x.y.z   # the host's NetBird address
 docker run -d --name orca-a --restart unless-stopped \
   -v orca-a:/data -p "$NB:6768:6768" -e ORCA_PAIRING_ADDRESS="$NB" \
-  ghcr.io/dluxhu/orca-server:1.4.306-dlux.3
+  ghcr.io/dluxhu/orca-server:1.4.329-dlux.1
 ```
 
 A second instance: another name, volume and port, the same inside and outside
@@ -81,9 +83,9 @@ The logins are in `/data/home`, so they survive a recreate.
 ## Update
 
 ```sh
-docker pull ghcr.io/dluxhu/orca-server:<new version>
+docker pull ghcr.io/dluxhu/orca-server:<new image tag>
 docker stop -t 30 orca-a && docker rm orca-a
-docker run -d --name orca-a ... ghcr.io/dluxhu/orca-server:<new version>   # same volume and flags
+docker run -d --name orca-a ... ghcr.io/dluxhu/orca-server:<new image tag>   # same volume and flags
 ```
 
 The pairing, bots, logins and repos stay. Running agents stop with the container.

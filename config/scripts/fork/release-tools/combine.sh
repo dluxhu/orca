@@ -5,11 +5,13 @@
 # with REMOTE=origin the fetched ones, as build-release.sh reads them.
 # Run the checks on it (checks.sh). The tree of the release that build-release.sh makes must be
 # the same tree: git diff --quiet <combined> release/<version>.
+# VERSION=<version> puts the fork version into package.json at the end, as build-release.sh does.
 # RESUME=1 goes on from the current HEAD after a fixed conflict. Only what rerere itself resolved
 # is staged, as in build-release.sh: a delete/change or binary conflict has no markers, and stops.
 # Local only: no hooks run, nothing is pushed.
 set -uo pipefail
-. "$(dirname "$0")/lib.sh"
+here=$(cd "$(dirname "$0")" && pwd)
+. "$here/lib.sh"
 [ $# -eq 2 ] || { sed -n '2p' "$0" >&2; exit 64; }
 tag=$1 refs=${REMOTE:+$REMOTE/}dlux
 order=$(release_order) || exit 1
@@ -31,4 +33,5 @@ for b in $order; do
   fi
   echo "merged $b"
 done
+[ -z "${VERSION:-}" ] || "$here/stamp-version.sh" "$PWD" "$VERSION" || exit 1
 echo "combined $(git rev-parse --short=11 HEAD) tree $(git rev-parse --short=11 'HEAD^{tree}')"
