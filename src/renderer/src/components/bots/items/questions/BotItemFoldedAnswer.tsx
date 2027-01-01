@@ -9,7 +9,7 @@ import { basename } from '@/lib/path'
 import { runtimeTargetEnvironmentId } from '@/runtime/rpc/targets/runtime-client-target'
 import { botItemQuestionLine } from '../../../../../../shared/bots/items/bot-item-ask'
 import { sliceAtCodeUnitLimit } from '../../../../../../shared/text/surrogate-safe-text-slice'
-import { botItemPlainWords } from '../../../../../../shared/bots/bot-item-answer-mentions'
+import { botItemPlainWords } from '../../../../../../shared/bots/bot-item-plain-words'
 import {
   botItemHeldAnswerShown,
   type BotItemHeldAnswer

@@ -39,7 +39,7 @@ import {
   botItemQuestionLine,
   botItemQuestionShape
 } from '../../../../../../shared/bots/items/bot-item-ask'
-import { botItemPlainWords } from '../../../../../../shared/bots/bot-item-answer-mentions'
+import { botItemPlainWords } from '../../../../../../shared/bots/bot-item-plain-words'
 import { botItemAnswerWords } from '../../../../../../shared/bots/items/bot-item-answer-lines'
 import { BotItemQuestionLines } from '../questions/BotItemQuestionLines'
 import { BOT_ITEM_COMMENT_ATTRIBUTE } from './bot-item-comment-reveal'

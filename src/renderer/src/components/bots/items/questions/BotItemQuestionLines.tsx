@@ -16,7 +16,7 @@ import {
   botItemAnswer,
   botItemUnsentAnswers
 } from '../../../../../../shared/bots/items/bot-item-answer-lines'
-import { botItemPlainWords } from '../../../../../../shared/bots/bot-item-answer-mentions'
+import { botItemPlainWords } from '../../../../../../shared/bots/bot-item-plain-words'
 import {
   botItemHeldAnswer,
   botItemHeldAnswersComment
