@@ -185,6 +185,9 @@ function createClaudeAdapter(
     atRestDiscovery: claudeAtRestDiscovery(deps),
     onLifecycleEvent: context.deliverLifecycle,
     logger: deps.logger,
+    ...(deps.claudeRemoteControlForNewChats
+      ? { remoteControlForNewChats: deps.claudeRemoteControlForNewChats }
+      : {}),
     onChildWorkEvidence: (...args) => host()?.publishChildWorkEvidence(...args),
     onDispatchSettledLate: followUps.onDispatchSettledLate,
     onHeldSendsChanged: ({ sessionId }) => host()?.publishWorkChanged(sessionId),

@@ -10,7 +10,7 @@ import { subscribeTurnContextFeeds } from './structured-agent-session-turn-conte
 import { subscribeAccountRecoveryFeed } from './account-recovery-turn-feed'
 import { bindAtRestCommandContexts } from '../../../native-chat/agent-session-wire/options/at-rest-command-context'
 import { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
-import { StructuredAgentSessionAdapterRouter } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-router'
+import { StructuredAgentSessionAdapterRouterWithRemoteControl } from '../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter-router-remote-control'
 import { StructuredAgentRegistry } from '../../../native-chat/agent-session-wire/providers/structured-agent-registry'
 import {
   createStructuredAgentSessionProviderNaming,
@@ -171,7 +171,7 @@ export async function installOnJournal(
   const agents = new StructuredAgentRegistry(registrations)
   const dynamicAgents = createDynamicCustomAcpAdapterPool(agents, context)
   dynamicAgents.sync(false)
-  const adapter = new StructuredAgentSessionAdapterRouter(
+  const adapter = new StructuredAgentSessionAdapterRouterWithRemoteControl(
     agents,
     async () => {
       await Promise.all([
