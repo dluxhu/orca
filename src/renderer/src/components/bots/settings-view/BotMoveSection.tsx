@@ -33,7 +33,7 @@ function useMoveStatus(bot: Bot): BotMoveStatus | null {
   const moveKey = JSON.stringify(bot.move ?? null)
   useEffect(() => {
     let live = true
-    void callBotRpc<BotMoveStatus>({ hostId: bot.hostId }, 'bots.move.read', {
+    void callBotRpc<'bots.move.read', BotMoveStatus>({ hostId: bot.hostId }, 'bots.move.read', {
       what: 'status',
       botId: bot.id
     })
@@ -90,9 +90,13 @@ function StartMove({
   const [to, setTo] = useState<string | null>(null)
   const [preview, setPreview] = useState<BotMovePreview | null>(null)
   useEffect(() => {
-    void callBotRpc<{ servers: BotMoveServer[] }>({ hostId: bot.hostId }, 'bots.move.read', {
-      what: 'servers'
-    })
+    void callBotRpc<'bots.move.read', { servers: BotMoveServer[] }>(
+      { hostId: bot.hostId },
+      'bots.move.read',
+      {
+        what: 'servers'
+      }
+    )
       .then((answer) => setServers(answer.servers))
       .catch(() => setServers([]))
   }, [bot.hostId])
@@ -102,7 +106,7 @@ function StartMove({
     asked.current = next
     setTo(next)
     setPreview(null)
-    void callBotRpc<BotMovePreview>({ hostId: bot.hostId }, 'bots.move.read', {
+    void callBotRpc<'bots.move.read', BotMovePreview>({ hostId: bot.hostId }, 'bots.move.read', {
       what: 'preview',
       botId: bot.id,
       to: next
