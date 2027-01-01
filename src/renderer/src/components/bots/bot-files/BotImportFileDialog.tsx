@@ -17,8 +17,6 @@ import { useTranslate } from '@/i18n/use-translate'
 import { readHostBots, refreshBotHost } from '@/lib/bot-catalog'
 import { callBotRpc, type BotOnHost } from '@/lib/bot-hosts'
 import { basename } from '@/lib/path'
-import type { BotFullImportReport } from '../../../../../shared/bots/bot-migration-full'
-import type { BotMigrationImportReport } from '../../../../../shared/bots/bot-migration-report'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../shared/execution-host/execution-host'
 import { openCreatedBot } from '../create/bot-create-open'
 import {
@@ -65,18 +63,10 @@ export function BotImportFileDialog(): React.JSX.Element {
   const ask = async (file: Chosen, options: { dryRun?: true; name?: string }): Promise<Answer> => {
     const params = { path: file.path, ...(file.encrypted ? { key: key.trim() } : {}), ...options }
     if (file.full) {
-      const { report } = await callBotRpc<{ report: BotFullImportReport }>(
-        HERE,
-        'bots.import.full',
-        params
-      )
+      const { report } = await callBotRpc(HERE, 'bots.import.full', params)
       return { bot: report.bot, contents: fullContents(t, report) }
     }
-    const { report } = await callBotRpc<{ report: BotMigrationImportReport }>(
-      HERE,
-      'bots.import.file',
-      params
-    )
+    const { report } = await callBotRpc(HERE, 'bots.import.file', params)
     return {
       bot: report.bot,
       contents: plainImportContents(t, report),
@@ -113,7 +103,7 @@ export function BotImportFileDialog(): React.JSX.Element {
       setStage('reading')
       const file = {
         path,
-        ...(await callBotRpc<Omit<Chosen, 'path'>>(HERE, 'bots.import.look', { path }))
+        ...(await callBotRpc(HERE, 'bots.import.look', { path }))
       }
       setChosen(file)
       if (!file.encrypted) {
