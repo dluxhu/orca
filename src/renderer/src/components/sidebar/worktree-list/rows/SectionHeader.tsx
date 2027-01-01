@@ -38,6 +38,7 @@ import { RepoHeaderMenuScope } from './repo-header-project-actions'
 import { shouldIgnoreRepoHeaderToggle, toggleSectionHeaderCollapse } from './header-event-guards'
 import { SectionHeaderCollapseAffordance } from './SectionHeaderCollapseAffordance'
 import { getWorktreeOptionId } from './option-dom'
+import { HeaderDraftPencil } from '../../drafts/project-draft-headers'
 import type { SectionHeaderRowContext } from './section-header-row-context'
 import type { Translate } from '@/i18n/use-translate'
 
@@ -100,6 +101,7 @@ export function renderWorktreeSectionHeaderRow(
   })
   const folderBackedProjectGroup = folderBackedProjectGroupOf(row, isProjectGroupHeader)
   const projectGroupPathStatus = folderBackedProjectGroupPathStatus(ctx, folderBackedProjectGroup)
+  const draftId = `${getWorktreeOptionId(String(vItem.key))}-draft`
   const collapseKey = row.collapseKey ?? row.key
   const isHeaderCollapsed = ctx.collapsedGroups.has(collapseKey)
   const canToggle = args.collapsibleHeaderKeys.has(collapseKey) || isHeaderCollapsed
@@ -159,6 +161,7 @@ export function renderWorktreeSectionHeaderRow(
             role={canToggle ? 'button' : hostContext ? 'group' : undefined}
             tabIndex={canToggle ? 0 : undefined}
             aria-label={hostContext ? `${label} — ${hostContext.label}` : undefined}
+            aria-describedby={hostContext ? draftId : undefined}
             aria-expanded={showHeaderCollapseAffordance ? !isHeaderCollapsed : undefined}
             {...drag.headerAttributes}
             data-workspace-status-drop-target={headerWorkspaceStatus ? '' : undefined}
@@ -263,6 +266,7 @@ export function renderWorktreeSectionHeaderRow(
                   ) : null}
                 </div>
               </div>
+              <HeaderDraftPencil row={row} id={hostContext ? draftId : undefined} />
             </div>
 
             {isPinnedHeader ? null : (

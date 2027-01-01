@@ -262,6 +262,8 @@ export type GlobalSettings = GlobalSettingsBase & {
   showArtifactsButton?: boolean
   /** Controls the shortcut when the Skills page is available. */
   showSkillsButton?: boolean
+  /** A pencil on sidebar rows that lead to an unsent draft; off by default. */
+  showSidebarDrafts?: boolean
   /** Only toggles the sidebar shortcut; Orca Mobile stays reachable from Settings. */
   showMobileButton?: boolean
   /** Pinned workspaces show in one sidebar location by default; opt in to also show them in their natural groups. */

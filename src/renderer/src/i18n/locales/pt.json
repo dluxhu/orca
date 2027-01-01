@@ -1032,6 +1032,11 @@
     "threadsSplit": {
       "resize": "Ajustar a altura da seção de threads"
     },
+    "drafts": {
+      "unsent": "Rascunho não enviado",
+      "settingTitle": "Marcar rascunhos não enviados",
+      "settingDescription": "Mostra um lápis nos chats com um rascunho não enviado. Um grupo fechado o mostra pelos chats que contém."
+    },
     "unified": {
       "show": "Mostrar",
       "agentStatus": "Status do agente",

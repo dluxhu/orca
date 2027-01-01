@@ -9,7 +9,11 @@ import {
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsGroupSubsection } from '../section-layout/SettingsGroup'
-import { getShowPinnedWorktreesInGroupsEntry, getSidebarEntries } from './appearance-sidebar-search'
+import {
+  getShowPinnedWorktreesInGroupsEntry,
+  getSidebarDraftsEntry,
+  getSidebarEntries
+} from './appearance-sidebar-search'
 
 export function AppearanceSidebarAdvancedSettings({
   settings,
@@ -23,6 +27,7 @@ export function AppearanceSidebarAdvancedSettings({
 }): React.JSX.Element {
   const t = useTranslate()
   const sidebarEntries = getSidebarEntries(t)
+  const draftsEntry = getSidebarDraftsEntry(t)
   const pinnedInGroupsEntry = getShowPinnedWorktreesInGroupsEntry(t)
 
   return (
@@ -111,6 +116,21 @@ export function AppearanceSidebarAdvancedSettings({
           )}
           checked={settings.showMobileButton === true}
           onChange={() => updateSettings({ showMobileButton: settings.showMobileButton !== true })}
+        />
+      </SearchableSetting>
+
+      <SearchableSetting
+        title={draftsEntry.title}
+        description={draftsEntry.description}
+        keywords={draftsEntry.keywords}
+      >
+        <SettingsSwitchRow
+          label={draftsEntry.title}
+          description={draftsEntry.description}
+          checked={settings.showSidebarDrafts === true}
+          onChange={() =>
+            updateSettings({ showSidebarDrafts: settings.showSidebarDrafts !== true })
+          }
         />
       </SearchableSetting>
 
