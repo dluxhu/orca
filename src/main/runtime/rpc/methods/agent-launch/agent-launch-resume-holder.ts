@@ -38,12 +38,12 @@ export async function openReleasedHolder(
     !host ||
     !launch.beforeCommit ||
     owner.workspaceId !== launch.worktreeId ||
-    host.sessionAgent(owner.sessionId) !== launch.agent ||
+    host.reads.sessionAgent(owner.sessionId) !== launch.agent ||
     !stillReleasedHolder(host.deps.store.getRecord(owner.sessionId), launch.providerSessionId)
   ) {
     return null
   }
-  const revealed = await host.revealSession(owner.sessionId)
+  const revealed = await host.reads.revealSession(owner.sessionId)
   if (revealed.openRefusal) {
     // The holding chat cannot be read, so a tab for it would not be the resume.
     throw new AgentLaunchStructuredSessionRefusedError(revealed.openRefusal, true)

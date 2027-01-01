@@ -16,15 +16,17 @@ vi.mock(
   '../../../../native-chat/agent-session-wire/host/structured-agent-session-registry',
   () => ({
     getStructuredAgentSessionHost: () => ({
-      sessionAgent: () => 'claude',
       deps: { store: { getRecord: () => hostMock.record } },
-      revealSession: async () => ({
-        sessionId: 'session-alpha-1',
-        workspaceId: 'workspace-1',
-        agent: 'claude',
-        readable: true,
-        ...hostMock.onReveal()
-      })
+      reads: {
+        sessionAgent: () => 'claude',
+        revealSession: async () => ({
+          sessionId: 'session-alpha-1',
+          workspaceId: 'workspace-1',
+          agent: 'claude',
+          readable: true,
+          ...hostMock.onReveal()
+        })
+      }
     })
   })
 )
