@@ -52,6 +52,8 @@ export function createRuntimeRpcParts({
   keepaliveIntervalMs = KEEPALIVE_INTERVAL_MS,
   metadataOwnershipPollMs = RUNTIME_METADATA_OWNERSHIP_POLL_MS,
   fenceUntilCommitted = false,
+  // Fork patch (profiles): the runtime file names its owner; orcad passes its role.
+  role = process.argv.includes('--serve') ? 'serve' : 'app',
   methods
 }: OrcaRuntimeRpcServerOptions) {
   const registeredMethods = methods ?? EAGER_RPC_METHODS
@@ -74,7 +76,7 @@ export function createRuntimeRpcParts({
   const longPolls = new LongPollAdmission()
   const transports = new LiveTransports()
   const metadata = new RuntimeMetadataPublication(
-    { userDataPath, pid, authToken, pollIntervalMs: metadataOwnershipPollMs },
+    { userDataPath, pid, authToken, pollIntervalMs: metadataOwnershipPollMs, role },
     { runtime, admission, transports }
   )
 
