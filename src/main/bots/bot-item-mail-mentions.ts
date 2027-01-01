@@ -2,10 +2,10 @@
 // comment or answer. Only the owner's own mentions count: never a teammate's or an agent's, nor one an
 // answer repeats from the agent's question or its quick replies, nor one in quoted text.
 import type { AgentJournalMessageItem } from '../../shared/agent-session/journal/agent-session-journal-types'
-import { parseBotItemEventId } from '../../shared/bots/bot-items'
-import { botMentionsAt, type BotMention } from '../../shared/bots/bot-mention-context'
-import type { BotItemsRemote } from './bot-items-ops'
-import type { BotItemEventRecord, BotItemMail } from './bot-items-schema'
+import { parseBotItemEventId } from '../../shared/bots/items/bot-items'
+import { botMentionsAt, type BotMention } from '../../shared/bots/turns/bot-mention-context'
+import type { BotItemsRemote } from './items/bot-items-ops'
+import type { BotItemEventRecord, BotItemMail } from './items/bot-items-schema'
 
 // An answer's lines join into one, so a quote there runs on to the line's end.
 const QUOTED = /(^|\s)>.*$/gm

@@ -9,7 +9,7 @@ import { openOrchestrationDispatch } from '@/lib/agent-session/open/open-agent-m
 import {
   NativeChatVisualOwnerContext,
   type NativeChatVisualOwner
-} from '../../media/visuals/native-chat-visual-owner'
+} from '../../../../lib/agent-session/tab-identity/native-chat-visual-owner'
 import type { RuntimeClientTarget } from '../../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { TranslationScopeProvider } from '@/i18n/translation-scope-provider'

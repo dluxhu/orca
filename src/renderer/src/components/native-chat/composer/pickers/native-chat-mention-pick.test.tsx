@@ -11,7 +11,7 @@ import {
 } from '../editor/native-chat-agent-reference'
 import type { NativeChatComposerInput } from '../editor/native-chat-composer-input'
 import { promptText, promptTextOffset } from '../editor/native-chat-prompt-document'
-import { promptTextContent } from '../editor/native-chat-prompt-document-text'
+import { promptTextContent } from '@/store/native-chat/drafts/native-chat-prompt-document-text'
 import { splitAgentReferenceNotes } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import {
   restoreNativeChatAgentReferences,

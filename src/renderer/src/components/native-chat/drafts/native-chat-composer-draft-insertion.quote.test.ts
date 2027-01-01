@@ -1,13 +1,13 @@
 // @vitest-environment happy-dom
 import { afterEach, expect, it } from 'vitest'
 import type { JSONContent } from '@tiptap/react'
-import { insertNativeChatComposerDraftText } from './native-chat-composer-draft-insertion'
+import { insertNativeChatComposerDraftText } from '../../../store/native-chat/drafts/native-chat-composer-draft-insertion'
 import {
   readNativeChatComposerDraft,
   updateNativeChatComposerDraft
-} from './native-chat-composer-draft-store'
-import { clearNativeChatComposerDraftsForTests } from './native-chat-draft-reset'
-import { promptTextContent } from '../composer/editor/native-chat-prompt-document-text'
+} from '../../../store/native-chat/drafts/native-chat-composer-draft-store'
+import { clearNativeChatComposerDraftsForTests } from '../../../store/native-chat/drafts/native-chat-draft-reset'
+import { promptTextContent } from '../../../store/native-chat/drafts/native-chat-prompt-document-text'
 
 afterEach(() => clearNativeChatComposerDraftsForTests())
 

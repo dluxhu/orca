@@ -10,7 +10,7 @@ import { NativeChatAgentMentionHostContext } from '../../native-chat/markdown/na
 import { showQuotedText } from '../../native-chat/selection-quotes/native-chat-quote-highlight'
 import { botHostTarget } from '@/lib/bot-hosts'
 import type { RuntimeClientTarget } from '../../../../../shared/remote-runtime/host-catalog/runtime-client-target'
-import { botItemCommentDraftScope } from './bot-item-comment-draft'
+import { botItemCommentDraftScope } from './comments/bot-item-comment-draft'
 
 /** The Activity's quote source: the list carries it, so a quote may span entries. */
 export function botItemActivityQuoteSource(bot: Bot, itemUid: string): string {

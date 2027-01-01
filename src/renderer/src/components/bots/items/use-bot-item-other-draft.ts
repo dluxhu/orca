@@ -5,16 +5,16 @@ import { useId, useLayoutEffect, useRef, type RefObject } from 'react'
 import { EDIT_DRAFT_SCOPE_PREFIX } from '../../../../../shared/native-chat/input/drafts/draft-namespace'
 import { splitAgentReferenceNotes } from '../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import type { NativeChatComposerInput } from '../../native-chat/composer/editor/native-chat-composer-input'
-import { promptTextContent } from '../../native-chat/composer/editor/native-chat-prompt-document-text'
+import { promptTextContent } from '../../../store/native-chat/drafts/native-chat-prompt-document-text'
 import {
   restoreNativeChatAgentReferences,
   serializeNativeChatAgentReferences
 } from '../../native-chat/composer/pickers/native-chat-agent-reference-send'
-import { closeNativeChatEditDraft } from '../../native-chat/drafts/native-chat-composer-draft-memory'
+import { closeNativeChatEditDraft } from '../../../store/native-chat/drafts/native-chat-composer-draft-memory'
 import {
   openNativeChatEditDraft,
   readNativeChatComposerDraft
-} from '../../native-chat/drafts/native-chat-composer-draft-store'
+} from '../../../store/native-chat/drafts/native-chat-composer-draft-store'
 import { useNativeChatDraft } from '../../native-chat/drafts/use-native-chat-draft'
 
 export const BOT_ITEM_OTHER_LINE_BREAK = /\r\n|[\r\n\u2028\u2029]/g
