@@ -15,7 +15,6 @@ import type { CommandHandler } from '../dispatch/dispatch'
 import { printResult } from '../output/command-result-output'
 import { RuntimeClient } from '../runtime/client'
 import { RuntimeClientError } from '../runtime/connection/types'
-import { callBots } from './bot'
 
 export type PairedSourceClientFactory = (
   userDataPath: string,
@@ -193,7 +192,7 @@ export function createBotMigrationHandlers(
         maxFileBytes = parsed
       }
       const resolvedOut = resolveCallerFilePath(out, cwd)
-      const response = await callBots<{ bundle: BotMigrationBundleV1 }>(client, 'bots.export', {
+      const response = await client.call<{ bundle: BotMigrationBundleV1 }>('bots.export', {
         bot,
         ...(maxFileBytes !== undefined ? { maxFileBytes } : {})
       })
@@ -299,7 +298,7 @@ export function createBotMigrationHandlers(
         bundle = decodeMigrationBundleBytes(bytes, fileFlag)
       }
 
-      const response = await callBots<{ report: BotMigrationImportReport }>(client, 'bots.import', {
+      const response = await client.call<{ report: BotMigrationImportReport }>('bots.import', {
         bundle,
         ...(name !== undefined ? { name } : {}),
         ...(agent !== undefined ? { agent } : {}),

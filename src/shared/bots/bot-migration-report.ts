@@ -1,5 +1,5 @@
 // Report types and path/size/URL helpers for Orca-to-Orca bot migration.
-import type { BOT_AGENTS } from '../bot-types'
+import type { BotAgent } from '../bot-types'
 import type { LookAroundEvery } from './look-around/bot-look-around'
 import type { BotMigrationSecretRequirement, BotMigrationWarning } from './bot-migration-bundle'
 
@@ -18,7 +18,7 @@ export type BotMigrationImportReport = {
   bot: {
     id: string | null
     name: string
-    agent: (typeof BOT_AGENTS)[number]
+    agent: BotAgent
     folder: string | null
   }
   migrated: {
