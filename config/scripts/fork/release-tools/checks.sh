@@ -13,12 +13,16 @@
 #   l10n     verify:localization-runtime-catalog and verify:localization-extraction
 #   skills   test:repro:skills-cli-runtime
 #   sh       config/scripts/fork/**/*.test.sh
+#   gate     the changed-code quality gate and React Doctor on the fork diff
+#   ratchets the ratchets. A file that fails the same way on the plain <tag> is upstream's own.
+#   wire     the old/new client and server checks. It fetches the old release tag that pr.yml names,
+#            which the fork does not have (so this job is red in the fork's CI).
 # NODE_BIN_DIR=<Node 24 bin folder> is put first in PATH.
 set -uo pipefail
 . "$(dirname "$0")/lib.sh"
 [ $# -ge 3 ] || { sed -n '2p' "$0" >&2; exit 64; }
 W=$1 TAG=$2 O=$3; shift 3
-steps=${*:-install vitest mjs oxlint oxfmt tc l10n skills sh}
+steps=${*:-install vitest mjs oxlint oxfmt tc l10n skills sh gate ratchets wire}
 cd "$W" || exit 1
 use_node || exit 1
 export HUSKY=0
@@ -100,6 +104,24 @@ if want sh; then
     bash "$t" >"$l" 2>&1
     res "$t" $? "$l"
   done
+fi
+step() { # <label> <command...>
+  local l=$O/$1.log name=$1; shift
+  t0=$(date +%s); "$@" >"$l" 2>&1; res "$name" $? "$l"
+}
+base=$(git rev-parse "$TAG^{commit}")
+if want gate; then
+  step gate-code-quality node config/scripts/preflight/changed-checks/check-changed-code-quality.mjs "$base"
+  step gate-react-doctor node config/scripts/static-analysis/react-doctor/check-react-doctor-changed.mjs "$base"
+fi
+want ratchets && step ratchets node config/scripts/static-analysis/ratchet-runner/run-ratchets.mjs
+if want wire; then
+  old=v$(sed -nE "s/^  ORCA_COMPAT_OLD_RELEASE: '(.*)'/\1/p" .github/workflows/pr.yml)
+  git rev-parse -q --verify "refs/tags/$old" >/dev/null ||
+    git fetch -q --no-tags https://github.com/stablyai/orca "refs/tags/$old:refs/tags/$old"
+  step wire-tests node config/scripts/test-runtime/execution-policy/run-vitest.mjs run \
+    --config config/vitest.config.ts --maxWorkers=2 tests/e2e/cross-version-wire/
+  step wire-samples node config/scripts/ci/layout-owner/check-wire-samples-with-release.mjs "$old"
 fi
 git checkout -q -- pnpm-lock.yaml 2>/dev/null
 echo "status: $(git status --short | head -5 | tr '\n' ' ')"

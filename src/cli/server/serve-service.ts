@@ -10,23 +10,28 @@ import { formatServeServiceInstall, formatServeServiceStatus } from './serve-ser
 import { resolveLaunchUserDataPath } from '../runtime/profile/launch-user-data-path'
 import { getPlatformUserDataPath } from '../runtime/profile/metadata'
 import { appProfileBundleIds, appProfileServiceEnv } from './serve-service-profile'
-import { savedServeFlags } from '../../shared/app-profiles/app-profile-paths'
+import { savedServeFlags } from '#shared/app-profiles/app-profile-paths'
 import {
   clearServeSupervisorBrake,
   readServeSupervisorBrake
 } from '../runtime/serve/supervision/serve-supervisor-brake'
 import {
+  isStockOrcaSystemdUnit,
   renderServeService,
   resolveServeServiceManager,
   type ServeServiceSpec
 } from '../runtime/serve/supervision/serve-service-unit'
-import { resolveSystemdServeUnitDirectory } from '../../shared/remote-runtime/serve-supervisor/systemd-serve-unit-directory'
+import {
+  readExistingSystemdUnit,
+  writeSystemdUnitSafely
+} from '../runtime/serve/supervision/serve-systemd-unit-file'
+import { resolveSystemdServeUnitDirectory } from '#shared/remote-runtime/serve-supervisor/systemd-serve-unit-directory'
 import { resolveServiceCommand, resolveServicePath } from '../runtime/app-launch/serve-app-launcher'
 import {
   removeServeServiceUnit,
   runServeServiceManager,
   type ServeServiceRun
-} from '../../shared/remote-runtime/serve-supervisor/serve-service-unit-removal'
+} from '#shared/remote-runtime/serve-supervisor/serve-service-unit-removal'
 
 export type ServeServiceDeps = {
   platform: NodeJS.Platform
@@ -131,6 +136,7 @@ export async function installServeService(
     pairingAddress?: string | null
     allowPublic?: boolean
     refusePublic?: boolean
+    force?: boolean
     dryRun: boolean
     /** Fork patch: false writes the unit (the login item) and starts or stops nothing. */
     start?: boolean
@@ -138,6 +144,8 @@ export async function installServeService(
   deps: ServeServiceDeps = defaultServeServiceDeps()
 ): Promise<Record<string, unknown>> {
   requireManager(deps.platform)
+  const userDataPath = resolveLaunchUserDataPath(deps.env)
+  const servicePath = resolveServicePath(deps.env)
   const spec = await serviceSpec(deps, {
     ...options,
     command: resolveServiceCommand(options.command, deps)
@@ -148,13 +156,41 @@ export async function installServeService(
   if (options.dryRun) {
     return { installed: false, dryRun: true, ...spec }
   }
-  mkdirSync(dirname(spec.unitPath), { recursive: true })
-  writeFileSync(spec.unitPath, spec.content, { mode: 0o644 })
+  if (spec.manager === 'systemd') {
+    const existing = readExistingSystemdUnit(spec.unitPath)
+    if (existing.kind === 'directory') {
+      throw new RuntimeClientError(
+        'service_unit_customized',
+        `Refusing to overwrite directory at ${spec.unitPath}.`
+      )
+    }
+    if (!options.force && existing.kind !== 'absent') {
+      if (existing.kind === 'nonregular') {
+        throw new RuntimeClientError(
+          'service_unit_customized',
+          `Refusing to overwrite non-regular systemd unit path at ${spec.unitPath}. Replace it manually or re-run with --force to replace the unit entry itself.`
+        )
+      }
+      if (
+        existing.kind === 'too-large' ||
+        !isStockOrcaSystemdUnit(existing.content, { userDataPath, path: servicePath })
+      ) {
+        throw new RuntimeClientError(
+          'service_unit_customized',
+          `Refusing to overwrite customized or unmanaged systemd unit at ${spec.unitPath}. Move customizations into ${spec.unitPath}.d/override.conf so reinstalls keep them, or re-run with --force to replace it.`
+        )
+      }
+    }
+    writeSystemdUnitSafely(spec.unitPath, spec.content, existing, options.force === true)
+  } else {
+    mkdirSync(dirname(spec.unitPath), { recursive: true })
+    writeFileSync(spec.unitPath, spec.content, { mode: 0o644 })
+  }
   if (spec.logPath) {
     mkdirSync(dirname(spec.logPath), { recursive: true, mode: 0o700 })
   }
   // Reinstalling retries a supervisor stopped by the crash-loop brake.
-  clearServeSupervisorBrake(resolveLaunchUserDataPath(deps.env))
+  clearServeSupervisorBrake(userDataPath)
   if (spec.manager === 'launchd') {
     // Fork patch: --no-start writes only the LaunchAgent, the login item of the app profiles.
     if (options.start !== false) {
@@ -240,8 +276,16 @@ export async function readServeServiceStatus(
       detail: 'systemctl --user did not answer'
     }
   }
-  const field = (key: string): string =>
-    new RegExp(`^${key}=(.*)$`, 'm').exec(result.out)?.[1] ?? ''
+  const lines = result.out.split('\n')
+  const field = (key: string): string => {
+    const prefix = `${key}=`
+    for (const line of lines) {
+      if (line.startsWith(prefix)) {
+        return line.slice(prefix.length)
+      }
+    }
+    return ''
+  }
   const pid = Number(field('MainPID')) || null
   const active = field('ActiveState')
   return {
@@ -295,6 +339,7 @@ export const SERVE_SERVICE_HANDLERS: Record<string, CommandHandler> = {
       pairingAddress: optionalString(flags.get('pairing-address')),
       allowPublic: flags.get('allow-public') === true,
       refusePublic: flags.get('refuse-public') === true,
+      force: flags.get('force') === true,
       dryRun: flags.has('dry-run'),
       start: !flags.has('no-start')
     }

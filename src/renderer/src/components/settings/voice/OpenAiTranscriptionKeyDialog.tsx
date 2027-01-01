@@ -13,6 +13,7 @@ import { Input } from '../../ui/input'
 import { Label } from '../../ui/label'
 import { useTranslate } from '@/i18n/use-translate'
 import { KeyStoreNote } from './KeyStoreNote'
+import { preventOutsideDismissWhenDirty } from '@/lib/overlay-interaction/outside-dismiss-guard'
 
 type OpenAiTranscriptionKeyDialogProps = {
   open: boolean
@@ -38,6 +39,7 @@ export function OpenAiTranscriptionKeyDialog({
   const t = useTranslate()
   const [attempted, setAttempted] = useSubmitAttempt(open)
   const keyError = useFieldError(attempted && !apiKeyDraft.trim())
+  const guardOutsideDismiss = preventOutsideDismissWhenDirty(() => apiKeyDraft !== '')
   const save = (): void => {
     setAttempted(true)
     if (!pending && apiKeyDraft.trim()) {
@@ -46,7 +48,10 @@ export function OpenAiTranscriptionKeyDialog({
   }
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent
+        onPointerDownOutside={guardOutsideDismiss}
+        onInteractOutside={guardOutsideDismiss}
+      >
         <DialogHeader>
           <DialogTitle>
             {t(

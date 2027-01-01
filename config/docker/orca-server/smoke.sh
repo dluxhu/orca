@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Proves the image on a Linux x64 host: the container serves, a client on the host pairs with it
 # (orca pair + orca environment add), runs a command in a worktree terminal there, and the pairing
-# and data survive a container recreate.
+# and data survive a container recreate. Then: only one server ever runs on one data volume.
 #   smoke.sh <image> <orca-server-linux-x64.tar.gz>
 set -euo pipefail
 image=$1 tarball=$2
@@ -9,7 +9,7 @@ work=$(mktemp -d)
 name=orca-smoke-$$ volume=orca-smoke-$$
 cleanup() {
   docker logs "$name" >"$work/container.log" 2>&1 || true
-  docker rm -f "$name" >/dev/null 2>&1 || true
+  docker rm -f "$name" "$name-a" "$name-b" >/dev/null 2>&1 || true
   docker volume rm "$volume" >/dev/null 2>&1 || true
   echo "::group::container log (last 80 lines)"; tail -n 80 "$work/container.log" || true; echo "::endgroup::"
 }
@@ -72,3 +72,41 @@ client --environment nas status --json | jq -e '.result.runtime.state == "ready"
   fail "pairing did not survive the container recreate"
 client --environment nas worktree list --json | grep -q smoke || fail "the worktree did not survive the recreate"
 echo "PASS a recreated container keeps the pairing and the worktree"
+
+# Two servers writing one volume destroy its data. These start the server program itself, without
+# the checks `orca serve` makes before it, so the lock alone must hold.
+direct='exec /opt/orca/runtimes/node-*/bin/node /opt/orca/orcad/orcad-server.js --port 6768'
+create_direct() { docker create --name "$1" -v "$volume:/data" -e ORCA_USER_DATA=/data/orca "$image" sh -c "$direct" >/dev/null; }
+nonce() { docker run --rm --entrypoint jq -v "$volume:/data" "$image" -r .nonce /data/orca/orcad.lock; }
+running() { [ "$(docker inspect -f '{{.State.Running}}' "$1")" = true ]; }
+refused() { ! running "$1" && docker logs "$1" 2>&1 | grep -q 'orcad_instance_lock_'; }
+settle() { for _ in $(seq 1 60); do "$@" && return 0; sleep 1; done; return 1; }
+
+for state in running paused; do
+  held=$(nonce)
+  [ "$state" = running ] || docker pause "$name" >/dev/null
+  create_direct "$name-a"; docker start "$name-a" >/dev/null
+  settle refused "$name-a" || { docker logs "$name-a"; fail "a second server started beside a $state one"; }
+  [ "$(nonce)" = "$held" ] || fail "a second server took the lock of a $state one"
+  [ "$state" = running ] || docker unpause "$name" >/dev/null
+  docker rm -f "$name-a" >/dev/null
+done
+client --environment nas status --json | jq -e '.result.runtime.state == "ready"' >/dev/null ||
+  fail "the first server did not keep serving"
+echo "PASS a second server is refused while the first runs or is paused"
+
+one_won() { { running "$name-a" && refused "$name-b"; } || { running "$name-b" && refused "$name-a"; }; }
+docker kill "$name" >/dev/null
+for round in $(seq 1 8); do
+  dead=$(nonce)
+  create_direct "$name-a"; create_direct "$name-b"
+  docker start "$name-a" >/dev/null & docker start "$name-b" >/dev/null & wait
+  settle one_won || { docker logs "$name-a"; docker logs "$name-b"; fail "round $round: not exactly one of two replacements runs"; }
+  winner=$name-a; running "$winner" || winner=$name-b
+  ready() { docker logs "$winner" 2>&1 | grep -q 'Orca server ready'; }
+  settle ready || { docker logs "$winner"; fail "round $round: the winner does not serve"; }
+  one_won || fail "round $round: the winner stopped"
+  [ "$(nonce)" != "$dead" ] || fail "round $round: the killed server's lock is still there"
+  docker rm -f "$name-a" "$name-b" >/dev/null
+done
+echo "PASS of two replacements started together after a kill, exactly one runs (8 rounds)"
