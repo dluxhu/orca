@@ -23,6 +23,8 @@ export type ClaudeStructuredSessionEvent =
       requestedAt?: number
       /** The submission this replay acknowledged, which opens the turn. */
       clientMessageId?: string
+      /** A prompt from Remote Control: the journal writes its user row, as no Orca send did. */
+      remotePrompt?: true
       /** On any other frame: the send the CLI started and has not echoed, whose turn output opens. */
       startedSend?: ClaudeStartedSend
       commandAnswer?: ClaudeCommandAnswer
