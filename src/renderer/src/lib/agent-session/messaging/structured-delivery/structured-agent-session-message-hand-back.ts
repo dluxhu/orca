@@ -1,4 +1,6 @@
 import type { JSONContent } from '@tiptap/react'
+import { splitAgentReferenceNotes } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
+import { restoreNativeChatAgentReferences } from '../../../../components/native-chat/composer/pickers/native-chat-agent-reference-send'
 import {
   nativeChatReplyTargetFromSentText,
   restoreNativeChatReplyTarget
@@ -111,7 +113,9 @@ export function returnMessageToComposer(
   skills?: AgentJournalMessageItem['skills'],
   send?: ReturnedSend,
   /** For a chat whose tab may be gone, so its workspace's removal still finds the draft. */
-  owner?: NativeChatComposerDraftOwner
+  owner?: NativeChatComposerDraftOwner,
+  /** The host its mentioned chats and terminals are on: they come back as chips, not as notes. */
+  mentionHostKey?: string
 ): boolean {
   // Its `[Image #k]` markers become chips for its k-th image, by the ids its images get below.
   const imageIds = blocks.flatMap((block, index) =>
@@ -143,7 +147,8 @@ export function returnMessageToComposer(
     replyCustody !== null &&
     restoreNativeChatReplyTarget(composerScopeKey, reply, replyCustody)
   const sentText = reply && !restored ? sent : rest
-  const text = promptMarkersToImageReferences(sentText, imageIds)
+  const mentioned = mentionHostKey === undefined ? null : splitAgentReferenceNotes(sentText)
+  let text = promptMarkersToImageReferences(mentioned?.body ?? sentText, imageIds)
   if (text === '' && images.length === 0) {
     return true
   }
@@ -153,12 +158,20 @@ export function returnMessageToComposer(
         (path) => isAttachmentCardPath(path) || isNativeChatStagedUploadPath(path)
       )
     : []
-  let document = skills?.length || fileSpans.length > 0 ? promptTextContent(text) : undefined
+  let document =
+    skills?.length || fileSpans.length > 0 || mentioned ? promptTextContent(text) : undefined
   if (document && fileSpans.length > 0) {
     document = seedPromptFileReferences(document, fileSpans)
   }
   if (document && skills?.length) {
     document = seedPromptSkillReferences(document, skills)
+  }
+  if (document && mentioned && mentionHostKey !== undefined) {
+    ;({ text, document } = restoreNativeChatAgentReferences(
+      document,
+      mentioned.mentions,
+      mentionHostKey
+    ))
   }
   return appendToNativeChatComposerDraft(
     composerScopeKey,
