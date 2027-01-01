@@ -13,13 +13,15 @@ import {
   type OwnAppProfile
 } from '../../shared/app-profiles/app-profile-rules'
 import { isFullTrustRendererSender } from '../ipc/renderer-requests/main-renderer-sender-trust'
-import { isProfileManagerRenderer, openProfileManagerWindow } from './profile-manager-window'
+import { isProfileManagerRenderer, showProfileManager } from './profile-manager-window'
 
 /** This app's own profile, as Settings shows it. */
 export function ownAppProfile({ rows, currentId }: AppProfilesState): OwnAppProfile {
-  const own = rows.find((row) => row.id === currentId)
+  // The Profile Manager app has no Settings, so a null id does not come here.
+  const id = currentId ?? 'default'
+  const own = rows.find((row) => row.id === id)
   if (!own) {
-    throw new Error(`No profile "${currentId}".`)
+    throw new Error(`No profile "${id}".`)
   }
   return {
     id: own.id,
@@ -65,7 +67,7 @@ export function registerOwnProfileIpc(
     .catch((error: unknown) => console.warn('[profiles] Open app at login copy:', error))
   ipcMain.handle(
     'appProfiles:showManager',
-    fromSettings(async () => openProfileManagerWindow())
+    fromSettings(async () => showProfileManager())
   )
   ipcMain.handle(
     'appProfiles:ownProfile',
