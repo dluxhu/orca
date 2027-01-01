@@ -83,6 +83,7 @@ import {
 import { installFatalSignalListenerGuard } from './crash-reporting/fatal-signal-listener-guard'
 import { installStdioWriteErrorSink } from './crash-reporting/stdio-write-error-sink'
 import { installWorkerThreadDiagnostics } from './worker-threads/worker-thread-diagnostics'
+import * as profileManagerArgv from './app-profiles/profile-manager-argv'
 import { installNativeSha256Digest } from './startup/native-sha256'
 import { installAppImageMountExit } from './startup/quit/appimage-mount-exit'
 import { ELECTRON_EMITTER_MAX_LISTENERS_PER_EVENT } from './window/electron-emitter-listener-budget'
@@ -128,6 +129,10 @@ function requestDesktopActivation(
   launchKind?: SecondInstanceLaunchKind
 ): void {
   if (isWindowlessBundleRestarting()) {
+    return
+  }
+  // The Profile Manager window or its Quit Completely (fork patch).
+  if (profileManagerArgv.handleProfileManagerRequest(argv)) {
     return
   }
   state.deepLinks.capture(argv, publishDeepLink)
@@ -262,6 +267,7 @@ if (preflightReady) {
   })
   state.deepLinks.capture(process.argv)
   state.pluginInstallLinks.capture(process.argv)
+  profileManagerArgv.openProfileManagerIfAsked(process.argv)
   // The first renderer pulls on mount; nothing listens this early.
   state.osOpenedDocuments.capture(process.argv)
   registerMainProcessIpcHandlers()
