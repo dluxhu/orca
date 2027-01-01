@@ -20,28 +20,25 @@ vi.mock('../../../../wsl/host-lifecycle/wsl-host-gate', () => ({
     environment.orcadDeployment?.kind === 'wsl'
 }))
 // Fake remote runtimes: no network.
-vi.mock(
-  '../../../../ipc/runtime-environments/requests/runtime-environment-transport-routing',
-  () => ({
-    callRuntimeEnvironment: async (
-      _userDataPath: string,
-      environmentId: string,
-      method: string,
-      params: unknown,
-      _timeoutMs: number,
-      _revision: unknown,
-      _envelope: unknown,
-      options: { signal: AbortSignal }
-    ) => {
-      calls.push({ environmentId, method, options })
-      const remote = remotes.get(environmentId)
-      if (!remote) {
-        throw new Error(`no fake for ${environmentId}`)
-      }
-      return { ok: true, result: await remote(method, params, options.signal) }
+vi.mock('../../../environments/requests/runtime-environment-transport-routing', () => ({
+  callRuntimeEnvironment: async (
+    _userDataPath: string,
+    environmentId: string,
+    method: string,
+    params: unknown,
+    _timeoutMs: number,
+    _revision: unknown,
+    _envelope: unknown,
+    options: { signal: AbortSignal }
+  ) => {
+    calls.push({ environmentId, method, options })
+    const remote = remotes.get(environmentId)
+    if (!remote) {
+      throw new Error(`no fake for ${environmentId}`)
     }
-  })
-)
+    return { ok: true, result: await remote(method, params, options.signal) }
+  }
+}))
 
 const { NATIVE_CHAT_MENTION_SESSION_METHODS, collectNativeChatMentionSessions } =
   await import('./native-chat-mention-sessions')

@@ -18,7 +18,7 @@ const sessionsHook = vi.hoisted(() => ({
 }))
 
 vi.mock('@/store/index', () => {
-  const state = { tabsByWorktree: { 'wt-1': [{ id: 'tab-1' }] } }
+  const state = { tabsByWorktree: { 'wt-1': [{ id: 'tab-1' }] }, wslMovedProjects: [] }
   return {
     useAppStore: Object.assign((select: (from: typeof state) => unknown) => select(state), {
       getState: () => state,
@@ -26,6 +26,9 @@ vi.mock('@/store/index', () => {
     })
   }
 })
+vi.mock('../../pane/routing/native-chat-moved-checkout', () => ({
+  findNativeChatMovedCheckout: () => null
+}))
 vi.mock('@/store/workspaces/selection/use-selected-worktree', () => ({
   useFileListWorktree: () => ({ path: '/repo' })
 }))

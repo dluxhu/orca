@@ -14,7 +14,7 @@ import {
   isAgentReferenceKind,
   type AgentReferenceKind,
   type OrchestrationAgentReference
-} from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
+} from '#shared/orchestration/mailbox/orchestration-agent-reference'
 import { closeHistory } from '@tiptap/pm/history'
 import { promptTextPosition } from './native-chat-prompt-document'
 
