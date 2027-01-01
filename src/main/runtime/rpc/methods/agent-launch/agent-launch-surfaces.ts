@@ -146,7 +146,11 @@ export function agentLaunchSurfaceFactory(
         if (requested && created.refusal.code === 'agent_session_conflict') {
           throw new AgentLaunchSessionAlreadyExistsError()
         }
-        throw new AgentLaunchStructuredSessionRefusedError(created.refusal)
+        // A refusal before attach started nothing, also when it carries no attempt proof.
+        throw new AgentLaunchStructuredSessionRefusedError(
+          created.refusal,
+          created.beforeCommit || created.refusal.createAttemptRefusedBeforeCommit === true
+        )
       }
       return {
         sessionId: created.value.sessionId,

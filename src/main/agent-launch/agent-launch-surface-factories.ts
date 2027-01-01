@@ -96,7 +96,11 @@ export type AgentLaunchStructuredSurface = {
 export class AgentLaunchStructuredSessionRefusedError extends Error {
   readonly code: string
 
-  constructor(readonly refusal: AgentSessionWireRefusal) {
+  constructor(
+    readonly refusal: AgentSessionWireRefusal,
+    /** Refused before attach: the create started nothing. */
+    readonly beforeCommit = refusal.createAttemptRefusedBeforeCommit === true
+  ) {
     super(refusal.message)
     this.name = 'AgentLaunchStructuredSessionRefusedError'
     this.code = refusal.code
