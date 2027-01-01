@@ -1,8 +1,9 @@
 import type { JSONContent } from '@tiptap/react'
-import { promptLeafString } from '../editor/native-chat-prompt-document-text'
+import { promptLeafString } from '@/store/native-chat/drafts/native-chat-prompt-document-text'
 import {
   agentReferenceNote,
   agentReferenceToken,
+  isAgentReferenceKind,
   isPublicOrchestrationAddress,
   mayHoldAgentReferences,
   printableAgentLabel,
@@ -39,7 +40,7 @@ export function serializeNativeChatAgentReferences(
   text: string,
   document?: JSONContent,
   files: Readonly<Record<string, string>> = {},
-  // A goal is one line, so a typed /goal still parses as one; a message puts each note on its own line.
+  // A goal keeps its notes inline; a message puts each note on its own line.
   layout: 'message' | 'goal' = 'message'
 ): string {
   // Only a panel Mention prints a reference; any other draft keeps the ordinary send text.
@@ -50,11 +51,16 @@ export function serializeNativeChatAgentReferences(
   const occurrences: (SelectedReference | string)[] = []
   const render = (node: JSONContent): string => {
     if (node.type === 'nativeChatAgentReference') {
-      const { label, address, hostKey } = node.attrs ?? {}
+      const { label, address, hostKey, kind } = node.attrs ?? {}
       if (typeof label !== 'string' || typeof address !== 'string' || typeof hostKey !== 'string') {
         return ''
       }
-      const reference = { label, address, hostKey }
+      const reference = {
+        label,
+        address,
+        hostKey,
+        ...(isAgentReferenceKind(kind) ? { kind } : {})
+      }
       const literal = agentReferenceToken(reference)
       if (isPublicOrchestrationAddress(address)) {
         const key = JSON.stringify([hostKey, address])
@@ -152,7 +158,7 @@ export function serializeNativeChatAgentReferences(
     .map((part) => (typeof part === 'string' ? part : `@${part.opaque.label}`))
     .join('')
   const notes = [...selected.values()].map(({ reference, label }) =>
-    agentReferenceNote(label, reference.address)
+    agentReferenceNote(label, reference.address, reference.kind)
   )
   return layout === 'goal'
     ? `${body.trimEnd()} ${notes.join(' ')}`

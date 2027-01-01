@@ -1,6 +1,7 @@
 import { memo, useContext, useEffect, useRef, useState } from 'react'
-import { ChevronRight, Package, RotateCcw } from 'lucide-react'
+import { Package, RotateCcw } from 'lucide-react'
 import { useTranslate } from '@/i18n/use-translate'
+import { NativeChatStartHostToLoad } from '../../host-access/NativeChatStartHostToLoad'
 import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import {
   NativeChatMentionOption,
@@ -12,9 +13,9 @@ import {
 } from '../../NativeChatMentionOption'
 import { PickerGroupHeading } from '../../NativeChatPickerGroupHeading'
 import { NativeChatRoomContext } from '../../native-chat-room-context'
-import type { ComposerAutocomplete } from '../../../../../../shared/native-chat/input/composer/native-chat-composer-autocomplete'
-import type { NativeChatPickerItem } from '../../../../../../shared/native-chat/input/composer/native-chat-picker-items'
-import { localizeSkillUnavailableReason } from '../../../../../../shared/native-chat/input/composer/native-chat-reported-skill'
+import type { ComposerAutocomplete } from '#shared/native-chat/input/composer/native-chat-composer-autocomplete'
+import type { NativeChatPickerItem } from '#shared/native-chat/input/composer/native-chat-picker-items'
+import { localizeSkillUnavailableReason } from '#shared/native-chat/input/composer/native-chat-reported-skill'
 import type { NativeChatMentionFiles } from './use-native-chat-mention-files'
 import { nativeChatMentionValue } from '../native-chat-composer-types'
 import { LoadingSpinner } from '@/components/ui/LoadingSpinner'
@@ -27,6 +28,9 @@ import {
 } from './NativeChatPickerParts'
 import { NativeChatMentionChatList } from './NativeChatMentionChatList'
 import { cn } from '@/lib/class-names'
+import { NativeChatMentionChatsButton } from './NativeChatMentionChatsButton'
+import { NativeChatMentionLabel } from './NativeChatMentionLabel'
+import { nativeChatMentionSessionCount, nativeChatMentionSessionOf } from './native-chat-mentions'
 import {
   localizeBuiltinSkillDescription,
   localizeSlashCommandDescription
@@ -300,7 +304,7 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
   }
 
   const statusText =
-    files.length > 0
+    files.length > 0 || mention.hostHold
       ? null
       : mention.loading
         ? t('components.native-chat.composer.loadingFiles', 'Loading files...')
@@ -309,7 +313,8 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
           : room?.withFiles && room.unavailable.length > 0
             ? null
             : nativeChatMentionEmptyText(room !== null, room?.query)
-  // The room's bots lead, then this chat's crew agents, then files, each under its heading.
+  // The room's bots lead, then this chat's crew agents, then other chats and terminals, then files,
+  // each under its heading.
   const { bots, agentCount, listed } = groupNativeChatMentionValues(
     files,
     room?.mentions,
@@ -322,7 +327,9 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
   // Paused bots are listed in the Bots group too, so they keep its heading when no other bot matches.
   const pausedListed = grouped && (room?.unavailable.length ?? 0) > 0
   const headed = grouped || agentCount > 0
+  const filesFrom = listed + nativeChatMentionSessionCount(files, listed, mention.sessions)
   const option = (path: string, index: number) => {
+    const session = nativeChatMentionSessionOf(mention.sessions, path)
     const member = room ? memberOf(path) : undefined
     const selected = index === selectedIndex
     const opens = member?.id && chats?.picker.offers(member.id) ? member.id : null
@@ -339,11 +346,15 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
         // Room for the Chats action; important, as the row's own px-2 comes later in the CSS.
         className={cn(member && 'items-center', opens && '!pr-20')}
       >
-        <NativeChatMentionOption
-          value={path}
-          member={member}
-          match={room ? matchOf(path) : undefined}
-        />
+        {session ? (
+          <NativeChatMentionLabel item={session} />
+        ) : (
+          <NativeChatMentionOption
+            value={path}
+            member={member}
+            match={room ? matchOf(path) : undefined}
+          />
+        )}
         {opens ? (
           <span className="sr-only">
             {t('components.native-chat.composer.chatsHint', 'Right arrow for chats')}
@@ -358,20 +369,10 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
     return (
       <div key={path} className="group/bot-row relative">
         {row}
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-hidden
-          onPointerDown={(event) => event.preventDefault()}
-          onClick={() => chats.drill.enter(opens)}
-          className={cn(
-            'absolute top-1/2 right-2 h-6 -translate-y-1/2 items-center gap-0.5 rounded-md px-1.5 text-xs text-muted-foreground hover:bg-background/60 hover:text-foreground',
-            selected ? 'flex' : 'hidden group-hover/bot-row:flex'
-          )}
-        >
-          {t('components.native-chat.composer.botChats', 'Chats')}
-          <ChevronRight aria-hidden className="size-3" />
-        </button>
+        <NativeChatMentionChatsButton
+          selected={selected}
+          onEnter={() => chats.drill.enter(opens)}
+        />
       </div>
     )
   }
@@ -389,10 +390,15 @@ export const NativeChatMentionMenu = memo(function NativeChatMentionMenu({
       <div className="flex flex-col gap-0.5">
         {files.slice(bots, listed).map((path, index) => option(path, index + bots))}
       </div>
-      {headed && files.length > listed ? <PickerGroupHeading kind="files" /> : null}
+      {headed && filesFrom > listed ? <PickerGroupHeading kind="sessions" /> : null}
       <div className="flex flex-col gap-0.5">
-        {files.slice(listed).map((path, index) => option(path, index + listed))}
+        {files.slice(listed, filesFrom).map((path, index) => option(path, index + listed))}
       </div>
+      {headed && files.length > filesFrom ? <PickerGroupHeading kind="files" /> : null}
+      <div className="flex flex-col gap-0.5">
+        {files.slice(filesFrom).map((path, index) => option(path, index + filesFrom))}
+      </div>
+      {mention.hostHold ? <NativeChatStartHostToLoad hold={mention.hostHold} /> : null}
       {statusText ? (
         <PickerStatus>
           {mention.loading ? <LoadingSpinner className="size-3.5" /> : null}

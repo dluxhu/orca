@@ -4,20 +4,23 @@ import {
   useEffect,
   useMemo,
   type ContextType,
-  type KeyboardEvent
+  type Dispatch,
+  type KeyboardEvent,
+  type SetStateAction
 } from 'react'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   nativeChatRoomNameMatches,
   rankNativeChatRoomMembers
-} from '../../../../shared/native-chat/input/native-chat-room-mentions'
+} from '#shared/native-chat/input/native-chat-room-mentions'
 import {
   nativeChatMentionValue,
   type NativeChatComposerRoom
 } from './composer/native-chat-composer-types'
 import type { NativeChatComposerNotice } from './composer/controls/native-chat-composer-notice'
 import { useBotChatPillChecks } from './native-chat-mention-chats'
-import type { ComposerAutocomplete } from '../../../../shared/native-chat/input/composer/native-chat-composer-autocomplete'
+import { botGroupMentionToken } from '#shared/bots/groups/bot-group-reply-address'
+import type { ComposerAutocomplete } from '#shared/native-chat/input/composer/native-chat-composer-autocomplete'
 // The composer pane provides the room it reads here.
 export { NativeChatRoomContext } from './native-chat-room-context'
 import {
@@ -31,11 +34,17 @@ import {
 } from './native-chat-recent-mentions'
 import {
   useNativeChatMentionFiles,
-  type NativeChatMentionFiles
+  type NativeChatMentionFiles,
+  type NativeChatMentionScope
 } from './composer/pickers/use-native-chat-mention-files'
 import { useNativeChatMentionChatDrill } from './composer/pickers/use-native-chat-mention-chat-drill'
+import { useNativeChatPreferredSuggestion } from './composer/pickers/use-native-chat-preferred-suggestion'
 import { nativeChatMentionChatOptions } from './composer/pickers/NativeChatMentionChatList'
 import type { NativeChatMentionToken } from './composer/editor/native-chat-composer-input'
+import {
+  useNativeChatSessionMentionPick,
+  type NativeChatSessionMentionPicker
+} from './composer/pickers/use-native-chat-session-mention-pick'
 
 const memberOf = (room: NativeChatComposerRoom | undefined, value: string) =>
   room?.mentions.find((mention) => nativeChatMentionValue(mention) === value)
@@ -49,10 +58,29 @@ export function useNativeChatMentionNameMatches(
 ): ((query: string) => boolean) | undefined {
   const botChatRoom = useContext(NativeChatBotChatRoomContext)
   const mentions = (ownRoom ?? botChatRoom)?.mentions
+  const group = !!ownRoom?.replies
   return useMemo(
-    () => (mentions ? (query: string) => nativeChatRoomNameMatches(mentions, query) : undefined),
-    [mentions]
+    () =>
+      mentions
+        ? (query: string) =>
+            !(group && query.includes('\t')) && nativeChatRoomNameMatches(mentions, query)
+        : undefined,
+    [group, mentions]
   )
+}
+
+/** A composer's mention scope: its terminal tab, its structured chat, and the terminal it sends to. */
+export function nativeChatMentionScope(
+  terminalTabId: string,
+  chat: { worktreeId?: string; sessionId?: string } | undefined,
+  targetPtyId: string | null | undefined
+): NativeChatMentionScope & { terminalTabId: string; structuredWorktreeId: string | undefined } {
+  return {
+    terminalTabId,
+    structuredWorktreeId: chat?.worktreeId,
+    structuredSessionId: chat?.sessionId,
+    targetPtyId
+  }
 }
 
 /** `@` names workspace files, or in a room its members (the owner's bots above the files in any other
@@ -60,20 +88,22 @@ export function useNativeChatMentionNameMatches(
 export function useNativeChatComposerMentions(
   ownRoom: NativeChatComposerRoom | undefined,
   draft: string,
-  picker: {
+  picker: NativeChatSessionMentionPicker & {
     autocomplete: ComposerAutocomplete
     completeMention: (path: string, token?: NativeChatMentionToken, from?: number) => void
   },
   {
     caret: caretAt,
     notices = NO_NOTICES,
+    setActiveSuggestion,
     ...files
-  }: {
+  }: NativeChatMentionScope & {
     terminalTabId: string
     structuredWorktreeId: string | undefined
     caret?: number
     /** The composer's own notices; a picked chat that can't go adds its own. */
     notices?: readonly NativeChatComposerNotice[]
+    setActiveSuggestion: Dispatch<SetStateAction<number>>
   }
 ) {
   const t = useTranslate()
@@ -110,6 +140,10 @@ export function useNativeChatComposerMentions(
   const fileQuery = query !== null && /\s/.test(query) ? null : query
   const workspaceFiles = useNativeChatMentionFiles({
     ...files,
+    draft,
+    caret,
+    withSessions: picker.completeSessionMention !== undefined,
+    setActiveSuggestion: picker.navigateSuggestion,
     query: room && !room.withFiles ? null : fileQuery
   })
   const ranked = useMemo(
@@ -132,7 +166,7 @@ export function useNativeChatComposerMentions(
     return query === null ? NO_MATCHES : { files: pickable, loading: false, failed: false }
   }, [room, query, fileQuery, pickable, workspaceFiles])
   const botIdOf = useCallback((value: string) => memberOf(room, value)?.id ?? null, [room])
-  const chooseMention = useCallback(
+  const chooseOther = useCallback(
     (value: string) => {
       const id = botIdOf(value)
       // The chat's own bot alone is this chat's bot: its row opens its other chats instead.
@@ -147,7 +181,9 @@ export function useNativeChatComposerMentions(
         recordNativeChatRecentMention(member.recentKey ?? member.name)
       }
       // Back from a bot's chats, the pick replaces the `@` and the filter typed after it.
-      const picked = member ? (token ?? `@${member.name}`) : undefined
+      const picked = member
+        ? (token ?? (ownRoom?.replies ? botGroupMentionToken(member.name) : `@${member.name}`))
+        : undefined
       if (drill.parent) {
         completeMention(value, picked, drill.parent.from)
       } else {
@@ -156,13 +192,17 @@ export function useNativeChatComposerMentions(
     },
     [botIdOf, drillPicker, drill, completeMention, room, ownRoom, botChatRoom]
   )
+  const chooseMention = useNativeChatSessionMentionPick(mentionFiles.sessions, picker, chooseOther)
 
   const chosen = useBotChatPillChecks(draft, chatPicker)
   // Keep the toolbar stable while the audience label stays the same.
   const replies = room?.replies
   const label = useMemo(() => replies?.label(draft), [replies, draft])
   const replyControl = useMemo(
-    () => (label === undefined ? null : replies?.render(label)),
+    () =>
+      replies && label !== undefined
+        ? (focusComposer?: () => void) => replies.render(label, focusComposer)
+        : null,
     [replies, label]
   )
   const chats = useMemo(
@@ -245,6 +285,14 @@ export function useNativeChatComposerMentions(
         : picker.autocomplete,
     [drilled, parentFrom, picker.autocomplete, query]
   )
+  // Not `listed`: a bot's chats keep their own highlight, and going back returns to the bot's row.
+  const navigateSuggestion = useNativeChatPreferredSuggestion(
+    autocomplete,
+    mentionFiles.files,
+    draft,
+    caret,
+    setActiveSuggestion
+  )
   // While a bot's chats show, the focused editor names their highlighted option, not a bot's.
   const shown = drillPicker?.shown
   const chatOptions = useMemo(
@@ -283,6 +331,8 @@ export function useNativeChatComposerMentions(
     listed,
     /** The highlighted option among `listed` while a bot's chats show; else the composer's own. */
     activeIndex: drilled ? drill.activeIndex : null,
+    /** Arrow-key and hover highlight moves; rows that change keep the row they land on until the next edit. */
+    navigateSuggestion,
     mentionFiles,
     chooseMention,
     roomContext,
