@@ -235,8 +235,7 @@ export function createClaudeJournalTranslator(
           event.message,
           event.startsTurn === true,
           at,
-          event.requestedAt,
-          event.clientMessageId
+          event
         )
       ) {
         providerFallback.append(
