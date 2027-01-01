@@ -25,6 +25,7 @@ import { NATIVE_CHAT_ROW_LANDING_RING } from './native-chat-row-landing-ring'
 import { NativeChatAgentControls } from '../actions/NativeChatAgentControls'
 import { NativeChatImageAttachments } from '../../media/images/NativeChatImageAttachments'
 import { NativeChatForkAction } from '../actions/NativeChatForkAction'
+import { NativeChatRawLink } from '../diagnostics/NativeChatRawPanel'
 import type { useNativeChatWorkRun } from '../../tools/runs/use-native-chat-work-run'
 import { useTranslate } from '@/i18n/use-translate'
 import { NativeChatGalleryMessageContext } from '../../media/images/gallery/native-chat-image-gallery-context'
@@ -158,7 +159,12 @@ export function NativeChatAssistantMessageRow({
               props.onScrollMessageToTop(rowRef.current)
             }
           }}
-          action={fork ? <NativeChatForkAction itemId={message.id} fork={fork} /> : null}
+          action={
+            <>
+              {fork ? <NativeChatForkAction itemId={message.id} fork={fork} /> : null}
+              <NativeChatRawLink messageId={message.id} />
+            </>
+          }
           className={cn(
             'mt-3.5 w-fit select-none',
             !latestResponse &&

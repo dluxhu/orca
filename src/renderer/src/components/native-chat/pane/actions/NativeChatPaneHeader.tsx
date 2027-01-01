@@ -1,3 +1,6 @@
+import { Braces } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useTranslate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { useAppStoreEntry, useAppStoreKey } from '@/store/use-app-store-keys'
@@ -20,6 +23,7 @@ import type { GlobalSettings } from '#shared/settings/global-settings-types'
 import { NativeChatSettingsButton } from '../../appearance/NativeChatSettingsButton'
 import type { NativeChatStructuredViewProps } from '../../native-chat-view-types'
 import type { NativeChatHandOff } from './use-native-chat-hand-off'
+import { useNativeChatRawPanel } from '../../messages/diagnostics/NativeChatRawPanel'
 import { PaneHandOffButton } from '../../../pane-header/PaneHandOffButton'
 import {
   PaneHeaderButtons,
@@ -84,6 +88,8 @@ export function NativeChatPaneHeader({
   ]
   const documentDark = useDocumentDarkTheme()
   const light = colorScheme ? colorScheme === 'light' : !documentDark
+  const rawPanel = useNativeChatRawPanel(tabId)
+  const showRaw = t('components.native-chat.rawPanel.toggle', 'Show raw')
   const viewerHome = useViewerHome(bot, worktreeId)
   // Whose Home this chat is: the Home slot is the viewer's own, or the person's whose workspace this is.
   const homeOf =
@@ -123,6 +129,26 @@ export function NativeChatPaneHeader({
         {handOffShown && handOff && focused ? (
           <PaneHandOffButton surface="chat" disabled={handOff.disabled} onHandOff={handOff.open} />
         ) : null}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="pane-title"
+              size="icon-xs"
+              aria-label={showRaw}
+              aria-pressed={rawPanel.open}
+              onClick={(event) => {
+                event.stopPropagation()
+                rawPanel.toggle()
+              }}
+            >
+              <Braces className="size-3" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent side="bottom" sideOffset={4}>
+            {showRaw}
+          </TooltipContent>
+        </Tooltip>
         {continueInTerminalShown && canContinueInTerminal ? (
           <NativeChatResumeInCliButton
             tabId={tabId}
