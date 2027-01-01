@@ -12,7 +12,11 @@ import {
 import type { NativeChatComposerInput } from '../editor/native-chat-composer-input'
 import { promptText, promptTextOffset } from '../editor/native-chat-prompt-document'
 import { promptTextContent } from '@/store/native-chat/drafts/native-chat-prompt-document-text'
-import { serializeNativeChatAgentReferences } from './native-chat-agent-reference-send'
+import { splitAgentReferenceNotes } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
+import {
+  restoreNativeChatAgentReferences,
+  serializeNativeChatAgentReferences
+} from './native-chat-agent-reference-send'
 import {
   completeNativeChatMention,
   nativeChatMentionSessionValue,
@@ -105,6 +109,26 @@ describe('picking a session from the @ menu', () => {
     expect(input.value).toBe(before)
     expect(input.value.endsWith('@rel')).toBe(true)
     expect(chips(editor)).toHaveLength(1)
+  })
+
+  it('sends the same words again once a sent answer is a draft again', () => {
+    const { editor, input } = composer('ask @rel')
+    pick(input, { ...session, label: 'Plan' })
+    editor.commands.insertContent('or @x')
+    pick(input, {
+      ...session,
+      label: 'Plan [v2]',
+      address: 'orca_session_id:chat_bbbbbbbb',
+      hostKey: 'local:laptop',
+      environment: 'laptop'
+    })
+    editor.commands.insertContent('not @Planner')
+    const sent = serializeNativeChatAgentReferences(input.value, editor.getJSON())
+    const { body, mentions } = splitAgentReferenceNotes(sent)!
+    expect(mentions).toHaveLength(2)
+    const draft = restoreNativeChatAgentReferences(promptTextContent(body), mentions, 'local')
+    expect(draft.text).toBe(input.value)
+    expect(serializeNativeChatAgentReferences(draft.text, draft.document)).toBe(sent)
   })
 })
 

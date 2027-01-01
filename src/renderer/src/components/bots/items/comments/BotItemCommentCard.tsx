@@ -27,6 +27,8 @@ import { stripSentImagePromptMarkers } from '../../../../../../shared/native-cha
 import { BotItemActivityCard, BotItemActorAvatar } from '../activity/BotItemActivityCard'
 import { BotItemClampedText } from './BotItemClampedText'
 import { BotItemMarkdown } from '../BotItemMarkdown'
+import { plainNativeChatAgentMentions } from '../../../native-chat/markdown/native-chat-agent-mentions'
+import { splitAgentReferenceNotes } from '../../../../../../shared/orchestration/mailbox/orchestration-agent-reference'
 import { BotItemBotNamesContext } from '../BotItemAssigneeMenu'
 import type { BotItemActivityEntry } from '../../../../../../shared/bots/items/bot-item-activity'
 import {
@@ -37,6 +39,7 @@ import {
   botItemQuestionLine,
   botItemQuestionShape
 } from '../../../../../../shared/bots/items/bot-item-ask'
+import { botItemPlainWords } from '../../../../../../shared/bots/bot-item-answer-mentions'
 import { botItemAnswerWords } from '../../../../../../shared/bots/items/bot-item-answer-lines'
 import { BotItemQuestionLines } from '../questions/BotItemQuestionLines'
 import { BOT_ITEM_COMMENT_ATTRIBUTE } from './bot-item-comment-reveal'
@@ -146,6 +149,11 @@ export function BotItemCommentCard({
     stripSentImagePromptMarkers(entry.beside ?? shape.body, images.length)
   )
   const { files } = botItemCommentFiles(typeof event.data.text === 'string' ? event.data.text : '')
+  // The owner's words show as chat shows a sent message: quotes and mentions as the box's chips, the
+  // mentions' routing notes (for the agent) left out.
+  const owner = event.actor.kind === 'owner'
+  const ownerSent = owner ? splitAgentReferenceNotes(words) : null
+  const shown = ownerSent ? plainNativeChatAgentMentions(ownerSent.body, ownerSent.mentions) : words
   const viewerAccountId = useAppStoreKey(
     'orcaProfileAuthStatus',
     (orcaProfileAuthStatus) => orcaProfileAuthStatus?.cloud?.userId
@@ -215,7 +223,11 @@ export function BotItemCommentCard({
         <button
           type="button"
           aria-expanded={false}
-          title={total === 1 ? `${shape.decisions[0]!.question}: ${lineWords[0]}` : undefined}
+          title={
+            total === 1
+              ? `${shape.decisions[0]!.question}: ${botItemPlainWords(lineWords[0] ?? '')}`
+              : undefined
+          }
           className="-mx-1 flex w-[calc(100%+var(--spacing)*2)] min-w-0 items-center gap-1 rounded-sm px-1 text-left text-[13px] leading-[19px] text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
           ref={summary}
           onClick={() => {
@@ -243,12 +255,15 @@ export function BotItemCommentCard({
         </button>
       ) : null}
       <div ref={body} className={folded ? 'hidden' : undefined}>
-        {words.trim() ? (
-          total === 0 && !waiting && !latest ? (
+        {shown.trim() ? (
+          // The owner's words keep their chips, so only other comments clamp.
+          total === 0 && !waiting && !latest && !owner ? (
             <BotItemClampedText text={words} clampClassName="max-h-[57px]" variant="underlined" />
           ) : (
             <BotItemMarkdown
-              text={words}
+              text={shown}
+              quoteChips={owner}
+              agentMentions={ownerSent?.mentions}
               className={rows ? 'text-muted-foreground [&_*]:text-muted-foreground' : undefined}
             />
           )
@@ -272,6 +287,7 @@ export function BotItemCommentCard({
         )}
         {shape.decisions.length > 0 ? (
           <BotItemQuestionLines
+            bot={bot}
             shape={shape}
             askId={event.id}
             heldScope={
