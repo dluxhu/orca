@@ -3,8 +3,7 @@
 import type { OrchestrationDb } from '../../runtime/orchestration/db/orchestration-db'
 import {
   getPairedServerAccess,
-  setPairedServerAccess,
-  type PairedServerAccessState
+  setPairedServerAccess
 } from '../../runtime/orchestration/db/federation/paired-server-asks-store'
 
 export type GrantedServerAccess = {
@@ -12,7 +11,7 @@ export type GrantedServerAccess = {
   /** Moves started before upstream's per-server switch recorded only this. */
   allowedBefore: boolean
   /** The owner's choice before the move: allowed, dismissed or none yet (null). */
-  stateBefore?: PairedServerAccessState | null
+  stateBefore?: 'allowed' | 'dismissed' | null
   environmentId?: string
 }
 

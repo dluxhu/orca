@@ -12,9 +12,9 @@ import { botLinearWorkspaces, botSlackApps } from '../../../shared/bot-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import { structuredSessionIdleEdgeMailboxes } from '../../runtime/orchestration/mailbox/routing/structured-session-mail-target'
 import { allowServerForMove, restoreServerAfterMove } from './bot-move-server-access'
-import { botHomeFolder } from '../bot-home'
-import { botTurns } from '../bot-automation-sessions'
-import { BOT_ITEMS_MIGRATIONS } from '../bot-items-schema'
+import { botHomeFolder } from '../workspaces/bot-home'
+import { botTurns } from '../runs/bot-automation-sessions'
+import { BOT_ITEMS_MIGRATIONS } from '../items/bot-items-schema'
 import type { BotMoveSourceDeps } from './bot-move-flow'
 import { readBotMoveHome } from './bot-move-home'
 import { botMoveFolder } from './bot-move-folders'
@@ -127,15 +127,15 @@ async function readHeldMail(moveId: string): Promise<HeldMail[]> {
 
 export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDeps {
   return {
-    bot: (botId) => runtime.bots.list().find((bot) => bot.id === botId),
+    bot: (botId) => runtime.parts.bots.records.list().find((bot) => bot.id === botId),
     update: (botId, edit) =>
-      runtime.bots.update(botId, (bot) => {
+      runtime.parts.bots.records.update(botId, (bot) => {
         const { move, ...rest } = edit(bot)
         return { ...rest, ...(move !== undefined ? { move } : {}) }
       }),
     callPeer: async (server, method, params) => {
-      const resolved = await runtime.resolveOrchestrationWorkerServer(server)
-      return await runtime.callOrchestrationWorkerServer(
+      const resolved = await runtime.parts.orchestration.resolveOrchestrationWorkerServer(server)
+      return await runtime.parts.orchestration.callOrchestrationWorkerServer(
         resolved.environmentId,
         method,
         params,
@@ -150,7 +150,7 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
       ) {
         blockers.push(`${bot.name} is in the middle of a turn; try again once it ends.`)
       }
-      const live = await runtime.botWork.moveStore().liveRows(bot.id)
+      const live = await runtime.parts.bots.botWork.moveStore().liveRows(bot.id)
       if (live.length > 0) {
         blockers.push(`${bot.name} still has ${live.length} job(s) running; let them finish first.`)
       }
@@ -168,11 +168,11 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
       return blockers
     },
     holdMail: async (bot, moveId) => {
-      const db = runtime.getOrchestrationDb()
+      const db = runtime.parts.orchestration.getOrchestrationDb()
       const held: HeldMail[] = []
       for (const record of botMoveBotChats(runtime, bot)) {
         for (const handle of structuredSessionIdleEdgeMailboxes(record.sessionId, () => db)) {
-          const waiting = db.getUndeliveredUnreadMessages(handle)
+          const waiting = db.inbox.getUndeliveredUnreadMessages(handle)
           if (waiting.length === 0) {
             continue
           }
@@ -193,7 +193,7 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
       await mkdir(botMoveFolder(moveId), { recursive: true, mode: 0o700 })
       await writeFile(heldMailPath(moveId), JSON.stringify(held), { mode: 0o600 })
       for (const handle of new Set(held.map((message) => message.handle))) {
-        db.markAsDelivered(
+        db.inbox.markAsDelivered(
           held.filter((message) => message.handle === handle).map((message) => message.id),
           handle
         )
@@ -202,9 +202,11 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
     releaseMail: async (bot, moveId) => {
       const held = await readHeldMail(moveId)
       if (held.length > 0) {
-        runtime.getOrchestrationDb().markAsUndelivered(held.map((message) => message.id))
+        runtime.parts.orchestration
+          .getOrchestrationDb()
+          .inbox.markAsUndelivered(held.map((message) => message.id))
       }
-      const { releaseHeldBotMail } = await import('../bot-paused-mail')
+      const { releaseHeldBotMail } = await import('../chats/bot-paused-mail')
       releaseHeldBotMail(runtime, bot)
     },
     forgetPackage: (moveId) => forgetSentPackage(moveId),
@@ -212,13 +214,13 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
     disallowPeerAsks: async (bot) => {
       const granted = await readGrantedAllowance(bot.move?.id ?? '')
       if (granted) {
-        restoreServerAfterMove(runtime.getOrchestrationDb(), granted)
+        restoreServerAfterMove(runtime.parts.orchestration.getOrchestrationDb(), granted)
       }
     },
     allowPeerAsks: async (bot, server) => {
-      const resolved = await runtime.resolveOrchestrationWorkerServer(server)
+      const resolved = await runtime.parts.orchestration.resolveOrchestrationWorkerServer(server)
       // What the owner had before is what Cancel leaves (upstream's switch is per server).
-      const granted = allowServerForMove(runtime.getOrchestrationDb(), {
+      const granted = allowServerForMove(runtime.parts.orchestration.getOrchestrationDb(), {
         serverKey: resolved.peerFingerprint,
         environmentId: resolved.environmentId
       })
@@ -269,11 +271,11 @@ export function botMoveSourceDeps(runtime: OrcaRuntimeService): BotMoveSourceDep
           { path: 'mail/held.json', bytes: json(await readHeldMail(moveId)) },
           {
             path: 'rows/items.json',
-            bytes: json(await runtime.botItems.store().exportMoveRows(bot.id))
+            bytes: json(await runtime.parts.bots.botItems.store().exportMoveRows(bot.id))
           },
           {
             path: 'rows/work.json',
-            bytes: json(await runtime.botWork.moveStore().exportMoveRows(bot.id))
+            bytes: json(await runtime.parts.bots.botWork.moveStore().exportMoveRows(bot.id))
           },
           ...home.entries,
           ...transcripts.flatMap((chat) => chat.files),

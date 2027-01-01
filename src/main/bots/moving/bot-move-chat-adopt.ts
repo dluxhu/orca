@@ -1,13 +1,13 @@
 // A carried chat opened on the new computer as one of the new bot's own, in its old place: a closed
 // chat stays closed, and one working in the background has no tab.
-import { OWNER_ACTS_FOR } from '../../../shared/bots/bot-acts-for'
+import { OWNER_ACTS_FOR } from '../../../shared/bots/access/bot-acts-for'
 import type { Bot } from '../../../shared/bot-types'
 import {
   captureStructuredSessionSurface,
   retireCapturedStructuredSessionSurface
 } from '../../runtime/agent-session/lifecycle/structured-agent-session-close'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { requireStructuredHost, startBotSession } from '../bot-chat-session'
+import { requireStructuredHost, startBotSession } from '../chats/bot-chat-session'
 import { noteBotMoveChatJournal } from './bot-move-chat-journal-runtime'
 import type { BotMoveChat } from './bot-move-chats'
 

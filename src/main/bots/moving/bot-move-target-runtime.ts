@@ -13,8 +13,8 @@ import {
 } from './bot-move-target-schemas'
 import type { Bot } from '../../../shared/bot-types'
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
-import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from '../bot-home'
-import { closeBotSession, runtimeBotChats } from '../bot-chat-session'
+import { botHomeFolder, localBotHomeFilesystem, writeBotHome } from '../workspaces/bot-home'
+import { closeBotSession, runtimeBotChats } from '../chats/bot-chat-session'
 import { BOT_AVATAR_FILE } from '../../../shared/bot-avatar'
 import {
   EMPTY_BOT_MOVE_UNPACKING,
@@ -86,13 +86,16 @@ async function undoUnpack(
   done: BotMoveUnpacking
 ): Promise<void> {
   if (done.homeChat) {
-    await runtime.bots.setHome(bot.id, 'owner', { sessionId: done.homeChat, agent: bot.agent })
+    await runtime.parts.bots.records.setHome(bot.id, 'owner', {
+      sessionId: done.homeChat,
+      agent: bot.agent
+    })
   }
   if (done.itemUids.length > 0) {
-    await runtime.botItems.store().dropMoveRows(done.itemUids)
+    await runtime.parts.bots.botItems.store().dropMoveRows(done.itemUids)
   }
   if (done.workIds.length > 0) {
-    await runtime.botWork.moveStore().dropMoveRows(done.workIds)
+    await runtime.parts.bots.botWork.moveStore().dropMoveRows(done.workIds)
   }
   await undoBotMoveRegistrations(runtime, bot, done)
   for (const sessionId of done.chats) {
@@ -102,7 +105,7 @@ async function undoUnpack(
     await unpublishBotMoveChat(written)
   }
   await resetBotMoveHome(
-    runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot,
+    runtime.parts.bots.records.list().find((entry) => entry.id === bot.id) ?? bot,
     botHomeFolder(bot)
   )
 }
@@ -208,15 +211,18 @@ async function unpack(
       }
     }
     if (homeChat) {
-      await runtime.bots.setHome(bot.id, 'owner', { sessionId: homeChat, agent: bot.agent })
+      await runtime.parts.bots.records.setHome(bot.id, 'owner', {
+        sessionId: homeChat,
+        agent: bot.agent
+      })
     }
     const fallbackChatId = homeChat ?? bot.chatSessionId ?? ''
-    const latest = runtime.bots.list().find((entry) => entry.id === bot.id) ?? bot
+    const latest = runtime.parts.bots.records.list().find((entry) => entry.id === bot.id) ?? bot
     await writeBotHome(localBotHomeFilesystem, home, latest)
     if (moveRecord.avatarUpload) {
       const png = await readFile(join(home, BOT_AVATAR_FILE)).catch(() => null)
       if (png) {
-        await runtime.bots
+        await runtime.parts.bots.records
           .setAvatarImage(bot.id, png)
           .catch((error: unknown) =>
             console.warn('[bots] a moved bot kept its mascot: its picture was refused', error)
@@ -230,8 +236,8 @@ async function unpack(
       workIds: work.map((row) => newIds[String(row.id)]!)
     })
     const rekey = { ids, fallbackChatId, newIds, ownerBotId: moveRecord.botId }
-    await runtime.botWork.moveStore().importMoveRows(work, rekey)
-    const numbers = await runtime.botItems.store().importMoveRows(items, rekey)
+    await runtime.parts.bots.botWork.moveStore().importMoveRows(work, rekey)
+    const numbers = await runtime.parts.bots.botItems.store().importMoveRows(items, rekey)
     // In the home, so a failed unpack's reset takes it back with the rest.
     const numbersNote = await writeBotMoveNumbersNote(home, {
       source: state.sourceName,
@@ -274,14 +280,14 @@ async function unpack(
 
 export function botMoveTargetDeps(runtime: OrcaRuntimeService): BotMoveTargetDeps {
   return {
-    bots: () => runtime.bots.list(),
+    bots: () => runtime.parts.bots.records.list(),
     update: (botId, edit) =>
-      runtime.bots.update(botId, (bot) => {
+      runtime.parts.bots.records.update(botId, (bot) => {
         const { move, ...rest } = edit(bot)
         return { ...rest, ...(move !== undefined ? { move } : {}) }
       }),
     delete: async (botId) => {
-      await runtime.bots.delete({ botId, deleteFolder: true })
+      await runtime.parts.bots.records.delete({ botId, deleteFolder: true })
     },
     readState: async (moveId) => {
       // Only a missing file means no move: an unreadable one must never read as abandoned.

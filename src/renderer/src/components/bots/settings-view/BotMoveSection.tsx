@@ -22,7 +22,7 @@ import {
   type BotMoveServer,
   type BotMoveStatus
 } from '../../../../../shared/bots/bot-move-view'
-import { botErrorMessage } from '../bot-presentation'
+import { botErrorMessage } from '../core/bot-presentation'
 import { SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
 
 type Moving = Extract<BotMoveStatus, { moving: true }>
