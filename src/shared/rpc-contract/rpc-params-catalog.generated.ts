@@ -324,6 +324,14 @@ import {
   BotUpNextSeen
 } from './bots-look-around-params'
 import {
+  BotExportFileParams,
+  BotFullExportParams,
+  BotFullImportParams,
+  BotImportFileParams,
+  BotImportLookParams
+} from './bots-migration-full-params'
+import { BotMigrationExportParams, BotMigrationImportParams } from './bots-migration-params'
+import {
   BotActivityRead,
   BotAsks,
   BotChat,
@@ -1637,6 +1645,9 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.discord.setDefaultBot': BotDiscordDefaultBot,
   'bots.discord.state': null,
   'bots.discord.unlink': BotDiscordUnlink,
+  'bots.export': BotMigrationExportParams,
+  'bots.export.file': BotExportFileParams,
+  'bots.export.full': BotFullExportParams,
   'bots.github.setDefaultBot': BotGitHubDefaultBot,
   'bots.github.state': null,
   'bots.github.unlink': BotGitHubUnlink,
@@ -1658,7 +1669,11 @@ export const RPC_PARAMS_BY_METHOD = {
   'bots.groups.turnRows': BotGroupTurnRows,
   'bots.groups.update': BotGroupUpdate,
   'bots.imessage.setup': BotIMessageSetup,
+  'bots.import': BotMigrationImportParams,
   'bots.import.done': BotImportDoneCard,
+  'bots.import.file': BotImportFileParams,
+  'bots.import.full': BotFullImportParams,
+  'bots.import.look': BotImportLookParams,
   'bots.import.plan': BotImportPlanCard,
   'bots.import.sources': BotImportSources,
   'bots.items.add': BotItemsAdd,
