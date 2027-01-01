@@ -35,6 +35,8 @@ export const BotImportFromSchema = lazyZodSchema(() =>
 /** What a bot keeps of where it came from: enough to send its first turn again, and to find it on a re-import. */
 export const BotImportedFromSchema = lazyZodSchema(() =>
   BotImportFromSchema.extend({
+    /** `orca`: moved here from another computer; `path` names that computer and `agent` the old bot's id. */
+    app: z.enum([...BOT_IMPORT_APPS, 'orca']),
     /** The old bot's name. */
     name: z.string().trim().min(1).max(200).optional(),
     /** Whether the old bot's reply was saved in the new bot's home. */
@@ -65,7 +67,8 @@ export function botNameFromExportFolder(path: string): string | null {
 
 /** Orca's first turn to a bot made from another app's bot: setup becomes the import. */
 function botImportKickoff(from: BotImportedFrom, botName: string): string {
-  const app = BOT_IMPORT_APP_LABELS[from.app]
+  // A bot moved from another computer runs no first-run setup; named for completeness.
+  const app = from.app === 'orca' ? 'Orca on another computer' : BOT_IMPORT_APP_LABELS[from.app]
   const where =
     from.app === 'export'
       ? [

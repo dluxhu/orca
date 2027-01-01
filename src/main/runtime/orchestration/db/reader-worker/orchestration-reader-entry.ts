@@ -28,6 +28,7 @@ import {
 import { readServerOwnedWorkerRows } from '../../../../bots/work/bot-work-server-owned-worker-rows'
 import { readWorkerDockReasons } from '../../dock/worker-dock-reasons'
 import { readInboxReply } from '../messages/inbox-reply-read'
+import { readLastQuestionToBotAt } from '../bot-requests/last-question-to-bot-read'
 import { readWorkerHandoffs } from '../bot-requests/worker-handoff-reports'
 import { readMailboxesHoldingMail } from '../messages/mailboxes-holding-mail'
 import {
@@ -149,6 +150,8 @@ function runRead(
     }
     case 'inboxReply':
       return readInboxReply(connection, request.args)
+    case 'lastQuestionToBotAt':
+      return readLastQuestionToBotAt(connection, request.args)
     case 'workerHandoffs':
       return readWorkerHandoffs(connection, request.args)
     case 'mailboxesHoldingMail':
