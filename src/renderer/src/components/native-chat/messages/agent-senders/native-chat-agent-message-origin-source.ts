@@ -12,7 +12,7 @@ import type { AgentMessageSender } from '../../../../../../shared/agent-session/
 import type { AppState } from '@/store/types'
 import type { ExecutionHostId } from '../../../../../../shared/execution-host/execution-host'
 import type { Tab } from '../../../../../../shared/workspace-layout/tab-groups/tab-types'
-import type { LabelSource } from './native-chat-agent-message-sender-label'
+import type { LabelSource } from '../../../../lib/agent-session/senders/native-chat-agent-message-sender-label'
 
 type FindTab = (state: AppState, sessionId: string, host: string) => Tab | undefined
 
