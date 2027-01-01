@@ -1,4 +1,7 @@
-import type { RuntimeMetadata } from '#shared/remote-runtime/bootstrap/runtime-bootstrap'
+import type {
+  RuntimeMetadata,
+  RuntimeRole
+} from '#shared/remote-runtime/bootstrap/runtime-bootstrap'
 import type { RuntimeHostPart } from '../../construction/runtime-host-part'
 import type { ClientAdmission } from './client-admission'
 import type { LiveTransports } from './live-transports'
@@ -18,6 +21,7 @@ export class RuntimeMetadataPublication {
       pid: number
       authToken: string
       pollIntervalMs: number
+      role: RuntimeRole
     },
     private readonly host: {
       runtime: { parts: { host: Pick<RuntimeHostPart, 'getRuntimeId' | 'getStartedAt'> } }
@@ -35,7 +39,9 @@ export class RuntimeMetadataPublication {
       pid: this.options.pid,
       transports: this.host.transports.metadata,
       authToken: this.options.authToken,
-      startedAt: this.host.runtime.parts.host.getStartedAt()
+      startedAt: this.host.runtime.parts.host.getStartedAt(),
+      role: this.options.role,
+      userDataPath: this.options.userDataPath
     }
     writeRuntimeMetadata(this.options.userDataPath, metadata)
   }
