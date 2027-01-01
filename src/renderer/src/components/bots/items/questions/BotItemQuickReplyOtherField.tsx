@@ -128,7 +128,7 @@ function OtherField({
     dismissPicker: picker.dismiss,
     interrupt: undefined,
     send,
-    setActiveSuggestion: picker.navigateSuggestion,
+    setActiveSuggestion: mentions.navigateSuggestion,
     setDraft,
     setCaret
   })
