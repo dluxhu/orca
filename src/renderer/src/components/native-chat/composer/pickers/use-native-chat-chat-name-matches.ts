@@ -45,13 +45,16 @@ export function useNativeChatMentionNameMatches(
   const botChatRoom = useContext(NativeChatBotChatRoomContext)
   const chatPicker = useContext(NativeChatBotChatPickerContext)
   const mentions = (ownRoom ?? botChatRoom)?.mentions
+  const group = !!ownRoom?.replies
   // A group room lists no chats by name.
   const named = ownRoom ? undefined : chatPicker?.named
   return useMemo(
     () =>
       mentions
-        ? (query: string) => nativeChatMentionKeepsQuery(mentions, named ?? [], query)
+        ? (query: string) =>
+            !(group && query.includes('\t')) &&
+            nativeChatMentionKeepsQuery(mentions, named ?? [], query)
         : undefined,
-    [mentions, named]
+    [group, mentions, named]
   )
 }

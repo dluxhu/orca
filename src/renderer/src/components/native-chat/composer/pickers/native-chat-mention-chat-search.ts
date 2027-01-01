@@ -1,5 +1,5 @@
 import {
-  fold,
+  foldCase,
   nativeChatRoomNameMatches,
   rankNativeChatRoomMembers,
   type NativeChatMentionHit
@@ -57,10 +57,10 @@ function nameFinished(
   members: Parameters<typeof nativeChatRoomNameMatches>[0],
   query: string
 ): boolean {
-  const raw = fold(query.trim()).text
+  const raw = foldCase(query.trim()).text
   return (
     /\s$/.test(query) &&
-    members.some((member) => !member.unavailable && fold(member.name).text === raw)
+    members.some((member) => !member.unavailable && foldCase(member.name).text === raw)
   )
 }
 
