@@ -28,6 +28,7 @@ import {
   waitingServePid
 } from './app-profile-serve-start'
 import { markProfileServe } from './app-profile-dock'
+import { isServeStartAfterUpdate } from '../updater/serve-update-handoff'
 
 /** Pins the profile's own userData and writes its marker when it is missing (orcad reads only the marker). */
 export function configureAppProfileStartup(isDev: boolean): AppProfile | null {
@@ -116,6 +117,8 @@ export function endsProfileStart(profile: AppProfile | null, serveMode: boolean)
   if (serveMode) {
     const job = profileServeJob(profile.userDataPath)
     markProfileServe(job)
+    // A profile always runs as its serve, so its serve checks for updates; loaded late, off the start.
+    void import('./app-profile-update').then((update) => update.startProfileUpdateCheck())
     void addJobAttribution(job.unitPath, profile.bundleId).catch((error: unknown) =>
       console.warn('[profiles] Login Items attribution:', error)
     )
@@ -155,6 +158,12 @@ function endsDefaultAppStart(serveMode: boolean): boolean {
       void writeFile(join(getCanonicalUserDataPath(), APP_SERVE_FILE), String(process.pid)).catch(
         (error: unknown) => console.warn('[profiles] app serve marker:', error)
       )
+      void import('./app-profile-update').then((update) => update.offerRestartAfterUpdate())
+      // Read now: the supervisor removes the handoff once this serve is ready.
+      const afterUpdate = isServeStartAfterUpdate()
+      void import('./app-profile-reopen')
+        .then((reopen) => reopen.reopenAfterUpdate(afterUpdate))
+        .catch((error: unknown) => console.warn('[profiles] reopen after an update:', error))
     }
     return false
   }

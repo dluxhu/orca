@@ -27,6 +27,7 @@ import {
 } from './main-window/main-window-actions'
 import { quitTeardownStartGate } from '../host/quit-teardown-start-gate'
 import { readInstalledBundleChange } from './quit/installed-bundle-replacement'
+import { serveSupervisorPid } from '../app-profiles/app-profile-serve-restart'
 import { installedBundleRestart, isQuittingOrUpdating } from './quit/installed-bundle-restart'
 
 function reconcileManagedWslCli(canonicalUserDataPath: string): Promise<void> {
@@ -136,6 +137,10 @@ export function startInstalledBundleReplacedWatch(): void {
     return
   }
   runAfterFirstWindowShown(() => {
+    // Fork patch (app profiles): offerRestartAfterUpdate asks there instead.
+    if (serveSupervisorPid() !== null) {
+      return
+    }
     void import('./quit/installed-bundle-replaced-prompt')
       .then(({ createInstalledBundleReplacedWatch }) => {
         const watch = createInstalledBundleReplacedWatch({
