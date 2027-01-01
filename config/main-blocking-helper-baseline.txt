@@ -58,15 +58,18 @@
 2 src/main/antigravity/credentials/native-credential-backend.ts
 1 src/main/antigravity/credentials/native-file-credentials.ts
 6 src/main/antigravity/hooks/hook-service.ts
+1 src/main/app-profiles/app-profile-dock-icon.ts # app profiles (fork): getAppProfile, memoized before ready
+4 src/main/app-profiles/app-profile-missing-icon.ts # app profiles (fork): once at ready; getAppProfile and ownDockIcon cache their first read, runCli is async
 1 src/main/app-profiles/app-profile-refresh.ts # app profiles (fork): holdProfileKeychain, the lock of the one-shot profile start before ready
 1 src/main/app-profiles/app-profile-serve-network.ts # app profiles (fork): getAppProfile, memoized, once when the serve runtime starts
 4 src/main/app-profiles/app-profile-serve-start.ts # app profiles (fork): the one-shot profile start before ready: the runtime pid and the LaunchAgent check; app profiles (fork): the one-shot profile start before ready: the runtime pid and the LaunchAgent check, and whether a serve waits
 7 src/main/app-profiles/app-profile-startup.ts # app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start; +1 the refresh and the Keychain handoff in one call (prepareProfileApp); app profiles (fork): one-shot start, before ready: getAppProfile, the marker write, the refresh check and the serve start
-1 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed, once when the store loads at ready
+2 src/main/app-profiles/app-profile-state-startup.ts # app profiles (fork): the settings seed, once when the store loads at ready; app profiles (fork): the settings seed and the missing-icon check, once when the store loads at ready
 1 src/main/app-profiles/app-profile-window-arguments.ts # app profiles (fork): getAppProfile, memoized before ready
 12 src/main/app-profiles/app-profile.ts # app profiles (fork): getAppProfile reads Info.plist and the marker once, memoized, before ready; app profiles (fork): getAppProfile reads Info.plist and the marker and checks the folder once, memoized, before ready; app profiles (fork): getAppProfile and isProfileManagerApp read Info.plist and the marker once, memoized, before ready
 6 src/main/app-profiles/profile-manager-app.ts # app profiles (fork): the Profile Manager app's start, before ready: getAppProfile and the Info.plist read, memoized
 3 src/main/app-profiles/profile-manager-cli.ts # app profiles (fork): getAppProfile, memoized before ready; the Profile Manager reads profiles through the CLI child
+1 src/main/app-profiles/profile-manager-icon.ts # app profiles (fork): runCli runs the CLI as an async child; its env reads getAppProfile, memoized before ready
 1 src/main/app-profiles/profile-manager-serve.ts # app profiles (fork): Start in background, a user action, runs startProfileServe (one launchctl or one spawn)
 1 src/main/app-profiles/profile-manager-settings.ts # app profiles (fork): showProfileManager on a shortcut: getAppProfile, memoized before ready
 2 src/main/app-profiles/profile-manager-window.ts # app profiles (fork): isProfileManagerApp and getAppProfile, memoized before ready
@@ -1546,7 +1549,7 @@
 1 src/main/startup/main-process-preflight-failure.ts
 28 src/main/startup/main-process-preflight.ts # set Wayland GPU switches before app readiness using the i915 probe; +1 one-shot startup captureBackendBootstrap desktop-core-owner resolution; +1 one-shot pre-ready macOS update-restart sentinel; app profiles (fork): +3 one-shot profile start in the preflight
 8 src/main/startup/main-process-ready-backend.ts # first HTTP marker sync moved from main-process-ready-foundation.ts + one-shot startup foundation + linux realtime scheduling guard + desktop-core-owner quit hook (4 connection-lifecycle hooks moved to backend-connection-lifecycle.ts)
-10 src/main/startup/main-process-ready-foundation.ts # app profiles (fork): the store load applies the settings seed, once at ready
+10 src/main/startup/main-process-ready-foundation.ts # app profiles (fork): the store load applies the settings seed, once at ready; app profiles (fork): the store load applies the settings seed and the missing-icon check, once at ready
 2 src/main/startup/main-process-ready-runtime.ts
 2 src/main/startup/main-process-ready.ts # one-shot startup dispatch to initializeBackendOwnedMainProcessReady, initializeMainProcessI18nAndMenu, and Windows signing-bridge one-hop startup (#66318)
 3 src/main/startup/main-window/main-process-i18n-menu.ts # app profiles (fork): +1 startProfilesMenu, one mkdir at menu start
@@ -1624,9 +1627,10 @@
 2 src/main/webhooks/webhook-host-newer-agent-hooks.ts # the ledger's two secure writes, moved out of webhook-host-ledger.ts (its count dropped by 2)
 2 src/main/window/attach-main-window-services.ts
 3 src/main/window/createMainWindow.ts # superseded-session unlink on a rare memory-only sign-in or rotation stays ordered with the sync saves, sign-out and quit flush (#44285); app profiles (fork): +1 getAppProfile, memoized before ready
-3 src/main/window/desktop-integration/app-icon.ts
+8 src/main/window/desktop-integration/app-icon.ts # app profiles (fork): +2 ownDockIcon (one memoized icon read) at the two Dock icon sites
 1 src/main/window/desktop-integration/custom-app-icon.ts
 2 src/main/window/desktop-integration/macos-press-and-hold-default.ts
+1 src/main/window/desktop-integration/platform-app-icon-shape.ts # app profiles (fork): re-exports ownDockIcon, one memoized icon read
 1 src/main/window/main-window/main-window-shortcut-actions.ts # app profiles (fork): showProfileManager reads isProfileManagerApp, memoized before ready
 1 src/main/window/shared-preload-window-arguments.ts # app profiles (fork): moved from createMainWindow.ts with upstream; the profile window arguments read getAppProfile, memoized before ready
 2 src/main/window/tcc-prompt-notice-handlers.ts # Moved from attach-main-window-services with the notice handlers.
