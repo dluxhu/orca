@@ -7,9 +7,9 @@ import type {
 import {
   providerDiagnostic,
   withProviderDiagnostic
-} from '../../../shared/agent-session/failures/agent-session-failure'
+} from '#shared/agent-session/failures/agent-session-failure'
 import * as remoteControl from './claude-agent-sdk-remote-control'
-import { errorMessage } from '../../../shared/errors/error-message'
+import { errorMessage } from '#shared/errors/error-message'
 import * as appControls from './claude-agent-sdk-mcp-app-controls'
 
 export class ClaudeControlRequestError extends Error {

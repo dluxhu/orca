@@ -1,9 +1,6 @@
 import { AgentLaunchSurfaceUnavailableError } from '../../../../agent-launch/agent-launch-surface-refusal'
 import { formatAgentTypeLabel } from '../../../../../shared/agent-status/presentation/agent-type-label'
-import {
-  isAgentSessionCreateAdmissionRefusal,
-  isDefinitiveAgentSessionCreateRefusal
-} from '../../../../../shared/agent-session/failures/agent-session-definitive-refusal'
+import { isDefinitiveAgentSessionCreateRefusal } from '../../../../../shared/agent-session/failures/agent-session-definitive-refusal'
 import type { AgentSessionWireRefusal } from '../../../../../shared/agent-session/failures/agent-session-wire-refusals'
 import type { StructuredAgentSessionAdapter } from '../../../../native-chat/agent-session-wire/providers/structured-agent-session-adapter'
 
@@ -38,12 +35,7 @@ export function forgetRemoteControlAtOpen(
   }
 }
 
-/** The create proved it changed nothing: refused before commit, or an attach admission refusal
- *  that carries the attempt proof (the renderer trusts the same proof). */
-export function createRefusedBeforeCommit(created: CreateRefusal): boolean {
-  return (
-    created.beforeCommit === true ||
-    (created.refusal.createAttemptRefusedBeforeCommit === true &&
-      isAgentSessionCreateAdmissionRefusal(created.refusal))
-  )
+/** The create proved it changed nothing: refused before attach, or it carries the attempt proof. */
+export function createRefusedBeforeCommit({ beforeCommit, refusal }: CreateRefusal): boolean {
+  return beforeCommit === true || refusal.createAttemptRefusedBeforeCommit === true
 }

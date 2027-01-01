@@ -51,10 +51,8 @@ import {
 } from './agent-launch-created-workspace'
 
 import { opening, type AgentLaunchOpening } from './agent-launch-opening'
-import {
-  isDefinitiveStructuredRefusal,
-  launchRefusalWithoutEffects
-} from './agent-launch-create-refusal'
+import { isDefinitiveAgentSessionCreateRefusal } from '../../shared/agent-session/failures/agent-session-definitive-refusal'
+import { launchRefusalWithoutEffects } from './agent-launch-create-refusal'
 
 export type { AgentLaunchExecution } from './agent-launch-execution'
 
@@ -175,7 +173,17 @@ export async function openAgentLaunch(
     try {
       created = await createSurface(execution, placed, settled)
     } catch (error) {
-      if (settled.mode !== 'structured' || !isDefinitiveStructuredRefusal(error)) {
+      if (
+        settled.mode !== 'structured' ||
+        !(error instanceof AgentLaunchStructuredSessionRefusedError)
+      ) {
+        throw error
+      }
+      const namedChatRefused =
+        intent.target.kind === 'existing' &&
+        intent.surface === 'chat' &&
+        error.refusal.createAttemptRefusedBeforeCommit
+      if (namedChatRefused || !isDefinitiveAgentSessionCreateRefusal(error.code)) {
         throw launchRefusalWithoutEffects(error, intent.target.kind)
       }
       // The create's own refusal says why; a terminal would start a fresh conversation or drop
@@ -186,8 +194,8 @@ export async function openAgentLaunch(
         const named = error.beforeCommit
           ? error
           : new AgentLaunchStructuredSessionRefusedError(
-              error.code,
-              `${error.message} (${error.code})`
+              { ...error.refusal, message: `${error.message} (${error.code})` },
+              false
             )
         throw launchRefusalWithoutEffects(named, intent.target.kind)
       }

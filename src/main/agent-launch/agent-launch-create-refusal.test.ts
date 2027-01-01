@@ -9,10 +9,15 @@ import { launchRefusalWithoutEffects } from './agent-launch-create-refusal'
 
 function launch(refusal: AgentLaunchStructuredSessionRefusedError) {
   const createTerminalAgent = vi.fn(async () => ({ handle: 'term_1' }))
-  const runtime: AgentLaunchExecution['runtime'] = {
-    requireStore: () => ({ getSettings: () => ({ nativeChatProviders: EVERY_AGENT_CHAT }) }),
-    getStructuredAgentSessionCreateSupport: async () => ({ supported: true })
-  }
+  const runtime = {
+    parts: {
+      host: {
+        requireStore: () => ({ getSettings: () => ({ nativeChatProviders: EVERY_AGENT_CHAT }) })
+      },
+      chatHost: { getStructuredAgentSessionCreateSupport: async () => ({ supported: true }) }
+    }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a launch into an existing workspace reads only these runtime methods.
+  } as unknown as AgentLaunchExecution['runtime']
   const run = executeAgentLaunch({
     runtime,
     intent: {
@@ -34,8 +39,7 @@ describe('a chat create refused before attach', () => {
   it('fails the launch as one without effects and keeps the refusal message', async () => {
     const { run, createTerminalAgent } = launch(
       new AgentLaunchStructuredSessionRefusedError(
-        'agent_session_identity_required',
-        'Orca cannot find that conversation.',
+        { code: 'agent_session_identity_required', message: 'Orca cannot find that conversation.' },
         true
       )
     )
@@ -52,8 +56,7 @@ describe('a chat create refused before attach', () => {
 
   it('keeps an outcome unknown in a new workspace, which exists before the chat', () => {
     const refusal = new AgentLaunchStructuredSessionRefusedError(
-      'agent_session_identity_required',
-      'Orca cannot find that conversation.',
+      { code: 'agent_session_identity_required', message: 'Orca cannot find that conversation.' },
       true
     )
     const error = launchRefusalWithoutEffects(refusal, 'create-worktree')
@@ -65,7 +68,10 @@ describe('a chat create refused before attach', () => {
 
   it('keeps an outcome unknown when the refusal came after attach', async () => {
     const { run } = launch(
-      new AgentLaunchStructuredSessionRefusedError('agent_session_conflict', 'conflict')
+      new AgentLaunchStructuredSessionRefusedError({
+        code: 'agent_session_conflict',
+        message: 'conflict'
+      })
     )
     const error = await run.catch((caught: unknown) => caught)
     expect(error).toBeInstanceOf(AgentLaunchStructuredSessionRefusedError)

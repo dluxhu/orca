@@ -46,8 +46,7 @@ export async function openReleasedHolder(
   const revealed = await host.revealSession(owner.sessionId)
   if (revealed.openRefusal) {
     // The holding chat cannot be read, so a tab for it would not be the resume.
-    const { code, message, details } = revealed.openRefusal
-    throw new AgentLaunchStructuredSessionRefusedError(code, message, true, details)
+    throw new AgentLaunchStructuredSessionRefusedError(revealed.openRefusal, true)
   }
   if (!stillReleasedHolder(host.deps.store.getRecord(owner.sessionId), launch.providerSessionId)) {
     return null
@@ -58,7 +57,7 @@ export async function openReleasedHolder(
       agent: launch.agent
     })
   }
-  await context.runtime.publishStructuredAgentSessionTab({
+  await context.runtime.parts.chats.publishStructuredAgentSessionTab({
     // As a reveal does: the tab is the caller's.
     person: callerTabPerson(context.callerScope),
     workspaceId: revealed.workspaceId,

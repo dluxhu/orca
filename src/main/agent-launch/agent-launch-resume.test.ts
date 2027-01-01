@@ -27,25 +27,34 @@ function harness(options: {
   const createStructuredSession = vi.fn(async (_args: Record<string, unknown>) => {
     if (options.createRefuses) {
       throw new AgentLaunchStructuredSessionRefusedError(
-        'structured_agent_session_unsupported',
-        'the resumed session is still open in a terminal',
+        {
+          code: 'structured_agent_session_unsupported',
+          message: 'the resumed session is still open in a terminal'
+        },
         options.beforeCommit
       )
     }
     return { sessionId: 'sess-1', handle: 'handle_structured', fence: 1 }
   })
   const createTerminalAgent = vi.fn(async () => ({ handle: 'term_1' }))
-  const runtime: AgentLaunchExecution['runtime'] = {
-    requireStore: () => ({
-      getSettings: () => (options.chat ? { nativeChatProviders: EVERY_AGENT_CHAT } : null)
-    }),
-    getStructuredAgentSessionCreateSupport: async () => {
-      if (options.supportFails) {
-        throw new Error('support check failed')
+  const runtime = {
+    parts: {
+      host: {
+        requireStore: () => ({
+          getSettings: () => (options.chat ? { nativeChatProviders: EVERY_AGENT_CHAT } : null)
+        })
+      },
+      chatHost: {
+        getStructuredAgentSessionCreateSupport: async () => {
+          if (options.supportFails) {
+            throw new Error('support check failed')
+          }
+          return { supported: options.chat }
+        }
       }
-      return { supported: options.chat }
     }
-  }
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a launch into an existing workspace reads only these runtime methods.
+  } as unknown as AgentLaunchExecution['runtime']
   const run = () =>
     executeAgentLaunch({
       runtime,
@@ -142,15 +151,21 @@ describe('agent launch that resumes a provider session', () => {
   })
 
   it('carries the resumed session from agent.launch params into the intent', async () => {
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: intent resolution reads only these three runtime members.
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: intent resolution reads only these runtime members.
     const runtime = {
-      showTerminalWorkspaceLaunchScope: async () => ({
-        id: 'wt-1',
-        path: '/repo',
-        connectionId: null
-      }),
-      requireStore: () => ({ getSettings: () => ({ nativeChatProviders: EVERY_AGENT_CHAT }) }),
-      getStructuredAgentSessionCreateSupport: async () => ({ supported: true })
+      parts: {
+        catalog: {
+          showTerminalWorkspaceLaunchScope: async () => ({
+            id: 'wt-1',
+            path: '/repo',
+            connectionId: null
+          })
+        },
+        host: {
+          requireStore: () => ({ getSettings: () => ({ nativeChatProviders: EVERY_AGENT_CHAT }) })
+        },
+        chatHost: { getStructuredAgentSessionCreateSupport: async () => ({ supported: true }) }
+      }
     } as unknown as OrcaRuntimeService
     const { intent } = await resolveUnlaunchedIntent(
       {

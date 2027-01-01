@@ -63,6 +63,8 @@ export type AgentLaunchIntent = {
   resumeFrom?: { providerSessionId: string }
   /** `agent.launch`'s `remoteControl`: turn Remote Control on when this chat opens. Never a terminal. */
   remoteControl?: true
+  /** Host-only: efforts this host's own listing offers this launch's model; never read from a client. */
+  listedEfforts?: readonly string[]
 }
 
 /** Placement cannot fail a launch: missing groups fall back to the anchor's group, then the active group. */
@@ -216,7 +218,7 @@ function isAgentLaunchPromptReceipt(value: unknown): value is AgentLaunchPromptR
         value.outcome === 'unconfirmed'
 }
 
-function isAgentLaunchOutcome(value: unknown): value is AgentLaunchOutcome {
+export function isAgentLaunchOutcome(value: unknown): value is AgentLaunchOutcome {
   if (typeof value !== 'object' || value === null) {
     return false
   }

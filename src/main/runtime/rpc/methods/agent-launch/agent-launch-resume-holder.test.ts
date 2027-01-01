@@ -49,7 +49,9 @@ const refusal = {
 function open(record: AgentSessionRecord, onReveal = () => ({})) {
   hostMock.record = record
   hostMock.onReveal = onReveal
-  const context = { runtime: { publishStructuredAgentSessionTab: vi.fn(async () => {}) } }
+  const context = {
+    runtime: { parts: { chats: { publishStructuredAgentSessionTab: vi.fn(async () => {}) } } }
+  }
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: a test double carrying only the fields the code under test reads.
   const run = openReleasedHolder(context as never, refusal as never, {
     beforeCommit: true,
@@ -70,7 +72,7 @@ describe('openReleasedHolder', () => {
   it('opens the released chat that still continues the conversation', async () => {
     const { run, context } = open(agentSessionRecordFixture(RELEASED))
     await expect(run).resolves.toMatchObject({ sessionId: 'session-alpha-1' })
-    expect(context.runtime.publishStructuredAgentSessionTab).toHaveBeenCalledOnce()
+    expect(context.runtime.parts.chats.publishStructuredAgentSessionTab).toHaveBeenCalledOnce()
   })
 
   it('keeps the refusal after a /clear started a new conversation', async () => {
@@ -84,7 +86,7 @@ describe('openReleasedHolder', () => {
       return {}
     })
     await expect(run).resolves.toBeNull()
-    expect(context.runtime.publishStructuredAgentSessionTab).not.toHaveBeenCalled()
+    expect(context.runtime.parts.chats.publishStructuredAgentSessionTab).not.toHaveBeenCalled()
   })
 
   it('refuses with the cause when the holding chat cannot be read', async () => {
@@ -96,12 +98,12 @@ describe('openReleasedHolder', () => {
       code: 'agent_session_journal_unreadable',
       beforeCommit: true
     })
-    expect(context.runtime.publishStructuredAgentSessionTab).not.toHaveBeenCalled()
+    expect(context.runtime.parts.chats.publishStructuredAgentSessionTab).not.toHaveBeenCalled()
   })
 
   it('keeps the refusal when another client attached the chat since the refusal', async () => {
     const { run, context } = open(agentSessionRecordFixture(agentSessionLeaseFixture()))
     await expect(run).resolves.toBeNull()
-    expect(context.runtime.publishStructuredAgentSessionTab).not.toHaveBeenCalled()
+    expect(context.runtime.parts.chats.publishStructuredAgentSessionTab).not.toHaveBeenCalled()
   })
 })

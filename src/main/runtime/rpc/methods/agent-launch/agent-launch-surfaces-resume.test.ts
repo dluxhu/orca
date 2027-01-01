@@ -39,7 +39,12 @@ function factory(presentation?: 'background') {
   const publishStructuredAgentSessionTab = vi.fn(async () => {})
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the stubbed host and create read nothing else from the runtime.
   const context = {
-    runtime: { ensureStructuredAgentSessionHost: async () => {}, publishStructuredAgentSessionTab },
+    runtime: {
+      parts: {
+        chatHost: { ensureStructuredAgentSessionHost: async () => {} },
+        chats: { publishStructuredAgentSessionTab }
+      }
+    },
     clientKind: 'runtime'
   } as unknown as RpcContext
   const surfaces = agentLaunchSurfaceFactory(context, undefined, undefined, false, undefined, {

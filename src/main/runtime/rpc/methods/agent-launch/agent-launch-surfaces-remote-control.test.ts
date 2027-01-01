@@ -25,7 +25,7 @@ import { agentLaunchSurfaceFactory } from './agent-launch-surfaces'
 function factory() {
   // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the stubbed host and create read nothing else from the runtime.
   const context = {
-    runtime: { ensureStructuredAgentSessionHost: async () => {} },
+    runtime: { parts: { chatHost: { ensureStructuredAgentSessionHost: async () => {} } } },
     clientKind: 'runtime'
   } as unknown as RpcContext
   return agentLaunchSurfaceFactory(context)

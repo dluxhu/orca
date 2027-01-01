@@ -51,10 +51,5 @@ export async function answerRefusedCreate(
   if (launch.callerNamedSession && refusal.code === 'agent_session_conflict') {
     throw new AgentLaunchSessionAlreadyExistsError()
   }
-  throw new AgentLaunchStructuredSessionRefusedError(
-    refusal.code,
-    refusal.message,
-    beforeCommit,
-    refusal.details
-  )
+  throw new AgentLaunchStructuredSessionRefusedError(refusal, beforeCommit)
 }
