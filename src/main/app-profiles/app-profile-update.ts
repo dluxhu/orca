@@ -20,7 +20,6 @@ import { restartApp } from '../startup/quit/app-relaunch'
 import { isQuittingOrUpdating } from '../startup/quit/installed-bundle-restart'
 import { AUTO_UPDATE_CHECK_INTERVAL_MS } from '../updater/lifecycle/updater-state'
 import { compareVersions } from '../updater/releases/updater-fallback'
-import { fetchLatestStableReleaseTag } from '../updater/releases/updater-latest-stable-release'
 import { loadUpdaterService } from '../updater/updater-service-slot'
 import { isProcessAlive } from '../../cli/app-profiles/app-profile-registry'
 import { getAppProfile } from './app-profile'
@@ -262,7 +261,12 @@ export function startProfileUpdateCheck(): void {
   offerRestartAfterUpdate()
   const check = createProfileUpdateCheck({
     installedVersion,
-    latestTag: async (current) => (await fetchLatestStableReleaseTag(current)).tag,
+    latestTag: async (current) => {
+      // Every start loads this file; the release check brings a YAML library with it.
+      const { fetchLatestStableReleaseTag } =
+        await import('../updater/releases/updater-latest-stable-release')
+      return (await fetchLatestStableReleaseTag(current)).tag
+    },
     defaultAppPath: () => readAppProfileRegistry(profilesRoot())?.defaultAppPath ?? null,
     openDefaultApp: openDefaultAppForUpdate
   })

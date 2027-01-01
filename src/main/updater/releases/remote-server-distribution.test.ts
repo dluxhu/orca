@@ -389,7 +389,7 @@ describe('remote server update distribution', () => {
       if (url.endsWith('/releases.atom')) {
         return new Response(atomXml, { status: 200 })
       }
-      if (url.includes('/repos/stablyai/orca/releases?')) {
+      if (url.includes('/repos/dluxhu/orca/releases?')) {
         restCalls += 1
         return new Response(
           JSON.stringify([
