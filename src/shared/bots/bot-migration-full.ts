@@ -7,6 +7,8 @@ export const BOT_MIGRATION_METHOD_NAMES = [
   'bots.export',
   'bots.import',
   'bots.import.file',
+  'bots.import.look',
+  'bots.export.file',
   'bots.export.full',
   'bots.import.full'
 ] as const
@@ -53,4 +55,16 @@ export type BotFullImportReport = Omit<BotFullMigrationReport, 'bot'> & {
   source: string
   exportedAt: string
   bot: { id: string | null; name: string; agent: string; folder: string | null }
+}
+
+/** What the plain export wrote, for the window that asked. */
+export type BotPlainExportResult = {
+  path: string
+  /** As in `BotFullExportResult`. */
+  key: string | null
+  files: number
+  openItems: number
+  automations: number
+  signInAgain: string[]
+  leftOut: string[]
 }
