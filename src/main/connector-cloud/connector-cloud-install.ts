@@ -63,8 +63,9 @@ export type ConnectorCloudHost = {
   gitHubInstallations: ConnectorGitHubInstallations
   webhooks: Pick<
     WebhookHostService,
-    'receive' | 'notice' | 'helloAnswered' | 'pausing' | 'onConfirmed'
-  >
+    'receiveFromCloud' | 'notice' | 'helloAnswered' | 'pausing' | 'onConfirmed'
+  > &
+    Partial<Pick<WebhookHostService, 'local'>>
   google: ConnectorBotGoogle
   /** Called right after a PUT /hello succeeds on the cloud. */
   onHelloAnswered?: () => void
@@ -171,6 +172,8 @@ export function createConnectorCloud({
     }
   }
   const slackDrain = installRuntimeBotItemSlackDrain(runtime)
+  const pausing = (hookId: string) => webhooks.pausing(hookId)
+  const triggers = () => connectorTriggers(store.listAutomations(), pausing, !webhooks.local?.())
   return new ConnectorCloud({
     userDataPath,
     origin: resolveConnectorOrigin(process.env, environment.isPackaged()),
@@ -210,14 +213,13 @@ export function createConnectorCloud({
         ])
       },
       sharesSaved: () => runtime.parts.bots.records.sharesSaved(),
-      triggers: () =>
-        connectorTriggers(store.listAutomations(), (hookId) => webhooks.pausing(hookId)),
+      triggers,
       runTrigger: (delivery) =>
         runTriggerDelivery(
           {
             automations: store.listAutomations(),
             bots: store.getBots(),
-            webhook: (call, event) => webhooks.receive(call, event),
+            webhook: (call, event) => webhooks.receiveFromCloud(call, event),
             run: (id, event) => runtime.parts.commands.automations.runForEvent(id, event)
           },
           delivery
@@ -288,11 +290,7 @@ export function createConnectorCloud({
         }
         onHelloAnswered?.()
       },
-      wantsConnection: () =>
-        hostNeedsConnector(
-          store.getBots(),
-          connectorTriggers(store.listAutomations(), (hookId) => webhooks.pausing(hookId))
-        ),
+      wantsConnection: () => hostNeedsConnector(store.getBots(), triggers()),
       onHelloInputsChanged: (listener) => {
         // One hello per write, once Google's read has what it changed.
         runtime.parts.bots.onBotsWritten(() => void google.botsWritten(listener))

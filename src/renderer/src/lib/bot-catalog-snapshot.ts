@@ -84,6 +84,7 @@ export function publishBots(
     threadReplies: boolean
     webhooks: boolean | undefined
     teamsEvents?: boolean
+    webhooksLocal?: boolean
     waits?: BotListWaits
     pairedServerAskBotIds?: readonly string[]
     needsYou?: Readonly<Record<string, number>>
@@ -110,6 +111,7 @@ export function publishBots(
     entry.threadReplies = answer.threadReplies
     entry.webhooks = answer.webhooks
     entry.teamsEvents = answer.teamsEvents
+    entry.webhooksLocal = answer.webhooksLocal === true
     entry.waits = reuseEqualJson(entry.waits, answer.waits ?? {})
     entry.pairedServerAskBotIds = reuseEqualJson(
       entry.pairedServerAskBotIds,
@@ -370,6 +372,10 @@ export function readBotWebhooks(hostId: ExecutionHostId): boolean | undefined {
 
 export function readBotTeamsEvents(hostId: ExecutionHostId): boolean | undefined {
   return entryOf(hostId)?.teamsEvents
+}
+
+export function readBotWebhooksLocal(hostId: ExecutionHostId): boolean {
+  return entryOf(hostId)?.webhooksLocal ?? false
 }
 
 /** The bot's waits still waiting, soonest deadline first. */
