@@ -145,6 +145,31 @@ index 452e93f819eaeb5e6532a831255adc70d854df4b..1039ce8037b072a5bd0c6511020a8757
          }
          return true;
      }
+diff --git a/out/AppUpdater.js b/out/AppUpdater.js
+index a483ec5a34295d4da09a8afc0a0b14dfe10d441b..e2de7062931ff34ff54c75b52023afb80db875e5 100644
+--- a/out/AppUpdater.js
++++ b/out/AppUpdater.js
+@@ -343,7 +343,10 @@ class AppUpdater extends events_1.EventEmitter {
+             throw (0, builder_util_runtime_1.newError)(`This file could not be downloaded, or the latest version (from update server) does not have a valid semver version: "${updateInfo.version}"`, "ERR_UPDATER_INVALID_VERSION");
+         }
+         const currentVersion = this.currentVersion;
+-        if ((0, semver_1.eq)(latestVersion, currentVersion)) {
++        // Orca fork: semver ignores the build part, and `+dlux.N` orders the fork's builds of one base.
++        const forkBuild = (version) => Number(/^dlux\.(\d+)$/.exec(version.build.join("."))?.[1] ?? 0);
++        const isNewerForkBuild = (0, semver_1.eq)(latestVersion, currentVersion) && forkBuild(latestVersion) > forkBuild(currentVersion);
++        if ((0, semver_1.eq)(latestVersion, currentVersion) && !isNewerForkBuild) {
+             return false;
+         }
+         if (!(await Promise.resolve(this.isUpdateSupported(updateInfo)))) {
+@@ -355,7 +358,7 @@ class AppUpdater extends events_1.EventEmitter {
+         }
+         // https://github.com/electron-userland/electron-builder/pull/3111#issuecomment-405033227
+         // https://github.com/electron-userland/electron-builder/pull/3111#issuecomment-405030797
+-        const isLatestVersionNewer = (0, semver_1.gt)(latestVersion, currentVersion);
++        const isLatestVersionNewer = isNewerForkBuild || (0, semver_1.gt)(latestVersion, currentVersion);
+         const isLatestVersionOlder = (0, semver_1.lt)(latestVersion, currentVersion);
+         if (isLatestVersionNewer) {
+             return true;
 diff --git a/out/MacUpdater.js b/out/MacUpdater.js
 index 78b89a7ac91d2158583f642f6c608cbef8d5e711..77726b0b380f3cf9d2795ee0cf7499e9f74eacba 100644
 --- a/out/MacUpdater.js
