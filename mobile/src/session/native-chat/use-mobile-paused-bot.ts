@@ -13,7 +13,9 @@ export function useMobilePausedBot({
   selection: { activeSessionTab: tab },
   bot: { routeBot }
 }: Pick<MobileSessionGroups, 'connection' | 'selection' | 'bot'>): RouteBot | null {
-  const botId = connState === 'connected' && routeBot?.bot.paused ? routeBot.bot.id : null
+  // A bot in a move is paused, yet its host runs its chats.
+  const waits = routeBot?.bot.paused && !routeBot.bot.move
+  const botId = connState === 'connected' && waits ? routeBot.bot.id : null
   const sessionId = tab?.type === 'agent-session' ? tab.sessionId : null
   const [own, setOwn] = useState<{ client: unknown; botId: string; sessionId: string } | null>(null)
   useEffect(() => {
