@@ -14,11 +14,9 @@ import { withCliAgentLaunchRecovery } from '../../../../../cli/agents/agent-laun
 import type { RuntimeRpcFailure } from '../../../../../shared/remote-runtime/rpc/runtime-rpc-envelope'
 import { EVERY_AGENT_CHAT } from '../../../../../shared/native-chat/every-agent-chat.test-fixture'
 
+const create = vi.hoisted(() => ({ refusal: { code: '', message: '' } }))
 vi.mock('../structured-sessions/creation/structured-agent-session-create', () => ({
-  createStructuredAgentSessionForWorktree: async () => ({
-    ok: false,
-    refusal: { code: 'agent_session_conflict', message: 'Another chat holds this conversation.' }
-  })
+  createStructuredAgentSessionForWorktree: async () => ({ ok: false, refusal: create.refusal })
 }))
 
 const { AGENT_LAUNCH_METHODS } = await import('./agent-launch')
@@ -38,7 +36,22 @@ describe('an agent launch with an unknown outcome', () => {
     await rm(directory, { recursive: true, force: true })
   })
 
-  it('keeps the unknown code and names the chat refusal in the message', async () => {
+  it.each([
+    {
+      launch: 'a new chat',
+      resume: {},
+      refusal: { code: 'agent_session_conflict', message: 'Another chat holds this conversation.' }
+    },
+    {
+      launch: 'a resume that the commit refuses',
+      resume: { resumeFrom: { providerSessionId: 'claude-session-1' } },
+      refusal: {
+        code: 'structured_agent_session_unsupported',
+        message: 'Orca cannot open this conversation as a chat.'
+      }
+    }
+  ])('keeps the unknown code and names the refusal of $launch', async ({ resume, refusal }) => {
+    create.refusal = refusal
     const parts = {
       browser: {
         browserRpcRouting: {
@@ -81,6 +94,7 @@ describe('an agent launch with an unknown outcome', () => {
         agent: 'claude',
         target: { kind: 'existing', worktree: 'id:wt-7' },
         surface: 'chat',
+        ...resume,
         operationId: OPERATION_ID
       }
     })
@@ -89,8 +103,8 @@ describe('an agent launch with an unknown outcome', () => {
       ok: false,
       error: { code: 'agent_session_operation_unknown' }
     })
-    expect(JSON.stringify(response)).toContain('agent_session_conflict')
-    expect(JSON.stringify(response)).not.toContain('Another chat holds this conversation.')
+    expect(JSON.stringify(response)).toContain(refusal.code)
+    expect(JSON.stringify(response)).not.toContain(refusal.message)
     // The CLI keeps the unknown outcome and prints the host's text as its cause.
     const cli = await withCliAgentLaunchRecovery(
       // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the dispatch answered ok: false, checked above.
@@ -99,7 +113,7 @@ describe('an agent launch with an unknown outcome', () => {
     ).catch((caught: unknown) => caught)
     expect(cli).toMatchObject({
       code: 'agent_session_operation_unknown',
-      data: { cause: expect.stringContaining('agent_session_conflict') }
+      data: { cause: expect.stringContaining(refusal.code) }
     })
     expect(
       store.listOperationRows().find((row) => row.operationId === OPERATION_ID)?.outcome?.status
