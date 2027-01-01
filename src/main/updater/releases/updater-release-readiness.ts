@@ -25,7 +25,9 @@ const RELEASES_DOWNLOAD_BASE = 'https://github.com/stablyai/orca/releases/downlo
 export const FETCH_TIMEOUT_MS = 5000
 
 export function getReleaseDownloadUrl(tag: string): string {
-  return `${RELEASES_DOWNLOAD_BASE}/${encodeURIComponent(tag)}`
+  // Fork patch: a plain `+`, as in the file names. electron-updater finds the installed version's
+  // blockmap by replacing the version in this URL, and misses an encoded one.
+  return `${RELEASES_DOWNLOAD_BASE}/${encodeURIComponent(tag).replaceAll('%2B', '+')}`
 }
 
 export function getPlatformManifestName(): string {
