@@ -63,6 +63,10 @@ export { selectedTextEdges, selectionContentBelongsToRoot }
 
 /** Only agent-reply prose marked with this attribute may be quoted, in desktop and phone chat. */
 export const NATIVE_CHAT_QUOTE_SOURCE_PROPS = { 'data-native-chat-quote-source': '' } as const
+/** The desktop message's attribute: its value is the message id, so a quote can find its source. */
+export function nativeChatQuoteSourceProps(messageId: string): Record<string, string> {
+  return { 'data-native-chat-quote-source': messageId }
+}
 /** The same attribute as react-native-web's `dataSet`, for the phone's chat page. */
 export const NATIVE_CHAT_QUOTE_SOURCE_DATASET = { nativeChatQuoteSource: '' } as const
 /** Marks the phone's code text as code, for its chat page. */
@@ -213,17 +217,19 @@ export function shadowTreeSelection(selection: Selection): { host: Element; rang
   return { host, range }
 }
 
+/** `sourceElement` is the reply that holds the selection. */
 export function readNativeChatQuotableSelection(
   root: HTMLElement
-): { text: string; range: Range } | null {
+): { text: string; range: Range; sourceElement: Element } | null {
   const selection = window.getSelection()
   const shadow = selection ? shadowTreeSelection(selection) : null
   if (selection && shadow) {
-    if (!root.contains(shadow.host) || !shadow.host.closest(QUOTE_SOURCE_SELECTOR)) {
+    const sourceElement = shadow.host.closest(QUOTE_SOURCE_SELECTOR)
+    if (!root.contains(shadow.host) || !sourceElement) {
       return null
     }
     const text = selection.toString().trim()
-    return text ? { text, range: shadow.range } : null
+    return text ? { text, range: shadow.range, sourceElement } : null
   }
   if (!selection || selection.isCollapsed || selection.rangeCount !== 1) {
     return null
@@ -246,11 +252,11 @@ export function readNativeChatQuotableSelection(
       listMarkers: selectedTextEntersListItem(edges),
       codeFences: selectedTextTouchesCodeBlock(edges)
     }).trim()
-    return text === '' ? null : { text, range }
+    return text === '' ? null : { text, range, sourceElement: source }
   }
   const clamped = clampRangeTo(range, source)
   const text = nativeChatRangeText(clamped, source)
-  return text === '' ? null : { text, range: clamped }
+  return text === '' ? null : { text, range: clamped, sourceElement: source }
 }
 
 /** The part of `range` inside `root` as a quote reads it, with list markers and code fences. */
@@ -283,6 +289,15 @@ export function formatNativeChatQuote(text: string): string {
 export function appendNativeChatQuote(draft: string, quote: string): string {
   const kept = draft.trimEnd()
   return kept === '' ? quote : `${kept}\n\n${quote}`
+}
+
+/** The text of a quote that `formatNativeChatQuote` wrote, without its `>` marks. */
+export function quotedText(quote: string): string {
+  return quote
+    .trim()
+    .split('\n')
+    .map((line) => line.replace(/^ {0,3}> ?/, ''))
+    .join('\n')
 }
 
 function readMathSelectionText(selection: Selection, root: Element): string | null {

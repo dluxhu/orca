@@ -327,7 +327,7 @@ export function openDetectedFilePath(
           : {})
       },
       linkIntent,
-      { line, column },
+      { line, column, length: deps.revealLength },
       isCurrentRequest
     )
     if (opened === null) {
