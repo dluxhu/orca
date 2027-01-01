@@ -13,6 +13,8 @@ export type OrcaManagedPolicy = {
   ssoDomainHint?: string
   offlineGraceHours: number
   disableTelemetry?: boolean
+  /** Fork patch: a server with this never updates itself, and clients cannot update it. */
+  disableUpdates?: boolean
   source: OrcaManagedPolicySource
 }
 
@@ -231,6 +233,14 @@ export function parseRawManagedPolicy(
     }
   }
 
+  // Fork patch: only a clear false keeps updates on.
+  const updatesEntry = readCaseInsensitiveKey(entries, 'disableUpdates')
+  const disableUpdates =
+    updatesEntry.found &&
+    updatesEntry.value !== undefined &&
+    updatesEntry.value !== null &&
+    parseBooleanValue(updatesEntry.value) !== false
+
   const effectiveRequireSignIn = requireSignIn ?? Boolean(allowedOrgIds?.length)
   if (!effectiveRequireSignIn && allowedOrgIds?.length) {
     return {
@@ -240,7 +250,7 @@ export function parseRawManagedPolicy(
       errorCode: 'allowed-org-ids-without-sign-in'
     }
   }
-  if (!effectiveRequireSignIn && !disableTelemetry) {
+  if (!effectiveRequireSignIn && !disableTelemetry && !disableUpdates) {
     return { status: 'none' }
   }
 
@@ -252,6 +262,7 @@ export function parseRawManagedPolicy(
       ...(ssoDomainHint ? { ssoDomainHint } : {}),
       offlineGraceHours,
       ...(disableTelemetry ? { disableTelemetry: true } : {}),
+      ...(disableUpdates ? { disableUpdates: true } : {}),
       source
     }
   }

@@ -40,6 +40,7 @@ beforeEach(() => {
   Object.defineProperty(window, 'api', {
     configurable: true,
     value: {
+      app: { onAutomaticUnload: () => () => undefined },
       appProfiles: {
         getOwnProfile,
         setOwnStartAtLogin,

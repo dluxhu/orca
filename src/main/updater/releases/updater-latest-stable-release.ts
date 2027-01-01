@@ -3,7 +3,7 @@ import {
   APP_RELEASE_REPO,
   getVersionChannel,
   normalizeTagToVersion
-} from '../../../shared/updater/release-channel'
+} from '#shared/updater/release-channel'
 import { compareVersions } from './updater-fallback'
 import {
   getPlatformManifestStatus,
@@ -42,7 +42,7 @@ async function resolveLatestStableTagName(signal?: AbortSignal): Promise<string 
       }
       const tag = decodeURIComponent(match[1])
       const version = normalizeTagToVersion(tag)
-      // Fork patch: a stable fork version (`-dlux.N`) is a semver prerelease, but it is the stable channel.
+      // Fork patch: an older fork version (`-dlux.N`) is a semver prerelease, but it is the stable channel.
       return getVersionChannel(version) !== 'stable' ? null : tag
     } catch {
       return null
