@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { macCoordinationRoot } from '#shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
 import { isSameUserDataPathAsync } from '#shared/remote-runtime/serve-supervisor/serve-user-data-path'
 import { getCanonicalUserDataPath } from '../../persistence/loading-store/user-data-path'
+import { keepsDockTileWithoutWindow } from '../../app-profiles/app-profile-dock'
 import { appWindows } from '../../window/app-window-registry'
 import { isOrcadSidecarLaunch } from '../../window/activation/foreground-activation-policy'
 import {
@@ -32,6 +33,8 @@ export function takeOpenForDesktopApp(origin?: MacOpenOrigin): boolean {
     !state.isServeMode ||
     process.platform !== 'darwin' ||
     !app.isPackaged ||
+    // Fork patch (app profiles): a profile app's own Dock click opens the window in its serve.
+    keepsDockTileWithoutWindow() ||
     appWindows().length > 0
   ) {
     return false

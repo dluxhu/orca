@@ -14,6 +14,8 @@ import {
   serveProfileSuffix
 } from '../../shared/remote-runtime/serve-supervisor/serve-bundle-coordination'
 import { SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE } from '../../shared/app-lifecycle/launch/single-instance-exit-code'
+import type { SecondInstanceLaunchKind } from '../startup/profile-startup/single-instance-lock'
+import { isBackgroundLaunch } from '../window/activation/foreground-activation-policy'
 import type { AppProfile } from './app-profile'
 
 /** The start that the open script makes: a serve should hold the profile by then. */
@@ -117,7 +119,8 @@ export function openProfileInServe(
   if (!restarted) {
     // A serve that holds the profile gets this start's request and opens the window.
     // shortcut: a serve started by hand keeps an old bundle until it starts again; restart it then.
-    if (!app.requestSingleInstanceLock()) {
+    const launchKind: SecondInstanceLaunchKind = isBackgroundLaunch() ? 'background' : 'user'
+    if (!app.requestSingleInstanceLock({ launchKind })) {
       app.exit(SINGLE_INSTANCE_ALREADY_RUNNING_EXIT_CODE)
       return
     }
