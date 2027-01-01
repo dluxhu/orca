@@ -17,6 +17,8 @@ export function NativeChatQuotePill({ node, selected }: NodeViewProps): React.JS
           text: label
         })}
         selected={selected}
+        // A quote starts its own line; dropped inside one it would stop being a quote.
+        draggable={false}
         title={text}
         // As wide as the quote, to a fixed limit; a long quote ends in an ellipsis. The margin
         // is the one space before the comment; the text has no space there.

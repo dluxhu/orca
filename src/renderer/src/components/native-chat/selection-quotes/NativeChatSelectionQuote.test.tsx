@@ -108,9 +108,11 @@ describe('NativeChatSelectionQuote', () => {
     render(<Chat />)
     releaseSelection(screen.getByTestId('first'))
     fireEvent.click(screen.getByRole('button', { name: 'Add to Chat' }))
-    expect(insertQuote).toHaveBeenCalledWith('> Use the draft store.\n>\n> It already appends.\n\n')
-    // The place is in the reply element's own text.
-    expect(nativeChatQuoteSource('Use the draft store.\n\nIt already appends.')).toEqual({
+    expect(insertQuote).toHaveBeenCalledWith(
+      '> ```\n> Use the draft store.\n>\n> It already appends.\n> ```\n\n'
+    )
+    // The place is in the reply element's own text, which has no code fences.
+    expect(nativeChatQuoteSource('```\nUse the draft store.\n\nIt already appends.\n```')).toEqual({
       messageId: 'reply-1',
       place: {
         offset: 0,

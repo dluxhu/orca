@@ -72,7 +72,9 @@ describe('quote chips in the composer', () => {
     expect(chips(editor)).toBe(1)
     // The chip reads "Quote: …" to a screen reader.
     await waitFor(() =>
-      expect(container.querySelector('.sr-only')?.textContent).toBe('Quote: quoted words')
+      expect(container.querySelector('[data-slot="badge"] .sr-only')?.textContent).toBe(
+        'Quote: quoted words'
+      )
     )
     // One spoken phrase: the shown text is not read a second time.
     expect(
