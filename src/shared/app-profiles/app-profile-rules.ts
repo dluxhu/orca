@@ -57,7 +57,7 @@ export function isBuiltInIconBase(
   return APP_PROFILE_ICON_BASES.some((base) => base === value)
 }
 
-const BADGE_CHARACTERS = [...'23456789ABCDEFGHIJKLMNOPQRSTUVWXYZ']
+const BADGE_CHARACTERS = '23456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 
 /** The first of 2 to 9, then A to Z, that no profile uses as its badge. */
 export function nextBadgeText(icons: readonly (AppProfileIcon | undefined)[]): string {
