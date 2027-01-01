@@ -4,7 +4,7 @@ import type { CliInstallStatus } from '#shared/cli/cli-install-types'
 import { errorMessage } from '#shared/errors/error-message'
 import { CliAppImage } from './appimage/cli-appimage'
 import { CliPathRegistration } from './command-paths/cli-path-registration'
-import { CliCommandInspection } from './installation/cli-command-inspection'
+import { CliCommandInspection, otherMacAppBundle } from './installation/cli-command-inspection'
 import {
   isWindowsPackagedBundledCommand,
   resolveCliInstallEnvironment,
@@ -18,7 +18,6 @@ import { LegacyLinuxCommand } from './installation/legacy-linux-command'
 import { buildWindowsForwarder } from './launchers/cli-dev-launcher'
 import { resolveCliLauncherPath } from './launchers/cli-launcher-path'
 import { removeLinuxBareOrcaDispatcher } from './launchers/linux-bare-orca-dispatcher'
-import { otherMacAppBundle } from './installation/cli-command-inspection'
 
 /** Registers the terminal command for this Orca, reports its state, and removes it. */
 export class CliInstaller {

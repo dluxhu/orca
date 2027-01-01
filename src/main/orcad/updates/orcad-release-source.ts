@@ -6,13 +6,14 @@ import {
   FetchResponseBodyTooLargeError,
   readFetchResponseBytesWithinLimit
 } from '#shared/network/fetch-response-body'
-import { MAIN_RELEASE_REPO, normalizeTagToVersion } from '#shared/updater/release-channel'
+import { APP_RELEASE_REPO, normalizeTagToVersion } from '#shared/updater/release-channel'
 import { updaterFailureText } from '#shared/updater/updater-failure-copy'
 import { GITHUB_RELEASE_STORAGE_HOSTS } from '../../updater/releases/github-release-storage-hosts'
 
 export const ORCAD_UPDATE_RELEASE_BASE_URL_TEST_ENV = 'ORCA_TEST_ORCAD_UPDATE_RELEASE_BASE_URL'
 
-const DEFAULT_RELEASES_BASE_URL = `https://github.com/${MAIN_RELEASE_REPO}/releases`
+// Fork patch: the fork's releases, so a server never replaces itself with the official Orca.
+const DEFAULT_RELEASES_BASE_URL = `https://github.com/${APP_RELEASE_REPO}/releases`
 const CHECKSUMS_FILENAME = 'orca-server-sha256sums.txt'
 const MAX_CHECKSUMS_BYTES = 64 * 1024
 const MAX_REDIRECT_HOPS = 10
