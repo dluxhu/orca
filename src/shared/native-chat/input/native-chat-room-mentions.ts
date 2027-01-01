@@ -46,7 +46,7 @@ export const isExplicitMentionFilePathQuery = (q: string): boolean =>
 
 /** Lowercase for matching. Final and medial sigma compare equal, so `@ΟΣ` (folded to `ος`) still
  *  starts `ΟΣΚΑΡ` (`οσκαρ`); both are one UTF-16 unit, so hit offsets are unchanged. */
-function foldCase(text: string): Folded {
+export function foldCase(text: string): Folded {
   const index = buildContextualLocaleLowercaseIndex(text)
   return {
     text: index.text.replaceAll('ς', 'σ'),
